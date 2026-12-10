@@ -22,6 +22,7 @@ Ter uma capacidade no hardware nao significa que o firmware a use. O firmware de
 | Bluetooth 5 LE | Integrado no ESP32-S3 | Comunicacao de baixo consumo com dispositivos BLE |
 | Teclado de 56 teclas | Integrado no Cardputer ADV | Entrada local lida pela biblioteca M5Cardputer |
 | LoRa 1262 | CAP/modulo externo | Enviar dados curtos a longa distancia, conforme radio, antena e regulamentos |
+| GNSS/GPS | Integrado no CAP LoRa-1262 do Mesh Kit | Obter localizacao quando ha sinal de satelite |
 | BMI270 | Integrado | Medir aceleracao e velocidade angular em tres eixos |
 | Microfone MEMS | Integrado | Entrada de audio, se uma app o inicializar |
 | Portas Grove e EXT | Integradas | Ligar sensores, modulos e outros perifericos compatíveis |
@@ -41,7 +42,7 @@ flowchart LR
 
 ## 2. Teclado integrado e teclados externos
 
-O teclado do ADV faz parte do equipamento: sao 56 teclas, lidas pelo controlador TCA8418 atraves do barramento I2C. No firmware deste projeto, `M5Cardputer.update()` atualiza a biblioteca e `M5Cardputer.Keyboard` fornece os eventos. A app interpreta esses eventos: W/S navegam, Enter confirma e Backspace regressa. O teclado nao e um periferico que seja preciso ligar ou emparelhar.
+O teclado do ADV faz parte do equipamento: sao 56 teclas, lidas pelo controlador TCA8418 atraves do barramento I2C. No firmware deste projeto, `M5Cardputer.update()` atualiza a biblioteca e `M5Cardputer.Keyboard` fornece os eventos. W/S ou A/D navegam no launcher; a app Teclado recebe letras, numeros e simbolos, com Tab, Enter e Backspace para editar texto temporario. Fn + Backspace regressa ao launcher. O teclado nao e um periferico que seja preciso ligar ou emparelhar.
 
 Um teclado BLE e outro dispositivo: o ESP32-S3 ter BLE nao implementa automaticamente o perfil HID nem a traducao de teclas. O firmware atual nao aceita teclados BLE externos; isso exigiria uma implementacao host compatível com BLE HID e uma politica para converter teclas externas em eventos da app. Nao presuma que um teclado Bluetooth Classic funcionara.
 
@@ -62,11 +63,26 @@ O ADV oferece um conector Grove HY2.0-4P e um conector de expansao EXT de 14 pin
 
 Os sinais GPIO do ESP32-S3 sao de 3,3 V. Um pino de alimentacao marcado 5V nao torna os sinais tolerantes a 5 V. Nao ligue saidas de 5 V diretamente a GPIOs. Desligue a alimentacao antes de cablar e confirme no manual a tensao, corrente, orientacao do conector e protecao necessaria.
 
-## 4. O CAP LoRa 1262
+## 4. Cardputer Mesh Kit, CAP LoRa 1262 e Meshtastic
 
-O CAP LoRa 1262 referido neste curso e uma extensao externa, nao um sensor ou radio integrado no Cardputer. Antes de montar ou escrever o driver, confirme a referencia exata do CAP, chip de radio, conector, pinos usados, tensao, antena e biblioteca suportada. Nao deduza a pinagem apenas pelo nome "1262": diferentes placas podem expor o mesmo radio de formas diferentes.
+O Cardputer Mesh Kit combina o Cardputer ADV com o CAP LoRa-1262. Segundo o [guia oficial do Mesh Kit](https://docs.m5stack.com/en/guide/cardputer_mesh_kit/meshtastic), o CAP inclui tambem um recetor GNSS/GPS. Tanto o radio como o GPS pertencem ao CAP externo, nao ao ADV isolado. Antes de montar ou escrever um driver, confirme a referencia exata, o conector, os pinos usados, a tensao e as bibliotecas suportadas. Nao deduza a pinagem apenas pelo nome "1262".
 
-Uma comunicacao simples tem duas pontas com parametros compativeis:
+**Seguranca da antena:** instale a antena adequada antes de ligar ou alimentar o CAP. A M5Stack alerta que transmitir sem antena pode danificar o hardware. Siga o manual do CAP e as regras de radiofrequencia da sua regiao.
+
+O Meshtastic e uma implementacao de comunicacao em malha que pode usar este radio. O firmware oficial para o Mesh Kit oferece vistas de nos, mensagens, sinal, localizacao e configuracao LoRa. A vista de direcao posiciona o no local ao centro e apresenta os outros nos pela direcao relativa ao norte verdadeiro; e uma visualizacao de direcao baseada nos dados dos nos, nao um sensor radar que deteta objetos.
+
+No firmware Meshtastic do fabricante, os controlos incluem:
+
+- G0 curto e Backspace curto: avancar ou recuar entre paginas.
+- Enter curto ou G0 longo: abrir o menu contextual; Enter curto ou G0 longo confirma uma opcao.
+- Premir uma tecla de letra, numero ou simbolo inicia a escrita de uma mensagem; Enter envia.
+- Aa alterna Caps Lock, Backspace apaga texto e Tab escolhe um canal ou destinatario.
+
+Estes controlos descrevem o firmware Meshtastic oficial; nao sao os controlos atualmente implementados no Cardputer OS deste curso. Instalar o firmware Meshtastic substitui o firmware do projeto. O guia da M5Stack recomenda desligar o CAP antes de gravar o Cardputer ADV. Defina a regiao LoRa conforme a legislacao local, nao copie automaticamente a regiao de um exemplo.
+
+No ESP32-S3, o firmware Meshtastic documentado nao permite usar Wi-Fi e Bluetooth ao mesmo tempo: Bluetooth vem ativo por omissao e Wi-Fi desativado. Ativar Wi-Fi desliga a ligacao Bluetooth nesse firmware. Isto e uma limitacao da configuracao Meshtastic indicada pelo fabricante, nao uma limitacao geral do hardware ESP32-S3.
+
+Uma comunicacao LoRa propria, fora do Meshtastic, precisa de duas pontas com parametros compativeis:
 
 1. A app prepara uma mensagem curta.
 2. O radio transmite-a num canal e parametros permitidos.
@@ -119,6 +135,7 @@ Nao altere ou formate o microSD para testar radios. Nao grave credenciais no rep
 ## Fontes para continuar
 
 - [Cardputer ADV: especificacoes e pinagem](https://docs.m5stack.com/en/core/Cardputer-Adv).
+- [Cardputer Mesh Kit com Meshtastic](https://docs.m5stack.com/en/guide/cardputer_mesh_kit/meshtastic).
 - [Teclado M5Cardputer](https://docs.m5stack.com/en/arduino/m5cardputer/keyboard).
 - [ESP32-S3: Wi-Fi e Bluetooth LE](https://www.espressif.com/en/products/socs/esp32-s3).
 - [Arduino para M5Cardputer](https://docs.m5stack.com/en/arduino/m5cardputer/program).

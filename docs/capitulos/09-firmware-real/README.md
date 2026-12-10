@@ -16,6 +16,8 @@ Abra [CardputerOS.cpp](../../../CardputerOS/CardputerOS.cpp). Nao tente memoriza
 
 Comece em `loop()`, onde a biblioteca e atualizada e as teclas sao lidas. Depois siga `handleEnter()`. O estado `screen` decide qual regra se aplica.
 
+O launcher apresenta quatro cartoes numa grelha 2 x 2, uma selecao azul e uma barra inferior, ajustados ao ecra horizontal de 240 x 135. W/S movem a selecao na vertical e A/D na horizontal; as teclas 1 a 4 abrem diretamente a app correspondente. A biblioteca continua a usar W/S para mover pela lista, e o leitor usa A/D para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. A mesma tecla pode ter uma acao diferente conforme o ecra.
+
 Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler nomes ao acaso.
 
 ## 2. Mapa de funcoes
@@ -27,7 +29,9 @@ Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler no
 | `menuItem` | Opcao selecionada no menu |
 | `frame()` | Cabecalho, fundo e rodape |
 | `drawMenu()` | Menu principal |
+| `drawKeyboardTest()` | Apresentar entrada de texto temporaria |
 | `handleKey()` | Caracteres segundo o contexto |
+| `handleKeyboardTestInput()` | Tratar caracteres e teclas especiais na app Teclado |
 | `handleEnter()` | Abrir ou confirmar |
 | `handleBack()` | Voltar e fechar o livro quando necessario |
 | `loadLibrary()` | Montar o cartao e listar TXT |

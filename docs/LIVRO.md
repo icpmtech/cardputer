@@ -44,7 +44,7 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 
 ## O projeto que acompanha o livro
 
-O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores e Sobre. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Embora o ESP32-S3 tenha Wi-Fi e BLE, este firmware ainda nao os usa; LoRa requer um CAP externo. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
+O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores, Sobre e uma app de teste de teclado com texto temporario. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Embora o ESP32-S3 tenha Wi-Fi e BLE, este firmware ainda nao os usa; LoRa requer um CAP externo. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
 
 Notas, brilho configuravel, marcadores persistentes e Unicode completo continuam a ser ideias futuras. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
 

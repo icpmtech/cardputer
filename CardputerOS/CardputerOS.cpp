@@ -18,16 +18,28 @@ constexpr int TEXT_Y = 19;
 constexpr int LINE_HEIGHT = 8;
 constexpr uint32_t IMU_INTERVAL_MS = 200;
 constexpr uint32_t BATTERY_INTERVAL_MS = 1000;
+constexpr size_t KEYBOARD_TEXT_CAPACITY = 512;
+constexpr int KEYBOARD_TEXT_VISIBLE_LINES = 8;
+constexpr int KEYBOARD_TEXT_TOP = 38;
+constexpr uint16_t UI_BACKGROUND = 0x0863;
+constexpr uint16_t UI_SURFACE = 0x1947;
+constexpr uint16_t UI_TILE = 0x29A9;
+constexpr uint16_t UI_TASKBAR = 0x10A3;
+constexpr uint16_t UI_ACCENT = 0x3C1E;
+constexpr uint16_t UI_TEXT = 0xFFFF;
+constexpr uint16_t UI_SUBTEXT = 0xCE79;
 
-enum class Screen { Menu, Library, Reader, Sensors, About };
+enum class Screen { Menu, Library, Reader, Sensors, About, KeyboardTest };
 struct AppEntry {
   const char* name;
   Screen screen;
+  char shortcut;
 };
 constexpr AppEntry APPS[] = {
-  {"Biblioteca", Screen::Library},
-  {"Sensores", Screen::Sensors},
-  {"Sobre", Screen::About},
+  {"Biblioteca", Screen::Library, '1'},
+  {"Sensores", Screen::Sensors, '2'},
+  {"Sobre", Screen::About, '3'},
+  {"Teclado", Screen::KeyboardTest, '4'},
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 enum class ImuStatus { Unavailable, NoData, Ready };
@@ -51,15 +63,29 @@ int batteryLevel = 0;
 int batteryMillivolts = 0;
 uint32_t lastImuRead = 0;
 uint32_t lastBatteryRead = 0;
+char keyboardText[KEYBOARD_TEXT_CAPACITY + 1] = {};
+size_t keyboardTextLength = 0;
+bool keyboardTextFull = false;
+bool keyboardShift = false;
+bool keyboardCtrl = false;
+bool keyboardAlt = false;
+bool keyboardFn = false;
+bool keyboardOpt = false;
+
+void handleEnter();
+void handleBack();
 
 void frame(const char* title, const char* footer) {
   auto& display = M5Cardputer.Display;
-  display.fillScreen(BLACK);
-  display.fillRect(0, 0, display.width(), 14, NAVY);
-  display.setTextColor(WHITE, NAVY);
+  display.fillScreen(UI_BACKGROUND);
+  display.fillRect(0, 0, display.width(), 16, UI_SURFACE);
+  display.fillRect(0, 16, display.width(), 2, UI_ACCENT);
+  display.setTextColor(UI_TEXT, UI_SURFACE);
   display.setCursor(3, 3);
   display.print(title);
-  display.setTextColor(WHITE, BLACK);
+  display.fillRoundRect(4, display.height() - 18, display.width() - 8, 15, 7,
+                        UI_TASKBAR);
+  display.setTextColor(UI_TEXT, UI_TASKBAR);
   display.setCursor(3, display.height() - 9);
   display.print(footer);
 }
@@ -75,20 +101,162 @@ String displayName(const String& name, size_t maxLength) {
 }
 
 void drawMenu() {
-  frame("CARDPUTER OS", "W/S escolher   ENTER: abrir");
+  frame("CARDPUTER OS", "1-4 abrir  WASD mover");
   auto& display = M5Cardputer.Display;
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(8, 23);
+  display.print("Escolhe uma app");
   for (int i = 0; i < APP_COUNT; ++i) {
-    display.setCursor(8, 28 + i * 20);
-    display.printf("%c %s", menuItem == i ? '>' : ' ', APPS[i].name);
+    const int x = 6 + (i % 2) * 116;
+    const int y = 34 + (i / 2) * 34;
+    const uint16_t background = menuItem == i ? UI_ACCENT : UI_TILE;
+    display.fillRoundRect(x, y, 112, 28, 7, background);
+    display.fillRoundRect(x + 6, y + 7, 14, 14, 4,
+                          menuItem == i ? UI_BACKGROUND : UI_ACCENT);
+    display.setTextColor(menuItem == i ? UI_ACCENT : UI_TEXT,
+                         menuItem == i ? UI_BACKGROUND : UI_ACCENT);
+    display.setCursor(x + 11, y + 10);
+    display.print(APPS[i].shortcut);
+    display.setTextColor(UI_TEXT, background);
+    display.setCursor(x + 25, y + 10);
+    display.print(APPS[i].name);
   }
-  display.setCursor(8, 100);
-  display.print("Apps integradas para ADV");
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(8, 103);
+  display.print("WASD mover   Enter abrir");
+}
+
+void clearKeyboardText() {
+  keyboardTextLength = 0;
+  keyboardText[0] = '\0';
+  keyboardTextFull = false;
+  keyboardShift = keyboardCtrl = keyboardAlt = false;
+  keyboardFn = keyboardOpt = false;
+}
+
+bool appendKeyboardCharacter(char character) {
+  const unsigned char value = static_cast<unsigned char>(character);
+  if (character != '\n' && character != '\t' && (value < 32 || value > 126)) {
+    return false;
+  }
+  if (keyboardTextLength == KEYBOARD_TEXT_CAPACITY) {
+    keyboardTextFull = true;
+    return false;
+  }
+  keyboardText[keyboardTextLength++] = character;
+  keyboardText[keyboardTextLength] = '\0';
+  return true;
+}
+
+void eraseKeyboardCharacter() {
+  if (keyboardTextLength == 0) return;
+  keyboardText[--keyboardTextLength] = '\0';
+  keyboardTextFull = false;
+}
+
+void drawKeyboardTest() {
+  frame("TECLADO INTEGRADO", "FN+BACKSPACE: menu  BACKSPACE: apaga");
+  auto& display = M5Cardputer.Display;
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 20);
+  display.printf("SHIFT:%c CTRL:%c ALT:%c FN:%c OPT:%c",
+                 keyboardShift ? '+' : '-', keyboardCtrl ? '+' : '-',
+                 keyboardAlt ? '+' : '-', keyboardFn ? '+' : '-',
+                 keyboardOpt ? '+' : '-');
+  display.setCursor(3, 29);
+  display.print("ENTER: nova linha  TAB: recuo");
+
+  const int columns = (display.width() - 6) / 6;
+  size_t totalLines = 1;
+  int column = 0;
+  for (size_t i = 0; i < keyboardTextLength; ++i) {
+    const char character = keyboardText[i];
+    if (character == '\n') {
+      ++totalLines;
+      column = 0;
+      continue;
+    }
+    const int spaces = character == '\t' ? 4 - column % 4 : 1;
+    for (int space = 0; space < spaces; ++space) {
+      if (column == columns) {
+        ++totalLines;
+        column = 0;
+      }
+      ++column;
+    }
+  }
+  const size_t firstVisibleLine =
+    totalLines > KEYBOARD_TEXT_VISIBLE_LINES
+      ? totalLines - KEYBOARD_TEXT_VISIBLE_LINES
+      : 0;
+
+  if (keyboardTextLength == 0) {
+    display.setTextColor(UI_TEXT, UI_BACKGROUND);
+    display.setCursor(3, KEYBOARD_TEXT_TOP);
+    display.print("Escreve aqui com as teclas.");
+  } else {
+    size_t line = 0;
+    column = 0;
+    display.setTextColor(UI_TEXT, UI_BACKGROUND);
+    for (size_t i = 0; i < keyboardTextLength; ++i) {
+      const char character = keyboardText[i];
+      if (character == '\n') {
+        ++line;
+        column = 0;
+        continue;
+      }
+      const int spaces = character == '\t' ? 4 - column % 4 : 1;
+      for (int space = 0; space < spaces; ++space) {
+        if (column == columns) {
+          ++line;
+          column = 0;
+        }
+        if (line >= firstVisibleLine &&
+            line < firstVisibleLine + KEYBOARD_TEXT_VISIBLE_LINES) {
+          display.setCursor(3 + column * 6,
+                           KEYBOARD_TEXT_TOP +
+                             static_cast<int>(line - firstVisibleLine) * LINE_HEIGHT);
+          display.write(character == '\t' ? ' ' :
+                        static_cast<unsigned char>(character));
+        }
+        ++column;
+      }
+    }
+  }
+
+  display.setTextColor(keyboardTextFull ? UI_ACCENT : UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 104);
+  display.printf("%u/%u caracteres%s",
+                 static_cast<unsigned>(keyboardTextLength),
+                 static_cast<unsigned>(KEYBOARD_TEXT_CAPACITY),
+                 keyboardTextFull ? " - limite atingido" : "");
+}
+
+void handleKeyboardTestInput(const Keyboard_Class::KeysState& keys) {
+  keyboardShift = keys.shift;
+  keyboardCtrl = keys.ctrl;
+  keyboardAlt = keys.alt;
+  keyboardFn = keys.fn;
+  keyboardOpt = keys.opt;
+  for (char character : keys.word) appendKeyboardCharacter(character);
+  if (keys.tab) appendKeyboardCharacter('\t');
+  if (keys.del) eraseKeyboardCharacter();
+  if (keys.enter) appendKeyboardCharacter('\n');
+  drawKeyboardTest();
+}
+
+void processKeyboardTestKeys(const Keyboard_Class::KeysState& keys) {
+  if (keys.fn && keys.del) {
+    handleBack();
+    return;
+  }
+  handleKeyboardTestInput(keys);
 }
 
 void drawSensors() {
   auto& display = M5Cardputer.Display;
-  display.fillRect(0, 18, display.width(), 100, BLACK);
-  display.setTextColor(WHITE, BLACK);
+  display.fillRect(0, 18, display.width(), 100, UI_BACKGROUND);
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
   display.setCursor(3, 20);
   display.print("IMU BMI270 (6 eixos)");
   if (imuStatus == ImuStatus::Ready) {
@@ -313,8 +481,17 @@ void nextPage() {
 void handleKey(char key) {
   if (key >= 'A' && key <= 'Z') key += 'a' - 'A';
   if (screen == Screen::Menu) {
-    if (key == 'w' || key == 's') {
-      menuItem = (menuItem + (key == 's' ? 1 : APP_COUNT - 1)) % APP_COUNT;
+    if (key >= '1' && key < '1' + APP_COUNT) {
+      menuItem = key - '1';
+      handleEnter();
+    } else if (key == 'w' || key == 'a' || key == 's' || key == 'd') {
+      if (key == 'w') {
+        menuItem = (menuItem + APP_COUNT - 2) % APP_COUNT;
+      } else if (key == 's') {
+        menuItem = (menuItem + 2) % APP_COUNT;
+      } else {
+        menuItem = menuItem % 2 == 0 ? menuItem + 1 : menuItem - 1;
+      }
       drawMenu();
     }
   } else if (screen == Screen::Library) {
@@ -347,6 +524,9 @@ void handleEnter() {
     } else if (screen == Screen::Sensors) {
       frame("SENSORES", "BACKSPACE: menu");
       updateSensors(true);
+    } else if (screen == Screen::KeyboardTest) {
+      clearKeyboardText();
+      drawKeyboardTest();
     } else {
       drawAbout();
     }
@@ -372,7 +552,7 @@ void setup() {
   config.internal_imu = true;
   config.external_imu = false;
   M5Cardputer.begin(config, true);
-  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setRotation(0);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
   SPI.begin(SD_SCK, SD_MISO, SD_MOSI, SD_CS);
@@ -381,13 +561,16 @@ void setup() {
 
 void loop() {
   M5Cardputer.update();
-  if (M5Cardputer.Keyboard.isChange() && M5Cardputer.Keyboard.isPressed()) {
+  if (M5Cardputer.Keyboard.isChange()) {
+    const bool pressed = M5Cardputer.Keyboard.isPressed();
     Keyboard_Class::KeysState keys = M5Cardputer.Keyboard.keysState();
-    if (keys.del) {
+    if (screen == Screen::KeyboardTest) {
+      processKeyboardTestKeys(keys);
+    } else if (pressed && keys.del) {
       handleBack();
-    } else if (keys.enter) {
+    } else if (pressed && keys.enter) {
       handleEnter();
-    } else {
+    } else if (pressed) {
       for (char key : keys.word) handleKey(key);
     }
   }

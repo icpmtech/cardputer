@@ -24,7 +24,7 @@ Compilar e seguro para o firmware existente; **gravar substitui o programa insta
 void setup() {
   auto config = M5.config();
   M5Cardputer.begin(config, true);
-  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setRotation(0);
   M5Cardputer.Display.setTextFont(1);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.fillScreen(BLACK);
@@ -102,7 +102,7 @@ Nao altere a rotacao, a fonte e o tamanho ao mesmo tempo: seria dificil descobri
 | Mensagem correta | Inicializacao e desenho basico funcionam |
 | Mensagem antiga | Pode estar a executar a compilacao anterior |
 | Texto cortado | Coordenada, comprimento ou tamanho inadequado |
-| Orientacao diferente | Confirmar `setRotation(1)` e o codigo realmente gravado |
+| Orientacao diferente | Confirmar `setRotation(0)` e o codigo realmente gravado |
 | Ecra vazio | Verificar alimentacao, gravacao, arranque e programa |
 
 Um ecra vazio nao prova, por si so, uma avaria fisica. Comece por confirmar os passos de software e o resultado do upload.

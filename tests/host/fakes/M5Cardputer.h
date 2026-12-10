@@ -10,21 +10,35 @@ constexpr int WHITE = 1;
 constexpr int NAVY = 2;
 
 struct TestDisplay {
+  struct RoundedRect {
+    int x;
+    int y;
+    int width;
+    int height;
+    int radius;
+    int color;
+  };
   std::map<int, std::string> lines;
+  std::vector<RoundedRect> roundedRects;
   int y = 0;
-  int width() const { return 240; }
-  int height() const { return 135; }
-  void fillScreen(int) { lines.clear(); }
+  int rotation = 0;
+  int width() const { return (rotation & 1) ? 135 : 240; }
+  int height() const { return (rotation & 1) ? 240 : 135; }
+  void fillScreen(int) { lines.clear(); roundedRects.clear(); }
   void fillRect(int, int top, int, int height, int) {
     auto it = lines.lower_bound(top);
     while (it != lines.end() && it->first < top + height) it = lines.erase(it);
+  }
+  void fillRoundRect(int x, int top, int width, int height, int radius, int color) {
+    roundedRects.push_back({x, top, width, height, radius, color});
   }
   void setCursor(int, int row) { y = row; }
   void setTextColor(int, int) {}
   void setTextFont(int) {}
   void setTextSize(int) {}
-  void setRotation(int) {}
+  void setRotation(int value) { rotation = value; }
   void print(const char* text) { lines[y] += text; }
+  void print(char text) { lines[y] += text; }
   void print(const String& text) { print(text.c_str()); }
   void write(unsigned char c) { lines[y] += static_cast<char>(c); }
   template <class... Args>
@@ -37,8 +51,15 @@ struct TestDisplay {
 
 struct Keyboard_Class {
   struct KeysState {
+    bool tab = false;
+    bool fn = false;
+    bool shift = false;
+    bool ctrl = false;
+    bool opt = false;
+    bool alt = false;
     bool del = false;
     bool enter = false;
+    bool space = false;
     std::vector<char> word;
   };
   bool isChange() const { return false; }

@@ -11,10 +11,11 @@ void reset() {
   menuItem = 0;
   lastImuRead = lastBatteryRead = 0;
   testMillis = 0;
+  clearKeyboardText();
 }
 
 void openSensors() {
-  handleKey('s');
+  handleKey('d');
   handleEnter();
   assert(screen == Screen::Sensors);
 }
@@ -23,15 +24,112 @@ bool rowContains(int y, const char* text) {
   return M5Cardputer.Display.lines[y].find(text) != std::string::npos;
 }
 
+bool hasRoundedRect(int x, int y, int width, int height) {
+  for (const auto& rect : M5Cardputer.Display.roundedRects) {
+    if (rect.x == x && rect.y == y && rect.width == width && rect.height == height) {
+      return true;
+    }
+  }
+  return false;
+}
+
+void testLandscapeSetup() {
+  reset();
+  setup();
+  assert(M5Cardputer.Display.width() == 240);
+  assert(M5Cardputer.Display.height() == 135);
+  assert(M5Cardputer.Display.rotation == 0);
+}
+
+void testLauncherKeyboardShortcuts() {
+  reset();
+  drawMenu();
+  assert(hasRoundedRect(6, 34, 112, 28));
+  assert(hasRoundedRect(122, 34, 112, 28));
+  assert(hasRoundedRect(6, 68, 112, 28));
+  assert(hasRoundedRect(122, 68, 112, 28));
+  assert(rowContains(44, "Biblioteca") && rowContains(44, "Sensores"));
+  assert(rowContains(78, "Sobre") && rowContains(78, "Teclado"));
+  handleKey('d');
+  assert(menuItem == 1 && screen == Screen::Menu);
+  handleKey('a');
+  assert(menuItem == 0 && screen == Screen::Menu);
+  handleKey('s');
+  assert(menuItem == 2);
+  handleKey('d');
+  assert(menuItem == 3);
+  handleKey('w');
+  assert(menuItem == 1);
+  handleKey('a');
+  assert(menuItem == 0);
+  handleKey('3');
+  assert(screen == Screen::About && menuItem == 2);
+  handleBack();
+  handleKey('2');
+  assert(screen == Screen::Sensors && menuItem == 1);
+  handleBack();
+  handleKey('4');
+  assert(screen == Screen::KeyboardTest && menuItem == 3);
+}
+
+void testKeyboardTextInput() {
+  reset();
+  menuItem = 3;
+  handleEnter();
+  assert(screen == Screen::KeyboardTest && keyboardTextLength == 0);
+
+  Keyboard_Class::KeysState keys;
+  keys.shift = true;
+  keys.ctrl = true;
+  keys.alt = true;
+  keys.fn = true;
+  keys.opt = true;
+  for (int value = 32; value <= 126; ++value) {
+    keys.word.push_back(static_cast<char>(value));
+  }
+  handleKeyboardTestInput(keys);
+  assert(keyboardTextLength == 95);
+  assert(keyboardText[0] == ' ' && keyboardText[94] == '~');
+  assert(keyboardShift && keyboardCtrl && keyboardAlt && keyboardFn && keyboardOpt);
+
+  keys = {};
+  keys.tab = true;
+  keys.enter = true;
+  handleKeyboardTestInput(keys);
+  assert(keyboardTextLength == 97);
+  assert(keyboardText[95] == '\t' && keyboardText[96] == '\n');
+
+  keys = {};
+  keys.del = true;
+  handleKeyboardTestInput(keys);
+  assert(keyboardTextLength == 96 && keyboardText[95] == '\t');
+
+  keys = {};
+  keys.fn = true;
+  keys.del = true;
+  processKeyboardTestKeys(keys);
+  assert(screen == Screen::Menu);
+}
+
+void testKeyboardTextLimit() {
+  reset();
+  for (size_t i = 0; i <= KEYBOARD_TEXT_CAPACITY; ++i) {
+    appendKeyboardCharacter('x');
+  }
+  assert(keyboardTextLength == KEYBOARD_TEXT_CAPACITY && keyboardTextFull);
+  drawKeyboardTest();
+  assert(rowContains(104, "limite atingido"));
+  eraseKeyboardCharacter();
+  assert(keyboardTextLength == KEYBOARD_TEXT_CAPACITY - 1 && !keyboardTextFull);
+}
+
 void testAppNavigation() {
   reset();
   drawMenu();
-  handleKey('w');
-  handleEnter();
+  handleKey('3');
   assert(screen == Screen::About);
   handleBack();
-  handleKey('s');
-  handleEnter();
+  handleKey('1');
   assert(screen == Screen::Library);
   assert(libraryMessage.length() > 0);
   handleBack();
@@ -45,8 +143,7 @@ void testAppNavigation() {
   testMillis = 5000;
   updateSensors();
   assert(M5.Imu.calls == 1 && M5.Power.voltageCalls == 1);
-  handleKey('S');
-  handleEnter();
+  handleKey('3');
   assert(screen == Screen::About);
 }
 
@@ -150,10 +247,14 @@ void testReaderRegression() {
 }  // namespace
 
 int main() {
+  testLandscapeSetup();
+  testLauncherKeyboardShortcuts();
+  testKeyboardTextInput();
+  testKeyboardTextLimit();
   testAppNavigation();
   testSamplingSchedule();
   testImuFailuresAndRecovery();
   testBatteryFailuresAndZeroLevel();
   testReaderRegression();
-  std::puts("PASS: apps, sampling, IMU errors, battery errors, reader regression");
+  std::puts("PASS: keyboard input, apps, sampling, sensor errors, reader regression");
 }

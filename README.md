@@ -7,10 +7,13 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 - **Biblioteca:** lista e le ficheiros TXT do microSD, com navegacao por paginas.
 - **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`), bateria em mV com percentagem estimada e identificacao do microfone MEMS integrado (sem captura de audio).
 - **Sobre:** identifica o firmware e a versao 0.2.
+- **Teclado:** testa entrada temporaria de caracteres; nao grava no microSD.
+
+O launcher usa um visual desktop compacto: quatro cartoes arredondados numa grelha 2 x 2, selecao azul e barra inferior, desenhados para o ecra 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
-O ESP32-S3 tambem oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE), mas este firmware ainda nao os usa. LoRa exige o CAP externo; consulte o novo [capitulo sobre perifericos e conectividade](docs/capitulos/13-perifericos-externos/README.md) antes de ligar um modulo.
+O ESP32-S3 tambem oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE), mas este firmware ainda nao os usa. LoRa exige o CAP externo; o Cardputer Mesh Kit combina o ADV com o CAP LoRa-1262 e GNSS/GPS. Consulte o novo [capitulo sobre perifericos e conectividade](docs/capitulos/13-perifericos-externos/README.md) antes de ligar um modulo ou instalar Meshtastic.
 
 A IMU de seis eixos do ADV e o BMI270. Uma amostra so e apresentada quando acelerometro e giroscopio foram atualizados e os valores sao finitos. A ausencia da IMU ou de uma amostra valida e indicada no ecra, sem apresentar zeros inventados ou a ultima amostra como se fosse nova.
 
@@ -72,11 +75,16 @@ O script gera `web/firmware.bin`, uma imagem completa para flash de 8 MB configu
 
 | Tecla | Acao |
 | --- | --- |
-| W / S | Escolher no menu ou na biblioteca |
+| W / S / A / D | Mover a selecao no launcher (vertical / horizontal) |
+| 1 / 2 / 3 / 4 | Abrir diretamente Biblioteca, Sensores, Sobre ou Teclado no launcher |
+| W / S | Mover na lista da biblioteca |
 | Enter | Abrir a opcao ou o livro |
-| A / D | Pagina anterior / seguinte |
+| A / D | Pagina anterior / seguinte no leitor |
 | Backspace | Voltar, incluindo sair da app Sensores |
 | R | Atualizar o cartao na biblioteca |
+| Teclas imprimiveis em Teclado | Escrever caracteres temporarios |
+| Tab / Enter / Backspace em Teclado | Recuo / nova linha / apagar |
+| Fn + Backspace em Teclado | Voltar ao launcher |
 
 O leitor mostra os primeiros 40 ficheiros TXT diretamente em `/books`, na ordem do cartao. O texto e apresentado com largura fixa; caracteres nao ASCII sao substituidos por `?`, pelo que se recomendam ficheiros ASCII sem acentos. Quebras de linha Windows e Unix sao aceites. Cada livro permite navegar ate 2048 paginas por abertura; a posicao nao e guardada. Nomes longos sao abreviados no ecra, mas o ficheiro completo e aberto. Cartoes removidos durante a leitura podem causar erros; volte e atualize a biblioteca.
 

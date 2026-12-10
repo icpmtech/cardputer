@@ -129,6 +129,12 @@ Depois de executar o exemplo seguinte no dispositivo:
 
 O [firmware real](../../../CardputerOS/CardputerOS.cpp) usa este padrao, mas trata cada app com regras proprias. Compare `handleKey()`, `handleEnter()` e `handleBack()`.
 
+## 9. Teste de teclado no OS
+
+A app **Teclado** recebe os caracteres de `keys.word`, que a biblioteca M5Cardputer ja interpreta com Shift e simbolos. Tab insere um recuo, Enter cria uma linha e Backspace apaga um caracter. Fn + Backspace regressa ao launcher. Ctrl, Alt, Fn, Option e Shift aparecem como modificadores ativos no ecra.
+
+O texto e temporario, limitado a 512 caracteres, e nao e escrito no microSD. O ecra mostra as ultimas oito linhas; ao atingir o limite, apresenta um aviso. `M5Cardputer.update()` continua a ser chamado no ciclo principal, incluindo enquanto a app esta aberta.
+
 [API oficial do teclado](https://docs.m5stack.com/en/arduino/m5cardputer/keyboard).
 
 [Anterior](../05-ecra/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte: primeiro OS](../07-primeiro-os/README.md)

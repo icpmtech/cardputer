@@ -110,7 +110,7 @@ void tratarEntrada(const Keyboard_Class::KeysState& keys) {
 void setup() {
   auto config = M5.config();
   M5Cardputer.begin(config, true);
-  M5Cardputer.Display.setRotation(1);
+  M5Cardputer.Display.setRotation(0);
   M5Cardputer.Display.setTextFont(1);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextColor(WHITE, BLACK);
