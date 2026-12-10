@@ -24,7 +24,15 @@ $esptool = Join-Path $packages 'tool-esptoolpy\esptool.py'
 $bootApp = Join-Path $packages 'framework-arduinoespressif32\tools\partitions\boot_app0.bin'
 $bootloader = Join-Path $build 'bootloader.bin'
 $partitions = Join-Path $build 'partitions.bin'
-$application = Join-Path $build 'firmware.bin'
+$application = $null
+if (Test-Path -LiteralPath $build -PathType Container) {
+    $application = Get-ChildItem -LiteralPath $build -Filter 'firmware-cardputer-adv-*.bin' -File |
+        Sort-Object LastWriteTime -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+if (-not $application) {
+    $application = Join-Path $build 'firmware.bin'
+}
 
 foreach ($file in @($python, $esptool, $bootApp, $bootloader, $partitions, $application)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {

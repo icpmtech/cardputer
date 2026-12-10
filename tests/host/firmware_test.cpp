@@ -9,6 +9,19 @@ void reset() {
   M5Cardputer = TestCardputer{};
   screen = Screen::Menu;
   menuItem = 0;
+  sabemosPhase = SabemosPhase::Idle;
+  sabemosItemCount = selectedSabemosItem = 0;
+  std::memset(wifiSsid, 0, sizeof(wifiSsid));
+  std::memset(wifiPassword, 0, sizeof(wifiPassword));
+  std::memset(sabemosInput, 0, sizeof(sabemosInput));
+  sabemosInputLength = 0;
+  sabemosError[0] = '\0';
+  meshtasticUiMode = MeshtasticUiMode::Overview;
+  meshtasticTextLength = 0;
+  meshtasticText[0] = '\0';
+  meshtasticNotice[0] = '\0';
+  meshtasticSelectedNode = 0;
+  lastMeshtasticDraw = 0;
   lastImuRead = lastBatteryRead = 0;
   testMillis = 0;
   clearKeyboardText();
@@ -44,24 +57,36 @@ void testLandscapeSetup() {
 void testLauncherKeyboardShortcuts() {
   reset();
   drawMenu();
-  assert(hasRoundedRect(6, 34, 112, 28));
-  assert(hasRoundedRect(122, 34, 112, 28));
-  assert(hasRoundedRect(6, 68, 112, 28));
-  assert(hasRoundedRect(122, 68, 112, 28));
-  assert(rowContains(44, "Biblioteca") && rowContains(44, "Sensores"));
-  assert(rowContains(78, "Sobre") && rowContains(78, "Teclado"));
+  assert(hasRoundedRect(4, 33, 76, 32));
+  assert(hasRoundedRect(82, 33, 76, 32));
+  assert(hasRoundedRect(160, 33, 76, 32));
+  assert(hasRoundedRect(4, 69, 76, 32));
+  assert(hasRoundedRect(82, 69, 76, 32));
+  assert(hasRoundedRect(160, 69, 76, 32));
+  assert(rowContains(54, "Biblioteca") && rowContains(54, "Sensores"));
+  assert(rowContains(54, "Sobre"));
+  assert(rowContains(90, "Teclado") && rowContains(90, "Sabemos"));
+  assert(rowContains(90, "Meshtastic"));
   handleKey('d');
   assert(menuItem == 1 && screen == Screen::Menu);
   handleKey('a');
   assert(menuItem == 0 && screen == Screen::Menu);
   handleKey('s');
-  assert(menuItem == 2);
-  handleKey('d');
   assert(menuItem == 3);
+  handleKey('d');
+  assert(menuItem == 4);
   handleKey('w');
   assert(menuItem == 1);
   handleKey('a');
   assert(menuItem == 0);
+  handleKey('d');
+  handleKey('s');
+  handleKey('d');
+  assert(menuItem == 5);
+  handleKey('w');
+  assert(menuItem == 2);
+  handleKey('s');
+  assert(menuItem == 5);
   handleKey('3');
   assert(screen == Screen::About && menuItem == 2);
   handleBack();
@@ -70,6 +95,83 @@ void testLauncherKeyboardShortcuts() {
   handleBack();
   handleKey('4');
   assert(screen == Screen::KeyboardTest && menuItem == 3);
+  handleBack();
+  handleKey('5');
+  assert(screen == Screen::Sabemos && menuItem == 4);
+  assert(sabemosPhase == SabemosPhase::EnterSsid);
+  handleBack();
+  handleKey('6');
+  assert(screen == Screen::Meshtastic && menuItem == 5);
+}
+
+void testSabemosRssParsing() {
+  const char feed[] =
+    "<rss><channel>"
+    "<item><title>Circula\xC3\xA7\xC3\xA3o &amp; Porto</title>"
+    "<description>A viagem foi &quot;confirmada&quot;.</description>"
+    "<category>Portugal</category><dc:creator>RTP</dc:creator></item>"
+    "<item><title>Opera&#231;&#227;o especial</title>"
+    "<description>Servi&#231;o dispon&#237;vel.</description></item>"
+    "</channel></rss>";
+  SabemosItem items[2] = {};
+  const size_t count = parseSabemosRss(feed, items, 2);
+  assert(count == 2);
+  assert(std::strcmp(items[0].title, "Circulacao & Porto") == 0);
+  assert(std::strcmp(items[0].description, "A viagem foi \"confirmada\".") == 0);
+  assert(std::strcmp(items[0].category, "Portugal") == 0);
+  assert(std::strcmp(items[0].author, "RTP") == 0);
+  assert(std::strcmp(items[1].title, "Operacao especial") == 0);
+  assert(std::strcmp(items[1].description, "Servico disponivel.") == 0);
+}
+
+void testSabemosKeyboardSetup() {
+  reset();
+  menuItem = 4;
+  handleEnter();
+  assert(screen == Screen::Sabemos && sabemosPhase == SabemosPhase::EnterSsid);
+
+  Keyboard_Class::KeysState keys;
+  keys.word = {'H', 'o', 'm', 'e'};
+  processSabemosKeys(keys);
+  assert(std::strcmp(sabemosInput, "Home") == 0);
+  keys = {};
+  keys.enter = true;
+  processSabemosKeys(keys);
+  assert(sabemosPhase == SabemosPhase::EnterPassword);
+  assert(std::strcmp(wifiSsid, "Home") == 0);
+
+  keys = {};
+  keys.word = {'s', 'e', 'c', 'r', 'e', 't'};
+  processSabemosKeys(keys);
+  assert(std::strcmp(wifiPassword, "") == 0);
+  assert(std::strcmp(sabemosInput, "secret") == 0);
+  assert(rowContains(43, "******"));
+  keys = {};
+  keys.del = true;
+  processSabemosKeys(keys);
+  assert(std::strcmp(sabemosInput, "secre") == 0);
+  handleSabemosBack();
+  assert(sabemosPhase == SabemosPhase::EnterSsid);
+  assert(std::strcmp(sabemosInput, "Home") == 0);
+}
+
+void testSabemosNavigation() {
+  reset();
+  screen = Screen::Sabemos;
+  sabemosPhase = SabemosPhase::List;
+  sabemosItemCount = 1;
+  std::snprintf(sabemosItems[0].title, sizeof(sabemosItems[0].title),
+                "Noticia de teste");
+  std::snprintf(sabemosItems[0].description,
+                sizeof(sabemosItems[0].description), "Resumo da noticia.");
+  Keyboard_Class::KeysState keys;
+  keys.enter = true;
+  processSabemosKeys(keys);
+  assert(sabemosPhase == SabemosPhase::Article);
+  handleSabemosBack();
+  assert(sabemosPhase == SabemosPhase::List && screen == Screen::Sabemos);
+  handleSabemosBack();
+  assert(screen == Screen::Menu);
 }
 
 void testKeyboardTextInput() {
@@ -249,6 +351,9 @@ void testReaderRegression() {
 int main() {
   testLandscapeSetup();
   testLauncherKeyboardShortcuts();
+  testSabemosRssParsing();
+  testSabemosKeyboardSetup();
+  testSabemosNavigation();
   testKeyboardTextInput();
   testKeyboardTextLimit();
   testAppNavigation();
@@ -256,5 +361,5 @@ int main() {
   testImuFailuresAndRecovery();
   testBatteryFailuresAndZeroLevel();
   testReaderRegression();
-  std::puts("PASS: keyboard input, apps, sampling, sensor errors, reader regression");
+  std::puts("PASS: keyboard input, Sabemos RSS, Meshtastic navigation, sampling, sensor errors, reader regression");
 }

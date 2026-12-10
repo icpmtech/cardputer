@@ -16,7 +16,7 @@ Abra [CardputerOS.cpp](../../../CardputerOS/CardputerOS.cpp). Nao tente memoriza
 
 Comece em `loop()`, onde a biblioteca e atualizada e as teclas sao lidas. Depois siga `handleEnter()`. O estado `screen` decide qual regra se aplica.
 
-O launcher apresenta quatro cartoes numa grelha 2 x 2, uma selecao azul e uma barra inferior, ajustados ao ecra horizontal de 240 x 135. W/S movem a selecao na vertical e A/D na horizontal; as teclas 1 a 4 abrem diretamente a app correspondente. A biblioteca continua a usar W/S para mover pela lista, e o leitor usa A/D para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. A mesma tecla pode ter uma acao diferente conforme o ecra.
+O launcher apresenta cinco cartoes com icones numa grelha de tres colunas, uma selecao azul e uma barra inferior, ajustados ao ecra horizontal de 240 x 135. W/S movem a selecao entre linhas e A/D pela linha; as teclas 1 a 5 abrem diretamente a app correspondente. A Biblioteca usa W/S para mover pela lista e A/D para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. Sabemos usa Wi-Fi para ler um feed RSS e mostra titulos e resumos. A mesma tecla pode ter uma acao diferente conforme o ecra.
 
 Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler nomes ao acaso.
 
@@ -32,6 +32,10 @@ Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler no
 | `drawKeyboardTest()` | Apresentar entrada de texto temporaria |
 | `handleKey()` | Caracteres segundo o contexto |
 | `handleKeyboardTestInput()` | Tratar caracteres e teclas especiais na app Teclado |
+| `processSabemosKeys()` | Tratar configuracao Wi-Fi e navegacao do feed |
+| `parseSabemosRss()` | Extrair e normalizar itens RSS |
+| `updateSabemos()` | Atualizar ligacao, hora e estado do pedido |
+| `sabemosFetchTask()` | Consultar o feed HTTPS sem bloquear o ciclo da interface |
 | `handleEnter()` | Abrir ou confirmar |
 | `handleBack()` | Voltar e fechar o livro quando necessario |
 | `loadLibrary()` | Montar o cartao e listar TXT |
@@ -53,6 +57,9 @@ flowchart TD
     Ecra -->|Menu: Biblioteca| Lista[loadLibrary e drawLibrary]
     Ecra -->|Menu: Sobre| Sobre[drawAbout]
     Ecra -->|Menu: Sensores| Sensores[updateSensors e drawSensors]
+    Ecra -->|Menu: Sabemos| Feed[Configurar Wi-Fi e consultar RSS]
+    Feed --> Parse[parseSabemosRss]
+    Parse --> Noticias[Lista e resumo]
     Ecra -->|Biblioteca com selecao valida| Abrir[openBook]
     Abrir --> Sucesso{Ficheiro abriu?}
     Sucesso -->|Sim| Pagina[drawPage]

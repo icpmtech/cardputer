@@ -14,14 +14,14 @@ Reconhecer o teclado e os outros componentes integrados do Cardputer ADV, distin
 
 O Cardputer ADV usa o ESP32-S3. O chip disponibiliza Wi-Fi de 2,4 GHz e Bluetooth 5 Low Energy (BLE). O modelo ADV tambem tem teclado integrado de 56 teclas, ecra horizontal, IMU BMI270, microfone MEMS, bateria, microSD e portas de expansao.
 
-Ter uma capacidade no hardware nao significa que o firmware a use. O firmware deste projeto ainda nao estabelece ligacoes Wi-Fi, nao anuncia nem procura dispositivos BLE e nao comunica por LoRa. A app Sensores consulta a IMU e a tensao da bateria; identifica o microfone, mas nao capta audio.
+O firmware deste projeto usa Wi-Fi na app Sabemos e integra o core Meshtastic para o CAP LoRa-1262. O BLE liga a app mobile Meshtastic para configuracao. A app Sensores consulta a IMU e a tensao da bateria; identifica o microfone, mas nao capta audio.
 
 | Tecnologia ou componente | No ADV | O que permite |
 | --- | --- | --- |
-| Wi-Fi 2,4 GHz | Integrado no ESP32-S3 | Comunicar com uma rede local ou servico IP |
-| Bluetooth 5 LE | Integrado no ESP32-S3 | Comunicacao de baixo consumo com dispositivos BLE |
+| Wi-Fi 2,4 GHz | Integrado no ESP32-S3 | A app Sabemos consulta o feed RSS por HTTPS |
+| Bluetooth 5 LE | Integrado no ESP32-S3 | A app Meshtastic mobile configura o dispositivo |
 | Teclado de 56 teclas | Integrado no Cardputer ADV | Entrada local lida pela biblioteca M5Cardputer |
-| LoRa 1262 | CAP/modulo externo | Enviar dados curtos a longa distancia, conforme radio, antena e regulamentos |
+| LoRa 1262 | CAP/modulo externo | A app Meshtastic apresenta nos e mensagens de malha |
 | GNSS/GPS | Integrado no CAP LoRa-1262 do Mesh Kit | Obter localizacao quando ha sinal de satelite |
 | BMI270 | Integrado | Medir aceleracao e velocidade angular em tres eixos |
 | Microfone MEMS | Integrado | Entrada de audio, se uma app o inicializar |
@@ -32,13 +32,13 @@ O ESP32-S3 suporta **BLE**, nao Bluetooth Classic. LoRa tambem nao e Wi-Fi: LoRa
 ```mermaid
 flowchart LR
     Teclado[Teclado integrado] --> App[App no ESP32-S3]
-    App --> WiFi[Wi-Fi 2,4 GHz]
-    App --> BLE[Bluetooth LE]
-    App --> Portas[Grove ou EXT]
-    Portas --> CAP[CAP LoRa externo]
+    App --> WiFi[Sabemos via Wi-Fi]
+    App --> BLE[Meshtastic via BLE]
+    App --> CAP[CAP LoRa-1262]
+    CAP --> Radio[LoRa Meshtastic]
 ```
 
-**Leitura do diagrama:** o teclado ja pertence ao aparelho; o CAP LoRa precisa de uma ligacao externa validada. Wi-Fi e BLE sao radios integrados, mas continuam por implementar neste firmware.
+**Leitura do diagrama:** o teclado ja pertence ao aparelho; Sabemos usa Wi-Fi e Meshtastic usa BLE para configuracao e o radio externo para a malha. Iniciar Sabemos desliga BLE ate ao proximo reinicio, porque o firmware Meshtastic nao mantem os dois ativos em simultaneo.
 
 ## 2. Teclado integrado e teclados externos
 
@@ -65,47 +65,35 @@ Os sinais GPIO do ESP32-S3 sao de 3,3 V. Um pino de alimentacao marcado 5V nao t
 
 ## 4. Cardputer Mesh Kit, CAP LoRa 1262 e Meshtastic
 
-O Cardputer Mesh Kit combina o Cardputer ADV com o CAP LoRa-1262. Segundo o [guia oficial do Mesh Kit](https://docs.m5stack.com/en/guide/cardputer_mesh_kit/meshtastic), o CAP inclui tambem um recetor GNSS/GPS. Tanto o radio como o GPS pertencem ao CAP externo, nao ao ADV isolado. Antes de montar ou escrever um driver, confirme a referencia exata, o conector, os pinos usados, a tensao e as bibliotecas suportadas. Nao deduza a pinagem apenas pelo nome "1262".
+O Cardputer Mesh Kit combina o Cardputer ADV com o CAP LoRa-1262. Segundo o [guia oficial do Mesh Kit](https://docs.m5stack.com/en/guide/cardputer_mesh_kit/meshtastic), o CAP inclui tambem um recetor GNSS/GPS. Tanto o radio como o GPS pertencem ao CAP externo, nao ao ADV isolado. A app Meshtastic do projeto integra o core upstream `v2.7.26`, fixado no commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb`, e a variante oficial do Cardputer ADV. Essa inicializacao configura o radio SX1262 e o expansor PI4IOE5V6408 do CAP (endereco I2C `0x43`); nao ligue ou inicialize estes sinais por tentativa.
 
 **Seguranca da antena:** instale a antena adequada antes de ligar ou alimentar o CAP. A M5Stack alerta que transmitir sem antena pode danificar o hardware. Siga o manual do CAP e as regras de radiofrequencia da sua regiao.
 
 O Meshtastic e uma implementacao de comunicacao em malha que pode usar este radio. O firmware oficial para o Mesh Kit oferece vistas de nos, mensagens, sinal, localizacao e configuracao LoRa. A vista de direcao posiciona o no local ao centro e apresenta os outros nos pela direcao relativa ao norte verdadeiro; e uma visualizacao de direcao baseada nos dados dos nos, nao um sensor radar que deteta objetos.
 
-No firmware Meshtastic do fabricante, os controlos incluem:
+O firmware integrado preserva o launcher e acrescenta uma app Meshtastic simplificada: mostra estado do radio, nos conhecidos e a ultima mensagem recebida. `W`/`S` percorrem os nos; `T` inicia uma mensagem de difusao no canal primario 0; `Enter` pede confirmacao, `Y` coloca a mensagem na fila e `N` regressa a edicao. Backspace volta ao launcher. Esta app nao reproduz todas as paginas do firmware Meshtastic oficial nem permite ainda selecionar destinatarios.
 
-- G0 curto e Backspace curto: avancar ou recuar entre paginas.
-- Enter curto ou G0 longo: abrir o menu contextual; Enter curto ou G0 longo confirma uma opcao.
-- Premir uma tecla de letra, numero ou simbolo inicia a escrita de uma mensagem; Enter envia.
-- Aa alterna Caps Lock, Backspace apaga texto e Tab escolhe um canal ou destinatario.
+Antes de transmitir, ligue-se pela app Meshtastic mobile via BLE e escolha a regiao LoRa apropriada a sua localizacao e legislacao. O firmware nao assume uma regiao: com a regiao `UNSET`, radio indisponivel ou TX desativada, o envio e bloqueado. Instale a antena antes de alimentar o CAP. A app nao inicia testes RF automaticamente; use apenas frequencias e parametros legais.
 
-Estes controlos descrevem o firmware Meshtastic oficial; nao sao os controlos atualmente implementados no Cardputer OS deste curso. Instalar o firmware Meshtastic substitui o firmware do projeto. O guia da M5Stack recomenda desligar o CAP antes de gravar o Cardputer ADV. Defina a regiao LoRa conforme a legislacao local, nao copie automaticamente a regiao de um exemplo.
+No ESP32-S3, a configuracao Meshtastic nao mantem Wi-Fi e Bluetooth ativos ao mesmo tempo. O BLE e usado para configurar a malha; ao iniciar uma ligacao Wi-Fi na app Sabemos, o firmware desativa BLE ate reiniciar. O radio LoRa e a app OS continuam disponiveis. Depois de reiniciar, BLE volta conforme a configuracao persistente.
 
-No ESP32-S3, o firmware Meshtastic documentado nao permite usar Wi-Fi e Bluetooth ao mesmo tempo: Bluetooth vem ativo por omissao e Wi-Fi desativado. Ativar Wi-Fi desliga a ligacao Bluetooth nesse firmware. Isto e uma limitacao da configuracao Meshtastic indicada pelo fabricante, nao uma limitacao geral do hardware ESP32-S3.
-
-Uma comunicacao LoRa propria, fora do Meshtastic, precisa de duas pontas com parametros compativeis:
-
-1. A app prepara uma mensagem curta.
-2. O radio transmite-a num canal e parametros permitidos.
-3. O outro radio recebe e valida a mensagem.
-4. A app mostra um resultado ou erro, sem bloquear a leitura do teclado.
+O CAP e inicializado pelo codigo upstream. Uma comunicacao Meshtastic exige outro no compativel, canal e chave partilhados. LoRa nao garante sigilo, entrega nem autenticacao sem a configuracao adequada; nao envie dados pessoais ou segredos sem protecao.
 
 LoRa nao garante sigilo, entrega nem autenticacao por si so. Mensagens de controlo precisam de um desenho de protocolo adequado; nao envie dados pessoais ou segredos sem protecao apropriada. Use apenas frequencias, potencia, antenas e deveres de identificacao permitidos na regiao. Nao transmita continuamente para testar um simples menu.
 
-Este livro nao fornece um sketch com pinos inventados para o CAP. Primeiro use o mapa de ligacoes e o exemplo do fabricante da unidade concreta; depois adapte o exemplo a uma app curta e teste dois radios autorizados.
+O codigo upstream esta coberto pela [GPL-3.0](../../../LICENSE). O firmware integrado ainda precisa de validacao fisica no ADV com o CAP, incluindo rececao, antena, regiao, teclado e coexistencia das apps. Compilar nao comprova uma transmissao RF.
 
-## 5. Wi-Fi com cuidado
+## 5. Wi-Fi e o leitor Sabemos
 
-Wi-Fi e apropriado quando a app precisa de uma rede IP, por exemplo para consultar um servico local. A rede pode nao estar disponivel; a app deve continuar responsiva, indicar o estado e permitir cancelar ou tentar novamente.
+A app **Sabemos** usa o Wi-Fi do ESP32-S3 para consultar `https://sabemos.app/rss.xml`. A interface e um leitor compacto de noticias: mostra ate oito titulos e permite abrir o resumo, a categoria e a fonte. Nao e um navegador geral, nao executa JavaScript e nao apresenta os artigos integrais. O feed e publicado pelo proprio site e pode mudar ou ficar indisponivel.
 
-Um sketch Arduino separado pode usar `WiFi.h` e o estado `WiFi.status()`. Guarde SSID e palavra-passe num ficheiro local de configuracao que nao seja versionado; nao os escreva no codigo partilhado, nos logs ou em capturas de ecra. Nao use redes sem autorizacao.
+Introduza SSID e palavra-passe com o teclado integrado, no proprio aparelho. A palavra-passe aparece mascarada; as duas credenciais ficam apenas na RAM, nao sao escritas no microSD nem em flash e desaparecem ao reiniciar. A tecla `C` permite reconfigurar a rede. Ao iniciar Wi-Fi, o BLE Meshtastic e desativado ate reiniciar; esta limitacao e indicada na interface. Use apenas uma rede autorizada.
 
-Num firmware interativo, evite esperas longas durante a ligacao. Use um estado "a ligar", verifique a ligacao em ciclos curtos e continue a chamar `M5Cardputer.update()` no `loop()`. Trate falha, timeout e perda de rede como estados normais, nao como sucesso.
+O dispositivo sincroniza a hora pela rede antes de validar o HTTPS. O leitor verifica o certificado do servidor com a raiz de confianca configurada para o Sabemos; nao desativa a verificacao TLS. A consulta decorre numa tarefa separada para que o ciclo principal continue a chamar `M5Cardputer.update()` e a ler o teclado. A interface indica a ligacao, a sincronizacao, a carga e os erros; Backspace cancela a tentativa de ligacao e `R` volta a tentar.
 
 ## 6. Bluetooth Low Energy
 
-BLE e util para trocar dados pequenos com um periferico proximo que tambem suporte BLE. A app deve declarar claramente quando esta a anunciar ou a procurar dispositivos. Nao guarde enderecos nem dados encontrados sem necessidade e consentimento.
-
-O ciclo de aprendizagem pode ser: inicializar BLE, anunciar um servico conhecido, ligar um cliente autorizado, trocar uma mensagem de teste e libertar a ligacao. A API e as bibliotecas dependem do core Arduino instalado; consulte a documentacao da versao usada antes de copiar exemplos. Nao confunda uma ligacao BLE com emparelhamento Bluetooth Classic nem com acesso a Internet.
+BLE e usado pelo core Meshtastic para a app mobile configurar regiao, canais e nos. Nao e Bluetooth Classic nem fornece acesso a Internet. Use apenas uma app e um dispositivo autorizados; ao iniciar Wi-Fi para Sabemos, BLE fica desligado ate ao reinicio seguinte.
 
 ## 7. Um plano de integracao seguro
 
@@ -118,7 +106,8 @@ Antes de adicionar o modulo ao OS:
 5. Verifique que `M5Cardputer.update()` continua a ser chamado regularmente.
 6. Mostre estados de ligacao e erros; nao substitua uma falha por dados inventados.
 7. Teste o retorno por Backspace e a navegacao do teclado.
-8. So depois planeie a integracao no firmware principal.
+8. Configure a regiao e instale a antena antes de qualquer transmissao autorizada.
+9. Compile e teste primeiro a rececao; valide transmissao apenas com outro no autorizado.
 
 Nao altere ou formate o microSD para testar radios. Nao grave credenciais no repositorio. Antes de transmitir por RF, valide as regras locais e use apenas dispositivos e servicos que tem permissao para testar.
 
@@ -128,9 +117,9 @@ Nao altere ou formate o microSD para testar radios. Nao grave credenciais no rep
 
 **Intermedio:** desenhe uma tabela de pinos para o modulo concreto que possui. Marque GND, alimentacao, interface e cada sinal; compare-a com o mapa do EXT e identifique conflitos com microSD, I2C e teclado.
 
-**Projeto:** proponha uma app de estado de rede com tres estados: desligado, a ligar e ligado. Indique o que aparece no ecra, que tecla cancela e como a app regressa ao menu se nao houver rede. A navegacao pelo teclado integrado deve continuar a responder.
+**Projeto:** descreva a diferenca entre configurar a malha por BLE e transportar mensagens por LoRa. Explique por que abrir Sabemos desativa BLE ate reiniciar, e como a app impede o envio antes de escolher uma regiao.
 
-**Checkpoint:** explique por que Wi-Fi, BLE e LoRa nao sao sinonimos, por que o ADV nao tem LoRa integrado e por que `M5Cardputer.update()` deve continuar ativo durante uma ligacao.
+**Checkpoint:** explique por que Wi-Fi, BLE e LoRa nao sao sinonimos, por que o ADV nao tem LoRa integrado, e por que a antena e a regiao devem ser verificadas antes de transmitir.
 
 ## Fontes para continuar
 
@@ -142,4 +131,4 @@ Nao altere ou formate o microSD para testar radios. Nao grave credenciais no rep
 
 A documentacao do CAP LoRa depende da referencia exata; use o manual e o esquema fornecidos com o seu modulo.
 
-[Anterior](../12-diagnostico-evolucao/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../12-diagnostico-evolucao/README.md) | [Seguinte](../14-sabemos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)

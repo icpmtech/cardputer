@@ -1,19 +1,21 @@
 # Cardputer OS
 
-Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu de aplicacoes, leitor de livros offline e monitor dos sensores integrados. Usa Arduino/FreeRTOS no ESP32-S3; nao e um kernel proprio nem tem processos isolados ou instalacao de apps externas.
+Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu de aplicacoes, leitor de livros offline, monitor de sensores e uma app Meshtastic para o CAP LoRa-1262. Usa Arduino/FreeRTOS no ESP32-S3; nao e um kernel proprio nem tem processos isolados ou instalacao de apps externas.
 
 ## Aplicacoes do OS
 
 - **Biblioteca:** lista e le ficheiros TXT do microSD, com navegacao por paginas.
 - **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`), bateria em mV com percentagem estimada e identificacao do microfone MEMS integrado (sem captura de audio).
-- **Sobre:** identifica o firmware e a versao 0.2.
+- **Sobre:** identifica o firmware e a versao 0.3.
 - **Teclado:** testa entrada temporaria de caracteres; nao grava no microSD.
+- **Sabemos:** consulta titulos e resumos do feed RSS de `sabemos.app` por Wi-Fi. Nao e um navegador web completo nem carrega artigos integrais.
+- **Meshtastic:** apresenta nos e a ultima mensagem recebida; permite preparar e confirmar uma mensagem de difusao no canal primario. Requer o CAP LoRa-1262.
 
-O launcher usa um visual desktop compacto: quatro cartoes arredondados numa grelha 2 x 2, selecao azul e barra inferior, desenhados para o ecra 240 x 135. A navegacao continua disponivel pelo teclado integrado.
+O launcher usa um visual desktop compacto: seis cartoes arredondados com icones originais, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
-O ESP32-S3 tambem oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE), mas este firmware ainda nao os usa. LoRa exige o CAP externo; o Cardputer Mesh Kit combina o ADV com o CAP LoRa-1262 e GNSS/GPS. Consulte o novo [capitulo sobre perifericos e conectividade](docs/capitulos/13-perifericos-externos/README.md) antes de ligar um modulo ou instalar Meshtastic.
+O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de transmitir. Consulte os [capitulos sobre perifericos](docs/capitulos/13-perifericos-externos/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
 
 A IMU de seis eixos do ADV e o BMI270. Uma amostra so e apresentada quando acelerometro e giroscopio foram atualizados e os valores sao finitos. A ausencia da IMU ou de uma amostra valida e indicada no ecra, sem apresentar zeros inventados ou a ultima amostra como se fosse nova.
 
@@ -40,16 +42,19 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [11](docs/capitulos/11-flash-testes/README.md) | Flash USB e testes | Compilar, empacotar e usar o Chrome |
 | [12](docs/capitulos/12-diagnostico-evolucao/README.md) | Diagnostico e evolucao | Investigar problemas e planear novas apps |
 | [13](docs/capitulos/13-perifericos-externos/README.md) | Perifericos, teclado e conectividade | Extensoes, teclado, LoRa, Wi-Fi e BLE |
+| [14](docs/capitulos/14-sabemos/README.md) | Noticias no Sabemos | Criar um leitor RSS com Wi-Fi e teclado |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 
 ## Instalar
 
-1. Instale o [Arduino IDE](https://www.arduino.cc/en/software/) e o [pacote de placas M5Stack](https://docs.m5stack.com/en/arduino/arduino_board), versao 3.2.3 ou superior.
-2. No gestor de bibliotecas, instale **M5Cardputer** 1.1.1 ou superior e as dependencias pedidas. Para estas funcionalidades use M5Unified >= 0.2.10 e M5GFX >= 0.3.0.
-3. Abra `CardputerOS/CardputerOS.ino`, selecione a placa **M5Cardputer** e a porta USB do dispositivo.
-4. Compile e carregue o firmware. Isto substitui o firmware existente; guarde-o antes, se necessario. Se a porta nao aparecer, siga o [modo de download oficial](https://docs.m5stack.com/en/core/Cardputer-Adv).
+1. Abra a pasta no VS Code e instale a extensao **PlatformIO IDE**.
+2. Aguarde o PlatformIO instalar a plataforma e dependencias declaradas. O ambiente `cardputer-adv` usa a variante oficial Meshtastic para o Cardputer ADV e inclui M5Cardputer.
+3. Execute `platformio run -e cardputer-adv` ou escolha **Build** no PlatformIO. O build nao grava o dispositivo; **Upload** substitui o firmware existente.
+4. Se a porta nao aparecer, siga o [modo de download oficial](https://docs.m5stack.com/en/core/Cardputer-Adv).
 5. Formate um microSD em FAT32, crie na raiz a pasta `books` e copie para ela ficheiros `.txt`. Por exemplo, copie `exemplos/boas-vindas.txt`. Insira o cartao e abra **Biblioteca**.
+
+O core Meshtastic esta fixado no commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb` e distribuido sob GPL-3.0; consulte [LICENSE](LICENSE). A inicializacao do CAP e do seu expansor de antena segue a variante oficial do Cardputer ADV.
 
 ### Compilar com PlatformIO no VS Code
 
@@ -75,16 +80,23 @@ O script gera `web/firmware.bin`, uma imagem completa para flash de 8 MB configu
 
 | Tecla | Acao |
 | --- | --- |
-| W / S / A / D | Mover a selecao no launcher (vertical / horizontal) |
-| 1 / 2 / 3 / 4 | Abrir diretamente Biblioteca, Sensores, Sobre ou Teclado no launcher |
-| W / S | Mover na lista da biblioteca |
-| Enter | Abrir a opcao ou o livro |
+| W / S / A / D | Mover a selecao no launcher |
+| 1 / 2 / 3 / 4 / 5 / 6 | Abrir diretamente Biblioteca, Sensores, Sobre, Teclado, Sabemos ou Meshtastic |
+| W / S | Mover nas listas da Biblioteca e do Sabemos |
+| Enter | Abrir a opcao, o livro ou o resumo de uma noticia |
 | A / D | Pagina anterior / seguinte no leitor |
-| Backspace | Voltar, incluindo sair da app Sensores |
-| R | Atualizar o cartao na biblioteca |
+| Backspace | Voltar; na app Sabemos, apagar texto ou regressar |
+| R | Atualizar o cartao na Biblioteca ou o feed Sabemos |
+| C | Reconfigurar Wi-Fi na app Sabemos |
+| T | Iniciar uma mensagem de difusao na app Meshtastic |
+| Enter / Y / N em Meshtastic | Confirmar a mensagem; Y coloca-a na fila e N volta a editar |
 | Teclas imprimiveis em Teclado | Escrever caracteres temporarios |
 | Tab / Enter / Backspace em Teclado | Recuo / nova linha / apagar |
-| Fn + Backspace em Teclado | Voltar ao launcher |
+| Fn + Backspace em Teclado ou Sabemos | Voltar ao launcher |
+
+Na app Sabemos, introduza SSID e palavra-passe diretamente no Cardputer. A palavra-passe fica oculta no ecra e ambas as credenciais permanecem apenas em RAM. O leitor valida o certificado HTTPS, sincroniza a hora pela rede e carrega ate oito entradas RSS. A app mostra titulos e resumos; nao executa JavaScript nem substitui um navegador no computador ou telemovel. Backspace durante a ligacao cancela-a; R tenta novamente apos um erro.
+
+Na app Meshtastic, W/S percorrem os nos conhecidos e T abre a composicao de uma mensagem de difusao no canal primario (0). Enter apresenta uma confirmacao explicita; Y envia e N volta a editar. O envio fica bloqueado enquanto a regiao nao estiver configurada, o radio nao estiver pronto ou TX estiver desativada. Configure a regiao pela app Meshtastic mobile usando BLE antes de transmitir. Iniciar Sabemos desliga BLE durante a sessao; reinicie o Cardputer para voltar a ligar-se por Bluetooth. O firmware ainda nao foi gravado ou testado por RF nesta integracao.
 
 O leitor mostra os primeiros 40 ficheiros TXT diretamente em `/books`, na ordem do cartao. O texto e apresentado com largura fixa; caracteres nao ASCII sao substituidos por `?`, pelo que se recomendam ficheiros ASCII sem acentos. Quebras de linha Windows e Unix sao aceites. Cada livro permite navegar ate 2048 paginas por abertura; a posicao nao e guardada. Nomes longos sao abreviados no ecra, mas o ficheiro completo e aberto. Cartoes removidos durante a leitura podem causar erros; volte e atualize a biblioteca.
 
@@ -93,11 +105,12 @@ O leitor mostra os primeiros 40 ficheiros TXT diretamente em `/books`, na ordem 
 - [Aprender Cardputer: do primeiro programa ao nosso OS](docs/LIVRO.md): curso para iniciantes, com eletronica basica, C++, ecra, teclado e um exemplo completo de OS com app Contador.
 - [Skill para assistentes de IA](.github/skills/cardputer-adv/SKILL.md).
 - [Exemplo de livro](exemplos/boas-vindas.txt).
-- [Codigo do firmware](CardputerOS/CardputerOS.cpp).
+- [Codigo do OS](CardputerOS/CardputerOS.cpp).
+- [Core Meshtastic upstream](src/).
 
 ## Validar
 
-Compile com `platformio run -e cardputer-adv`. Os testes no computador usam um compilador C++17 `g++` no PATH: execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware e cobrem navegacao, intervalos de leitura, falhas dos sensores e regressao do leitor; nao substituem um teste no ADV.
+Compile com `platformio run -e cardputer-adv`. Os testes no computador usam um compilador C++17 `g++` no PATH: execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware e cobrem navegacao, entrada do Sabemos, descodificacao RSS, navegacao Meshtastic, intervalos de leitura, falhas dos sensores e regressao do leitor; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
 
 No dispositivo, abra Sensores sem cartao, confirme variacao dos eixos ao inclinar e rodar suavemente, observe a bateria com o interruptor em ON e use Backspace para regressar. Confirme tambem que Biblioteca e Sobre continuam acessiveis. Depois de recompilar, execute novamente o empacotador para atualizar a imagem de gravacao no Chrome.
 

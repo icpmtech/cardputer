@@ -2,7 +2,7 @@
 
 Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
 
-## Indice dos 13 capitulos
+## Indice dos 14 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -18,7 +18,8 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 10 | [Livros no microSD](capitulos/10-microsd-livros/README.md) | Preparar TXT e compreender SPI |
 | 11 | [Compilar, gravar e testar](capitulos/11-flash-testes/README.md) | Usar o instalador USB no Chrome |
 | 12 | [Diagnosticar e evoluir](capitulos/12-diagnostico-evolucao/README.md) | Investigar problemas com metodo |
-| 13 | [Perifericos, teclado e conectividade](capitulos/13-perifericos-externos/README.md) | Extensoes, teclado, LoRa, Wi-Fi e BLE |
+| 13 | [Perifericos, teclado e conectividade](capitulos/13-perifericos-externos/README.md) | CAP LoRa-1262, Meshtastic, Wi-Fi e BLE |
+| 14 | [Noticias no Sabemos](capitulos/14-sabemos/README.md) | Criar um leitor RSS com Wi-Fi e teclado |
 
 ## Como estudar
 
@@ -44,7 +45,7 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 
 ## O projeto que acompanha o livro
 
-O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores, Sobre e uma app de teste de teclado com texto temporario. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Embora o ESP32-S3 tenha Wi-Fi e BLE, este firmware ainda nao os usa; LoRa requer um CAP externo. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
+O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores, Sobre, teste de teclado, leitor RSS do Sabemos e uma app Meshtastic para o CAP LoRa-1262. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Sabemos usa Wi-Fi; Meshtastic usa BLE para configuracao e LoRa para a malha. Iniciar Sabemos desliga BLE ate reiniciar. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
 
 Notas, brilho configuravel, marcadores persistentes e Unicode completo continuam a ser ideias futuras. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
 
