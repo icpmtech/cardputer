@@ -75,7 +75,7 @@ String displayName(const String& name, size_t maxLength) {
 }
 
 void drawMenu() {
-  frame("CARDPUTER OS", "W/S: escolher   ENTER: abrir");
+  frame("CARDPUTER OS", "W/S escolher   ENTER: abrir");
   auto& display = M5Cardputer.Display;
   for (int i = 0; i < APP_COUNT; ++i) {
     display.setCursor(8, 28 + i * 20);
@@ -90,31 +90,34 @@ void drawSensors() {
   display.fillRect(0, 18, display.width(), 100, BLACK);
   display.setTextColor(WHITE, BLACK);
   display.setCursor(3, 20);
+  display.print("IMU BMI270 (6 eixos)");
   if (imuStatus == ImuStatus::Ready) {
-    display.print("IMU 6 eixos: ativa");
     display.setCursor(3, 34);
     display.print("Eixo    Acc(g)    Giro(dps)");
     const char* axes[] = {"X", "Y", "Z"};
     for (int i = 0; i < 3; ++i) {
-      display.setCursor(3, 48 + i * 12);
+      display.setCursor(3, 46 + i * 12);
       display.printf("%s   %8.3f    %8.2f", axes[i],
                      imuData.accel.value[i], imuData.gyro.value[i]);
     }
   } else {
+    display.setCursor(3, 34);
     display.print(imuStatus == ImuStatus::Unavailable
                     ? "IMU nao detetada"
-                    : "IMU: sem amostra valida");
-    display.setCursor(3, 38);
+                    : "Sem amostra valida");
+    display.setCursor(3, 48);
     display.print("Verifique o modelo e reinicie.");
   }
-  display.setCursor(3, 92);
+  display.setCursor(3, 88);
   if (batteryValid) {
     display.printf("Bateria ~%d%%  %d mV", batteryLevel, batteryMillivolts);
-    display.setCursor(3, 106);
+    display.setCursor(3, 100);
     display.print("Nivel estimado pela tensao");
   } else {
-    display.print("Bateria: leitura indisponivel");
+    display.print("Bateria indisponivel");
   }
+  display.setCursor(3, 114);
+  display.print("Microfone MEMS: integrado, inativo");
 }
 
 void updateSensors(bool force = false) {

@@ -25,6 +25,8 @@ O aparelho tambem tem audio, sensores e interfaces de expansao. O curso comeca p
 | ESP32-S3 | Executar instrucoes e comunicar com perifericos | Todos os programas |
 | Ecra de 240 x 135 pixeis | Apresentar informacao | Mensagem, menu e leitor |
 | Teclado de 56 teclas | Receber comandos | Navegacao e apps |
+| BMI270, IMU de 6 eixos | Medir aceleracao e velocidade angular | App Sensores |
+| Microfone MEMS | Captar audio quando ativado pelo firmware | Hardware integrado; nao usado pela app Sensores |
 | Flash interna de 8 MB | Guardar firmware e outras regioes de dados | Arranque e gravacao |
 | RAM | Manter os dados de trabalho | Variaveis e paginas |
 | microSD | Armazenamento removivel | Biblioteca de TXT |

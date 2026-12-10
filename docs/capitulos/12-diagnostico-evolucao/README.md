@@ -1,6 +1,6 @@
 # Capitulo 12 - Diagnosticar, rever e evoluir
 
-[Anterior](../11-flash-testes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Voltar ao inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../11-flash-testes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte: perifericos e conectividade](../13-perifericos-externos/README.md)
 
 ## O que vai aprender
 
@@ -151,4 +151,4 @@ Concluiu o percurso inicial quando consegue explicar essas escolhas e demonstrar
 - [microSD](https://docs.m5stack.com/en/arduino/m5cardputer/sdcard).
 - [ESP Web Tools](https://esphome.github.io/esp-web-tools/).
 
-[Anterior](../11-flash-testes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Voltar ao inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../11-flash-testes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte: perifericos e conectividade](../13-perifericos-externos/README.md)

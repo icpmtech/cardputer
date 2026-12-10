@@ -91,9 +91,9 @@ O ciclo principal chama `updateSensors()`, que so consulta o hardware quando Sen
 
 O ADV tem uma IMU BMI270: aceleracao X/Y/Z em `g` e velocidade angular X/Y/Z em `dps` (graus por segundo). O codigo verifica se acelerometro e giroscopio produziram dados e rejeita valores nao finitos. Uma falha substitui as linhas anteriores por um aviso; nao simula uma amostra com zeros.
 
-O nivel da bateria e estimado pela tensao, em conjunto com a leitura em mV. A API deste hardware nao permite indicar corrente ou estado de carga. Para observar a bateria, use o interruptor em ON; OFF com USB pode desligar a bateria do circuito. O microfone nao e ativado.
+O nivel da bateria e estimado pela tensao, em conjunto com a leitura em mV. A API deste hardware nao permite indicar corrente ou estado de carga. Para observar a bateria, use o interruptor em ON; OFF com USB pode desligar a bateria do circuito. O Cardputer ADV tambem tem um microfone MEMS; a app identifica-o como integrado, mas nao o ativa nem recolhe audio. Nao ha bussola ou sensor de temperatura ambiente integrados. Sensores adicionais dependem de perifericos ligados as portas de expansao.
 
-O desenho atualiza apenas a zona de conteudo, mantendo cabecalho e tecla de regresso. Backspace sai e as consultas periodicas da app param. Nao existe gravacao das amostras no cartao.
+O desenho usa o ecra na horizontal e atualiza apenas a zona de conteudo, mantendo cabecalho e tecla de regresso. Backspace sai e as consultas periodicas da app param. Nao existe gravacao das amostras no cartao.
 
 **Experiencia:** abra Sensores sem microSD, incline e rode suavemente o aparelho e observe os eixos. Confirme que Backspace permite sair sem aguardar um segundo.
 

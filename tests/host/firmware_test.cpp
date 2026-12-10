@@ -37,8 +37,9 @@ void testAppNavigation() {
   handleBack();
   openSensors();
   assert(imuStatus == ImuStatus::Ready);
-  assert(rowContains(48, "0.250") && rowContains(48, "2.00"));
-  assert(rowContains(92, "3900 mV"));
+  assert(rowContains(46, "0.250") && rowContains(46, "2.00"));
+  assert(rowContains(88, "3900 mV"));
+  assert(rowContains(114, "Microfone MEMS") && rowContains(114, "inativo"));
   assert(rowContains(126, "BACKSPACE"));
   handleBack();
   testMillis = 5000;
@@ -83,7 +84,7 @@ void testImuFailuresAndRecovery() {
   M5.Imu.enabled = false;
   openSensors();
   assert(imuStatus == ImuStatus::Unavailable && M5.Imu.calls == 0);
-  assert(rowContains(20, "nao detetada") && batteryValid);
+  assert(rowContains(34, "nao detetada") && batteryValid);
   M5.Imu.enabled = true;
   testMillis = 200;
   updateSensors();
@@ -91,8 +92,8 @@ void testImuFailuresAndRecovery() {
   M5.Imu.mask = m5::IMU_Class::sensor_mask_accel;
   testMillis = 400;
   updateSensors();
-  assert(imuStatus == ImuStatus::NoData && rowContains(20, "sem amostra"));
-  assert(M5Cardputer.Display.lines.count(48) == 0);
+  assert(imuStatus == ImuStatus::NoData && rowContains(34, "Sem amostra"));
+  assert(M5Cardputer.Display.lines.count(58) == 0);
   M5.Imu.mask = m5::IMU_Class::sensor_mask_accel | m5::IMU_Class::sensor_mask_gyro;
   M5.Imu.sample.gyro.z = std::numeric_limits<float>::quiet_NaN();
   testMillis = 600;
@@ -101,19 +102,19 @@ void testImuFailuresAndRecovery() {
   M5.Imu.sample.gyro.z = 4;
   testMillis = 800;
   updateSensors();
-  assert(imuStatus == ImuStatus::Ready && rowContains(72, "4.00"));
+  assert(imuStatus == ImuStatus::Ready && rowContains(70, "4.00"));
 }
 
 void testBatteryFailuresAndZeroLevel() {
   reset();
   M5.Power.level = 0;
   openSensors();
-  assert(batteryValid && rowContains(92, "~0%"));
+  assert(batteryValid && rowContains(88, "~0%"));
   M5.Power.voltage = 0;
   testMillis = 1000;
   updateSensors();
-  assert(!batteryValid && rowContains(92, "indisponivel"));
-  assert(!rowContains(92, "0 mV"));
+  assert(!batteryValid && rowContains(88, "indisponivel"));
+  assert(!rowContains(88, "0 mV"));
   M5.Power.voltage = 3900;
   M5.Power.level = -1;
   testMillis = 2000;
@@ -126,7 +127,7 @@ void testBatteryFailuresAndZeroLevel() {
   M5.Power.level = 60;
   testMillis = 4000;
   updateSensors();
-  assert(batteryValid && rowContains(92, "~60%"));
+  assert(batteryValid && rowContains(88, "~60%"));
 }
 
 void testReaderRegression() {

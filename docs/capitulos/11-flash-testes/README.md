@@ -112,11 +112,12 @@ Nao desligue o cabo durante a gravacao. Quando terminar, reinicie e coloque o in
 
 Execute e registe:
 
-- [ ] Menu na orientacao correta.
+- [ ] Menu e app Sensores apresentados na horizontal.
 - [ ] W/S selecionam e Enter abre.
 - [ ] Backspace permite regressar.
 - [ ] Sobre apresenta o ecra esperado.
 - [ ] Sensores abre sem microSD e mostra aceleracao e giroscopio.
+- [ ] Sensores identifica o microfone MEMS sem o ativar.
 - [ ] Os valores variam ao inclinar ou rodar suavemente o ADV.
 - [ ] A bateria apresenta mV e nivel estimado com o interruptor em ON, ou aviso de indisponibilidade.
 - [ ] Backspace sai de Sensores e permite abrir outra app.

@@ -5,14 +5,16 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 ## Aplicacoes do OS
 
 - **Biblioteca:** lista e le ficheiros TXT do microSD, com navegacao por paginas.
-- **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`) e bateria em mV com percentagem estimada.
+- **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`), bateria em mV com percentagem estimada e identificacao do microfone MEMS integrado (sem captura de audio).
 - **Sobre:** identifica o firmware e a versao 0.2.
 
-Na app Sensores, a IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
+Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
+
+O ESP32-S3 tambem oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE), mas este firmware ainda nao os usa. LoRa exige o CAP externo; consulte o novo [capitulo sobre perifericos e conectividade](docs/capitulos/13-perifericos-externos/README.md) antes de ligar um modulo.
 
 A IMU de seis eixos do ADV e o BMI270. Uma amostra so e apresentada quando acelerometro e giroscopio foram atualizados e os valores sao finitos. A ausencia da IMU ou de uma amostra valida e indicada no ecra, sem apresentar zeros inventados ou a ultima amostra como se fosse nova.
 
-O nivel da bateria e uma estimativa da biblioteca baseada na tensao, nao uma medicao exata de autonomia. Uma leitura invalida e sinalizada. Com o interruptor em OFF e alimentacao USB, a bateria pode estar desligada do circuito e a leitura nao representar o seu estado; use ON para a observar. O hardware nao disponibiliza corrente nem estado de carga por esta API. Nao sao apresentados bussola, temperatura ambiente ou outros sensores inexistentes, e o microfone nao e ativado.
+O nivel da bateria e uma estimativa da biblioteca baseada na tensao, nao uma medicao exata de autonomia. Uma leitura invalida e sinalizada. Com o interruptor em OFF e alimentacao USB, a bateria pode estar desligada do circuito e a leitura nao representar o seu estado; use ON para a observar. O hardware nao disponibiliza corrente nem estado de carga por esta API. O microfone MEMS integrado e identificado na app, mas nao e ativado nem amostrado. Nao sao apresentados bussola, temperatura ambiente ou outros sensores inexistentes; sensores externos exigem hardware ligado as portas de expansao.
 
 ## Livro: aprender Cardputer
 
@@ -34,6 +36,7 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [10](docs/capitulos/10-microsd-livros/README.md) | microSD e livros | TXT, estrutura de pastas e SPI |
 | [11](docs/capitulos/11-flash-testes/README.md) | Flash USB e testes | Compilar, empacotar e usar o Chrome |
 | [12](docs/capitulos/12-diagnostico-evolucao/README.md) | Diagnostico e evolucao | Investigar problemas e planear novas apps |
+| [13](docs/capitulos/13-perifericos-externos/README.md) | Perifericos, teclado e conectividade | Extensoes, teclado, LoRa, Wi-Fi e BLE |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Teclado e conectividade do Cardputer ADV</title>
+  <desc id="desc">O Cardputer ADV usa o seu teclado integrado, liga-se a perifericos externos e pode comunicar por Wi-Fi, Bluetooth LE ou um modulo LoRa externo.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">13 / Perifericos e conectividade</text>
+    <rect x="260" y="92" width="270" height="174" rx="18" fill="#24354c"/>
+    <rect x="278" y="108" width="234" height="74" rx="7" fill="#102118" stroke="#8edbc3" stroke-width="2"/>
+    <text x="294" y="139" fill="#8edbc3" font-size="17">CARDPUTER ADV</text>
+    <text x="294" y="164" fill="#ffffff" font-size="15">Wi-Fi  /  BLE</text>
+    <rect x="278" y="196" width="234" height="51" rx="6" fill="#e2e8f0"/>
+    <g stroke="#68788f" stroke-width="2">
+      <path d="M288 207h28m10 0h28m10 0h28m10 0h28m10 0h28m10 0h28"/>
+      <path d="M288 222h28m10 0h28m10 0h28m10 0h28m10 0h28m10 0h28"/>
+      <path d="M302 237h28m10 0h28m10 0h28m10 0h28m10 0h28"/>
+    </g>
+    <g fill="none" stroke="#536780" stroke-width="2">
+      <path d="M150 123h95l15 18"/>
+      <path d="M150 240h94l16-18"/>
+      <path d="M545 131h82l24-27"/>
+      <path d="M545 218h82l24 28"/>
+    </g>
+    <g font-size="17">
+      <text x="52" y="119">Wi-Fi 2,4 GHz</text>
+      <text x="52" y="144" font-size="14">no ESP32-S3</text>
+      <text x="52" y="236">Bluetooth LE</text>
+      <text x="52" y="261" font-size="14">teclado integrado</text>
+      <text x="656" y="99">CAP LoRa</text>
+      <text x="656" y="121" font-size="14">externo</text>
+      <text x="656" y="244">Portas Grove</text>
+      <text x="656" y="266" font-size="14">e EXT</text>
+    </g>
+    <text x="260" y="308" font-size="15">O radio LoRa nao esta integrado; confirme sempre o modelo e a pinagem.</text>
+  </g>
+</svg>
