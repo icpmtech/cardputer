@@ -1,0 +1,10 @@
+Bem-vindo ao Cardputer OS!
+
+Este pequeno livro vive no cartao microSD.
+Use D para avancar e A para regressar.
+Prima Backspace para voltar a biblioteca.
+
+O projeto foi criado para explorar o
+Cardputer ADV e aprender sobre firmware.
+
+Boas leituras!

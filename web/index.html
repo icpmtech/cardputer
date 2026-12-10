@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pt">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cardputer OS | Flash USB</title>
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101725; color: #e4ecfa; }
+      body { max-width: 760px; margin: 4rem auto; padding: 0 1.5rem; line-height: 1.65; }
+      h1 { line-height: 1.2; }
+      .tag { color: #8edbc3; letter-spacing: .12em; font-size: .85rem; }
+      section { margin: 2rem 0; padding: 1.5rem; border: 1px solid #3c4c64; border-radius: 12px; }
+      .warning { border-left: 4px solid #ffca76; padding-left: 1rem; }
+      button { padding: .8rem 1.2rem; border: 0; border-radius: 6px; background: #8edbc3; color: #101725; font: inherit; font-weight: 700; cursor: pointer; }
+      button:disabled { opacity: .45; cursor: not-allowed; }
+      input { width: 1.15rem; height: 1.15rem; vertical-align: middle; }
+      label { display: block; margin: 1rem 0; }
+      #status { min-height: 1.7em; }
+      a { color: #8edbc3; }
+      code { overflow-wrap: anywhere; }
+    </style>
+    <script type="module" src="./installer.js"></script>
+  </head>
+  <body>
+    <p class="tag">CARDPUTER ADV / ESP32-S3</p>
+    <h1>Instalar o Cardputer OS por USB</h1>
+    <p>Use o Google Chrome num computador e um cabo USB-C de dados. A gravacao e feita pelo navegador, sem extensoes adicionais.</p>
+    <section>
+      <h2>1. Ligar o dispositivo</h2>
+      <ol>
+        <li>Coloque o interruptor do Cardputer ADV em OFF.</li>
+        <li>Mantenha o botao G0 premido enquanto liga o cabo USB ao computador. Depois solte G0.</li>
+        <li>Feche monitores serie e programas que estejam a usar a porta USB.</li>
+      </ol>
+      <p>Escolha a porta do Cardputer na janela do Chrome. No Windows, pode aparecer como <strong>USB Serial Device (COM...)</strong>.</p>
+    </section>
+    <section>
+      <h2>2. Confirmar e gravar</h2>
+      <p class="warning"><strong>Atencao:</strong> instalar substitui o firmware atual. A opcao de apagar o dispositivo tambem remove os dados da flash interna. Faca uma copia de seguranca antes de continuar. O microSD nao e formatado.</p>
+      <label><input id="consent" type="checkbox"> Compreendo que vou substituir o firmware do meu Cardputer ADV.</label>
+      <esp-web-install-button id="installer" manifest="./manifest.json" hidden>
+        <button id="connect" slot="activate" disabled>Conectar por USB</button>
+        <span slot="unsupported">Este navegador nao disponibiliza Web Serial. Abra esta pagina no Chrome de computador.</span>
+        <span slot="not-allowed">Abra em http://localhost:8090 ou num servidor HTTPS.</span>
+      </esp-web-install-button>
+      <p id="status" role="status" aria-live="polite">A verificar o instalador...</p>
+      <p>Apos escolher a porta, selecione Install no dialogo e confirme a instalacao. Nao desligue o cabo durante a gravacao.</p>
+    </section>
+    <section>
+      <h2>3. Comecar a usar</h2>
+      <p>Quando a instalacao terminar, reinicie o Cardputer e coloque o interruptor em ON. Use W/S e Enter no menu. Abra Sensores para observar acelerometro, giroscopio e bateria; Backspace volta ao menu. Para ler, coloque ficheiros TXT na pasta <code>/books</code> de um microSD FAT32.</p>
+      <p>Se nao conectar, repita o modo de download com G0, verifique o cabo e confirme que nenhuma outra aplicacao esta a usar a porta.</p>
+    </section>
+    <p>A pagina carrega a biblioteca ESP Web Tools do unpkg; e necessaria Internet. Os ficheiros do firmware sao servidos localmente.</p>
+    <p><a href="https://docs.m5stack.com/en/core/Cardputer-Adv" target="_blank" rel="noopener noreferrer">Documentacao oficial do Cardputer ADV</a></p>
+  </body>
+</html>

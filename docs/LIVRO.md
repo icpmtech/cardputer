@@ -1,0 +1,52 @@
+# Aprender Cardputer: do primeiro programa ao nosso OS
+
+Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
+
+## Indice dos 12 capitulos
+
+| Numero | Capitulo | Resultado da aprendizagem |
+| --- | --- | --- |
+| 01 | [Conhecer o Cardputer ADV](capitulos/01-conhecer-cardputer/README.md) | Distinguir hardware, firmware e app |
+| 02 | [Eletricidade, memoria e dados](capitulos/02-eletricidade-memoria/README.md) | Compreender RAM, flash e microSD |
+| 03 | [Preparar as ferramentas](capitulos/03-ferramentas/README.md) | Abrir e compilar o projeto |
+| 04 | [C++ para o nosso OS](capitulos/04-cpp/README.md) | Ler variaveis, funcoes e estados |
+| 05 | [Primeiro programa no ecra](capitulos/05-ecra/README.md) | Mostrar uma mensagem |
+| 06 | [Ler o teclado](capitulos/06-teclado/README.md) | Interpretar entradas sem esperas longas |
+| 07 | [Primeiro OS com uma app](capitulos/07-primeiro-os/README.md) | Construir menu, Contador e Sobre |
+| 08 | [Adicionar novas apps](capitulos/08-criar-apps/README.md) | Integrar Ajuda no exercicio |
+| 09 | [Ler o firmware real](capitulos/09-firmware-real/README.md) | Seguir o caminho de uma acao |
+| 10 | [Livros no microSD](capitulos/10-microsd-livros/README.md) | Preparar TXT e compreender SPI |
+| 11 | [Compilar, gravar e testar](capitulos/11-flash-testes/README.md) | Usar o instalador USB no Chrome |
+| 12 | [Diagnosticar e evoluir](capitulos/12-diagnostico-evolucao/README.md) | Investigar problemas com metodo |
+
+## Como estudar
+
+1. Leia o objetivo e observe a imagem.
+2. Siga o diagrama antes de ler o codigo.
+3. Distinga trechos explicativos de sketches completos.
+4. Preveja o resultado de cada exercicio.
+5. Compile antes de gravar.
+6. Registe o que realmente observou no aparelho.
+
+Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alteracoes ao sketch do capitulo 7. O capitulo 9 estuda o firmware principal, que continua separado desses exemplos.
+
+**Gravar substitui o firmware existente.** Guarde uma copia de seguranca antes de experimentar. O livro nao afirma que os sketches foram testados no seu dispositivo.
+
+## Formato e limites
+
+- Cada README de capitulo tem um limite de **30 000 caracteres**, contando texto, codigo e marcacao Markdown.
+- Nao existe um minimo artificial nem enchimento para atingir o teto.
+- As ilustracoes SVG ficam em [imagens](imagens) e nao dependem de servidores externos.
+- As figuras sao conceptuais: nao sao fotografias nem capturas de validacao no hardware.
+- Os diagramas Mermaid sao apresentados por visualizadores compativeis, incluindo o GitHub. Se o editor mostrar o codigo do diagrama, use tambem a ilustracao local e o texto explicativo.
+- O livro e para leitura no computador. O leitor TXT do Cardputer nao apresenta Markdown, SVG ou Mermaid.
+
+## O projeto que acompanha o livro
+
+O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores e Sobre. Sensores mostra acelerometro, giroscopio e bateria do ADV. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
+
+Notas, brilho configuravel, marcadores persistentes e Unicode completo continuam a ser ideias futuras. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
+
+Consulte o [README principal](../README.md) para a instalacao e o [capitulo 11](capitulos/11-flash-testes/README.md) para a gravacao pelo Chrome na porta **8090**.
+
+[Comecar no capitulo 1](capitulos/01-conhecer-cardputer/README.md) | [Indice principal](../README.md#livro-aprender-cardputer)

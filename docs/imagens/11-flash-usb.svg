@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Gravacao USB pelo Chrome</title>
+  <desc id="desc">O empacotamento produz uma imagem completa, o Chrome pede confirmacao e seleciona uma porta, e o cabo USB leva os dados para o ADV.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">11 / Da compilacao ao dispositivo</text>
+    <g stroke="#536780" stroke-width="2">
+      <rect x="30" y="95" width="220" height="140" rx="14" fill="#ffffff"/>
+      <rect x="290" y="95" width="220" height="140" rx="14" fill="#dcecff"/>
+      <rect x="550" y="95" width="220" height="140" rx="14" fill="#dcf4ea"/>
+      <path d="M250 166H286M277 158L286 166L277 174M510 166H546M537 158L546 166L537 174" fill="none"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="50" y="132">Imagem completa</text><text x="312" y="132">Chrome</text><text x="573" y="132">ADV por USB</text>
+    </g>
+    <g font-size="16">
+      <text x="50" y="173">bootloader + particoes</text><text x="50" y="204">boot_app0 + app</text>
+      <text x="312" y="173">localhost:8090</text><text x="312" y="204">Confirmar e escolher</text>
+      <text x="573" y="173">Modo G0</text><text x="573" y="204">Gravar e reiniciar</text>
+    </g>
+    <rect x="95" y="270" width="610" height="52" rx="10" fill="#fff3d8"/>
+    <text x="122" y="302" font-size="18" font-weight="bold">Atencao: a instalacao substitui o firmware atual.</text>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Interpretar o teclado</title>
+  <desc id="desc">Uma tecla e atualizada, interpretada no contexto da app e convertida numa acao. Enter pode abrir uma app ou incrementar o contador.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">06 / A mesma tecla, acoes diferentes</text>
+    <rect x="40" y="115" width="170" height="112" rx="12" fill="#ffffff" stroke="#536780" stroke-width="2"/>
+    <text x="72" y="160" font-size="24" font-weight="bold">ENTER</text>
+    <text x="72" y="194" font-size="16">Entrada recebida</text>
+    <rect x="290" y="115" width="210" height="112" rx="12" fill="#dcecff" stroke="#536780" stroke-width="2"/>
+    <text x="315" y="159" font-size="22" font-weight="bold">App atual?</text>
+    <text x="315" y="194" font-size="17">Interpretar contexto</text>
+    <rect x="580" y="80" width="180" height="80" rx="10" fill="#dcf4ea"/>
+    <rect x="580" y="194" width="180" height="80" rx="10" fill="#fff3d8"/>
+    <text x="600" y="112" font-size="18" font-weight="bold">Menu</text><text x="600" y="141" font-size="17">Abrir opcao</text>
+    <text x="600" y="226" font-size="18" font-weight="bold">Contador</text><text x="600" y="255" font-size="17">Somar um</text>
+    <path d="M210 171H285M500 171H540V120H575M540 171V234H575" stroke="#536780" stroke-width="3" fill="none"/>
+    <text x="40" y="326" font-size="18">Atualizar regularmente: M5Cardputer.update()</text>
+  </g>
+</svg>

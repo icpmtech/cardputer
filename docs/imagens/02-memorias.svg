@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Flash, RAM e microSD</title>
+  <desc id="desc">Tres cartoes comparam o firmware persistente na flash, o estado temporario na RAM e os livros persistentes no microSD.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">02 / Onde vivem os dados?</text>
+    <g stroke="#536780" stroke-width="2">
+      <rect x="30" y="83" width="230" height="216" rx="14" fill="#ffffff"/>
+      <rect x="285" y="83" width="230" height="216" rx="14" fill="#fff3d8"/>
+      <rect x="540" y="83" width="230" height="216" rx="14" fill="#dcf4ea"/>
+    </g>
+    <text x="58" y="124" font-size="23" font-weight="bold">FLASH</text>
+    <text x="313" y="124" font-size="23" font-weight="bold">RAM</text>
+    <text x="568" y="124" font-size="23" font-weight="bold">microSD</text>
+    <g font-size="18">
+      <text x="58" y="169">Firmware</text><text x="58" y="202">Arranque e codigo</text>
+      <text x="313" y="169">Estado atual</text><text x="313" y="202">Contador e selecao</text>
+      <text x="568" y="169">Livros TXT</text><text x="568" y="202">Arquivo removivel</text>
+    </g>
+    <g font-size="16" font-weight="bold">
+      <text x="58" y="267">Persistente</text><text x="313" y="267">Temporaria</text><text x="568" y="267">Persistente</text>
+    </g>
+    <text x="32" y="337" font-size="15">Reiniciar limpa o estado de trabalho; nao cria marcadores de leitura.</text>
+  </g>
+</svg>

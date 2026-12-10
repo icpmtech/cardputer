@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Coordenadas do ecra</title>
+  <desc id="desc">A origem zero zero fica no canto superior esquerdo. X aumenta para a direita e Y para baixo. O ecra logico tem 240 por 135 pixeis.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">05 / Desenhar com coordenadas</text>
+    <rect x="145" y="95" width="480" height="216" rx="5" fill="#15253d"/>
+    <path d="M145 78H625M615 71L625 78L615 85M125 95V311M118 301L125 311L132 301" stroke="#536780" stroke-width="3" fill="none"/>
+    <text x="300" y="72" font-size="17">X aumenta para a direita</text>
+    <text x="25" y="205" font-size="17">Y aumenta</text>
+    <text x="25" y="227" font-size="17">para baixo</text>
+    <circle cx="145" cy="95" r="6" fill="#ffca76"/>
+    <text x="155" y="121" font-size="17" fill="#ffca76">(0, 0)</text>
+    <circle cx="161" cy="127" r="4" fill="#8edbc3"/>
+    <text x="188" y="158" font-size="20" fill="#ffffff">Ola, Cardputer!</text>
+    <text x="188" y="194" font-size="16" fill="#8edbc3">setCursor(8, 20)</text>
+    <text x="643" y="196" font-size="18">240 x 135</text>
+    <text x="643" y="222" font-size="16">pixeis</text>
+    <text x="145" y="339" font-size="14">Esquema de orientacao; texto e pontos apresentados de forma ilustrativa.</text>
+  </g>
+</svg>

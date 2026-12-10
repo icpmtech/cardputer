@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">O contrato de uma app</title>
+  <desc id="desc">Dados, apresentacao e entrada compoem uma app que tambem precisa de caminho de entrada e saida pelo menu.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">08 / Uma app precisa de regras claras</text>
+    <g stroke="#536780" stroke-width="2">
+      <rect x="35" y="93" width="225" height="139" rx="14" fill="#fff3d8"/>
+      <rect x="288" y="93" width="225" height="139" rx="14" fill="#dcf4ea"/>
+      <rect x="540" y="93" width="225" height="139" rx="14" fill="#dcecff"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="57" y="134">DADOS</text><text x="310" y="134">APRESENTACAO</text><text x="562" y="134">ENTRADA</text>
+    </g>
+    <g font-size="17">
+      <text x="57" y="176">O que guardar?</text><text x="57" y="205">Quais os limites?</text>
+      <text x="310" y="176">O que mostrar?</text><text x="310" y="205">Como indicar erros?</text>
+      <text x="562" y="176">Que teclas aceitar?</text><text x="562" y="205">Como voltar?</text>
+    </g>
+    <path d="M147 232V264H650V232M400 264V283" fill="none" stroke="#536780" stroke-width="2"/>
+    <text x="259" y="318" font-size="20" font-weight="bold">Integracao no menu do OS</text>
+  </g>
+</svg>

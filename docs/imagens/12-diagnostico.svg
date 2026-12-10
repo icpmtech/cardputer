@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Ciclo de diagnostico</title>
+  <desc id="desc">Observar, formular uma hipotese, executar um teste pequeno e registar o resultado. Repetir com a evidencia recolhida.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">12 / Investigar com uma mudanca de cada vez</text>
+    <g stroke="#536780" stroke-width="2">
+      <rect x="50" y="88" width="285" height="80" rx="14" fill="#dcecff"/>
+      <rect x="465" y="88" width="285" height="80" rx="14" fill="#fff3d8"/>
+      <rect x="465" y="224" width="285" height="80" rx="14" fill="#dcf4ea"/>
+      <rect x="50" y="224" width="285" height="80" rx="14" fill="#ffffff"/>
+      <path d="M335 128H460M449 120L460 128L449 136M607 168V219M599 208L607 219L615 208M465 264H340M351 256L340 264L351 272M192 224V173M184 184L192 173L200 184" fill="none"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="73" y="122">1. Observar</text><text x="488" y="122">2. Criar hipotese</text>
+      <text x="488" y="258">3. Testar</text><text x="73" y="258">4. Registar</text>
+    </g>
+    <g font-size="16">
+      <text x="73" y="150">Qual e o sintoma exato?</text><text x="488" y="150">Que causa pode explicar?</text>
+      <text x="488" y="286">Uma alteracao pequena</text><text x="73" y="286">O que aconteceu?</text>
+    </g>
+    <text x="50" y="339" font-size="16">Confirmar a correcao e verificar que o comportamento anterior continua valido.</text>
+  </g>
+</svg>

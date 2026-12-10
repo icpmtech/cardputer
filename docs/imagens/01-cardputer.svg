@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Conhecer o Cardputer ADV</title>
+  <desc id="desc">Ilustracao conceptual do aparelho com ecra, teclado, USB-C e microSD identificados. Nao representa a posicao exata dos conectores.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">01 / Um computador programavel</text>
+    <rect x="215" y="65" width="370" height="250" rx="22" fill="#24354c"/>
+    <rect x="237" y="85" width="326" height="104" rx="8" fill="#102118" stroke="#8edbc3" stroke-width="2"/>
+    <text x="255" y="118" fill="#8edbc3" font-size="19">CARDPUTER OS</text>
+    <text x="255" y="151" fill="#ffffff" font-size="17">&gt; Biblioteca</text>
+    <rect x="237" y="206" width="326" height="86" rx="8" fill="#e2e8f0"/>
+    <path d="M244 230H556M244 252H556M244 274H556M276 213V285M316 213V285M356 213V285M396 213V285M436 213V285M476 213V285M516 213V285" stroke="#68788f" stroke-width="2"/>
+    <g stroke="#536780" stroke-width="2" fill="none">
+      <path d="M125 120H230"/><path d="M122 249H230"/><path d="M575 107H654"/><path d="M575 259H654"/>
+    </g>
+    <text x="48" y="125" font-size="19">Ecra</text>
+    <text x="48" y="254" font-size="19">Teclado</text>
+    <text x="665" y="112" font-size="18">USB-C</text>
+    <text x="665" y="264" font-size="18">microSD</text>
+    <text x="32" y="341" font-size="14">Ilustracao didatica: nao e desenho mecanico nem mapa de pinagem.</text>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Menu, Contador e Sobre</title>
+  <desc id="desc">Mockups de tres ecras. O menu seleciona a app, o Contador mostra sete e Sobre apresenta uma mensagem. Backspace permite voltar.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif">
+    <text x="32" y="40" font-size="24" font-weight="bold" fill="#15253d">07 / O primeiro OS com apps integradas</text>
+    <g fill="#15253d">
+      <rect x="25" y="90" width="230" height="194" rx="14"/>
+      <rect x="285" y="90" width="230" height="194" rx="14"/>
+      <rect x="545" y="90" width="230" height="194" rx="14"/>
+    </g>
+    <g fill="#8edbc3" font-size="21" font-weight="bold">
+      <text x="46" y="128">MENU</text><text x="306" y="128">CONTADOR</text><text x="566" y="128">SOBRE</text>
+    </g>
+    <g fill="#ffffff" font-size="18">
+      <text x="46" y="170">&gt; Contador</text><text x="46" y="202">  Sobre</text>
+      <text x="306" y="178">Valor: 7</text><text x="306" y="214">Enter: +1</text>
+      <text x="566" y="174">A minha</text><text x="566" y="202">primeira app</text>
+    </g>
+    <g fill="#c6d4e5" font-size="14">
+      <text x="46" y="258">W/S e Enter</text><text x="306" y="258">Backspace: menu</text><text x="566" y="258">Backspace: menu</text>
+    </g>
+    <text x="32" y="330" fill="#15253d" font-size="17">Mockups didaticos: cada ecra corresponde a um estado do programa.</text>
+  </g>
+</svg>

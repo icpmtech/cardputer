@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Organizar livros no microSD</title>
+  <desc id="desc">A raiz do cartao contem a pasta books e dois ficheiros TXT. O leitor abre esses dados e mostra uma pagina de texto.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">10 / Uma pasta simples para os livros</text>
+    <rect x="40" y="85" width="350" height="220" rx="14" fill="#ffffff" stroke="#536780" stroke-width="2"/>
+    <text x="65" y="125" font-size="21" font-weight="bold">microSD / FAT32</text>
+    <g font-family="monospace" font-size="19">
+      <text x="65" y="167">/</text>
+      <text x="85" y="200">books/</text>
+      <text x="105" y="237">boas-vindas.txt</text>
+      <text x="105" y="273">outro-livro.txt</text>
+    </g>
+    <path d="M405 191H473M462 181L473 191L462 201" fill="none" stroke="#536780" stroke-width="3"/>
+    <rect x="490" y="100" width="267" height="190" rx="14" fill="#15253d"/>
+    <text x="510" y="139" font-size="20" fill="#8edbc3">LIVRO 1</text>
+    <g stroke="#ffffff" stroke-width="3">
+      <path d="M510 163H721M510 185H702M510 207H721M510 229H675"/>
+    </g>
+    <text x="510" y="266" font-size="15" fill="#c6d4e5">A / D: mudar pagina</text>
+    <text x="40" y="337" font-size="16">TXT direto em books; PDF, EPUB e subpastas nao sao interpretados.</text>
+  </g>
+</svg>

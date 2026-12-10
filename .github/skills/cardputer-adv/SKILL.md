@@ -1,0 +1,14 @@
+---
+name: cardputer-adv
+description: Desenvolver e validar o firmware Cardputer OS para o M5Stack Cardputer ADV.
+---
+
+# Cardputer ADV
+
+- Leia o README e o livro do projeto antes de alterar funcionalidades.
+- O firmware Arduino esta em `CardputerOS/CardputerOS.cpp`; mantenha a compatibilidade com a biblioteca oficial M5Cardputer e com o teclado do ADV.
+- Chame `M5Cardputer.update()` regularmente e evite operacoes longas que impeçam a leitura do teclado.
+- O microSD usa SPI com SCK 40, MISO 39, MOSI 14 e CS 12. Nao confunda o CS do cartao com o CS do conector de expansao.
+- Nao escreva, apague nem formate o cartao sem uma funcionalidade explicitamente solicitada. Mostre erros de montagem e leitura.
+- Preserve a navegacao por teclado e mantenha os limites de memoria documentados. Atualize README e livro quando os controlos ou o comportamento mudarem.
+- Compile para a placa M5Cardputer e, se existir acesso a hardware, teste menu, ausencia de cartao, lista vazia e navegacao de paginas. Informe claramente quando nao houver teste no dispositivo.

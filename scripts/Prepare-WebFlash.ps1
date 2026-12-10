@@ -1,0 +1,45 @@
+param(
+    [string]$PlatformIO = 'platformio'
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$build = Join-Path $root '.pio\build\cardputer-adv'
+$output = Join-Path $root 'web\firmware.bin'
+$temporary = Join-Path $root 'web\firmware.tmp.bin'
+
+if (-not (Get-Command $PlatformIO -ErrorAction SilentlyContinue)) {
+    $PlatformIO = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\platformio.exe'
+}
+if (-not (Test-Path $PlatformIO) -and -not (Get-Command $PlatformIO -ErrorAction SilentlyContinue)) {
+    throw 'PlatformIO Core nao encontrado. Abra o PlatformIO no VS Code ou indique -PlatformIO com o caminho do executavel.'
+}
+
+$infoText = & $PlatformIO system info --json-output
+if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel consultar o PlatformIO.' }
+$info = $infoText | ConvertFrom-Json
+$python = $info.python_exe.value
+$packages = Join-Path $info.core_dir.value 'packages'
+$esptool = Join-Path $packages 'tool-esptoolpy\esptool.py'
+$bootApp = Join-Path $packages 'framework-arduinoespressif32\tools\partitions\boot_app0.bin'
+$bootloader = Join-Path $build 'bootloader.bin'
+$partitions = Join-Path $build 'partitions.bin'
+$application = Join-Path $build 'firmware.bin'
+
+foreach ($file in @($python, $esptool, $bootApp, $bootloader, $partitions, $application)) {
+    if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
+        throw "Ficheiro em falta: $file. Compile primeiro com platformio run -e cardputer-adv."
+    }
+}
+
+# Os offsets e parametros correspondem ao ambiente cardputer-adv em platformio.ini.
+try {
+    & $python $esptool --chip esp32s3 merge_bin -o $temporary `
+        --flash_mode dio --flash_freq 80m --flash_size 8MB `
+        0x0000 $bootloader 0x8000 $partitions 0xe000 $bootApp 0x10000 $application
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao gerar a imagem completa para o navegador.' }
+    Move-Item -LiteralPath $temporary -Destination $output -Force
+} finally {
+    if (Test-Path -LiteralPath $temporary) { Remove-Item -LiteralPath $temporary }
+}
+Write-Output "Firmware web preparado: $output"

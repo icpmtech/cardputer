@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Entrada, estado e desenho</title>
+  <desc id="desc">Uma tecla Enter transforma o contador de sete para oito e a funcao de desenho mostra o novo valor.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">04 / O programa muda dados, depois desenha</text>
+    <rect x="35" y="100" width="180" height="130" rx="14" fill="#ffffff" stroke="#536780" stroke-width="2"/>
+    <text x="68" y="146" font-size="22" font-weight="bold">Entrada</text>
+    <text x="68" y="186" font-size="22">Enter</text>
+    <rect x="283" y="100" width="230" height="130" rx="14" fill="#fff3d8" stroke="#536780" stroke-width="2"/>
+    <text x="310" y="146" font-size="22" font-weight="bold">Estado</text>
+    <text x="310" y="186" font-size="22">7 + 1 = 8</text>
+    <rect x="581" y="100" width="185" height="130" rx="14" fill="#dcf4ea" stroke="#536780" stroke-width="2"/>
+    <text x="607" y="146" font-size="22" font-weight="bold">Ecra</text>
+    <text x="607" y="186" font-size="22">Valor: 8</text>
+    <path d="M215 165H279M268 156L279 165L268 174M513 165H577M566 156L577 165L566 174" fill="none" stroke="#536780" stroke-width="3"/>
+    <text x="80" y="295" font-size="19">Redesenhar o ecra nao deve incrementar o contador por acidente.</text>
+  </g>
+</svg>

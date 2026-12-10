@@ -1,0 +1,102 @@
+#pragma once
+
+#include <Arduino.h>
+#include <cstdio>
+#include <map>
+#include <vector>
+
+constexpr int BLACK = 0;
+constexpr int WHITE = 1;
+constexpr int NAVY = 2;
+
+struct TestDisplay {
+  std::map<int, std::string> lines;
+  int y = 0;
+  int width() const { return 240; }
+  int height() const { return 135; }
+  void fillScreen(int) { lines.clear(); }
+  void fillRect(int, int top, int, int height, int) {
+    auto it = lines.lower_bound(top);
+    while (it != lines.end() && it->first < top + height) it = lines.erase(it);
+  }
+  void setCursor(int, int row) { y = row; }
+  void setTextColor(int, int) {}
+  void setTextFont(int) {}
+  void setTextSize(int) {}
+  void setRotation(int) {}
+  void print(const char* text) { lines[y] += text; }
+  void print(const String& text) { print(text.c_str()); }
+  void write(unsigned char c) { lines[y] += static_cast<char>(c); }
+  template <class... Args>
+  void printf(const char* format, Args... args) {
+    char text[256];
+    std::snprintf(text, sizeof(text), format, args...);
+    print(text);
+  }
+};
+
+struct Keyboard_Class {
+  struct KeysState {
+    bool del = false;
+    bool enter = false;
+    std::vector<char> word;
+  };
+  bool isChange() const { return false; }
+  bool isPressed() const { return false; }
+  KeysState keysState() const { return {}; }
+};
+
+namespace m5 {
+struct imu_3d_t {
+  union {
+    float value[3];
+    struct {
+      float x, y, z;
+    };
+  };
+};
+struct imu_data_t {
+  imu_3d_t accel;
+  imu_3d_t gyro;
+};
+struct IMU_Class {
+  enum sensor_mask_t { sensor_mask_none = 0, sensor_mask_accel = 1, sensor_mask_gyro = 2 };
+  bool enabled = true;
+  int mask = sensor_mask_accel | sensor_mask_gyro;
+  int calls = 0;
+  imu_data_t sample = {{{0.25f, -0.5f, 1.0f}}, {{2.0f, 3.0f, -4.0f}}};
+  bool isEnabled() const { return enabled; }
+  sensor_mask_t update() {
+    ++calls;
+    return static_cast<sensor_mask_t>(mask);
+  }
+  const imu_data_t& getImuData() const { return sample; }
+};
+}  // namespace m5
+
+struct TestPower {
+  int voltage = 3900;
+  int level = 60;
+  int voltageCalls = 0;
+  int levelCalls = 0;
+  int getBatteryVoltage() { ++voltageCalls; return voltage; }
+  int getBatteryLevel() { ++levelCalls; return level; }
+};
+
+struct TestConfig {
+  bool internal_imu = false;
+  bool external_imu = true;
+};
+struct TestM5 {
+  m5::IMU_Class Imu;
+  TestPower Power;
+  TestConfig config() const { return {}; }
+};
+inline TestM5 M5;
+struct TestCardputer {
+  TestDisplay Display;
+  Keyboard_Class Keyboard;
+  void begin(TestConfig, bool) {}
+  void update() {}
+};
+inline TestCardputer M5Cardputer;

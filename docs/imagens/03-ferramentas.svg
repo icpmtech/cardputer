@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360" role="img" aria-labelledby="title desc">
+  <title id="title">Do editor ao binario</title>
+  <desc id="desc">VS Code e codigo seguem para PlatformIO Build e produzem um binario. O upload e uma etapa separada.</desc>
+  <rect width="800" height="360" rx="16" fill="#eef3fa"/>
+  <g font-family="sans-serif" fill="#15253d">
+    <text x="32" y="40" font-size="24" font-weight="bold">03 / Editar, configurar e compilar</text>
+    <g stroke="#536780" stroke-width="2">
+      <rect x="30" y="105" width="220" height="115" rx="14" fill="#ffffff"/>
+      <rect x="290" y="105" width="220" height="115" rx="14" fill="#dcecff"/>
+      <rect x="550" y="105" width="220" height="115" rx="14" fill="#dcf4ea"/>
+      <path d="M250 162H286M277 155L286 162L277 169M510 162H546M537 155L546 162L537 169" fill="none"/>
+    </g>
+    <g font-size="21" font-weight="bold">
+      <text x="57" y="145">VS Code</text><text x="317" y="145">PlatformIO</text><text x="577" y="145">Binario</text>
+    </g>
+    <g font-size="17">
+      <text x="57" y="184">Codigo C++</text><text x="317" y="184">Build + bibliotecas</text><text x="577" y="184">firmware.bin</text>
+    </g>
+    <rect x="135" y="261" width="530" height="53" rx="10" fill="#24354c"/>
+    <text x="167" y="294" fill="#ffffff" font-size="19">Build nao grava. Upload e outro passo.</text>
+  </g>
+</svg>
