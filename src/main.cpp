@@ -311,7 +311,11 @@ void printInfo()
     LOG_INFO("S:B:%d,%s,%s,%s", HW_VENDOR, optstr(APP_VERSION), optstr(APP_ENV), optstr(APP_REPO));
 }
 #ifndef PIO_UNIT_TESTING
+#if MESHTASTIC_OS_INTEGRATION
+void meshtasticSetup()
+#else
 void setup()
+#endif
 {
 
     // initialize power HAL layer as early as possible
@@ -1145,7 +1149,11 @@ void scannerToSensorsMap(const std::unique_ptr<ScanI2CTwoWire> &i2cScanner, Scan
 #endif
 
 #ifndef PIO_UNIT_TESTING
+#if MESHTASTIC_OS_INTEGRATION
+void meshtasticLoop()
+#else
 void loop()
+#endif
 {
     runASAP = false;
 

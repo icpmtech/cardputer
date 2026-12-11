@@ -27,6 +27,7 @@ $partitions = Join-Path $build 'partitions.bin'
 $application = $null
 if (Test-Path -LiteralPath $build -PathType Container) {
     $application = Get-ChildItem -LiteralPath $build -Filter 'firmware-cardputer-adv-*.bin' -File |
+        Where-Object { $_.Name -notmatch '\.factory\.bin$' } |
         Sort-Object LastWriteTime -Descending |
         Select-Object -First 1 -ExpandProperty FullName
 }
