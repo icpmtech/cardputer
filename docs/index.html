@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <title>Aprender Cardputer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css">
+</head>
+<body>
+  <div id="app">A carregar...</div>
+  <script>
+    const mermaidReady = import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')
+      .then(({ default: mermaid }) => {
+        mermaid.initialize({ startOnLoad: false });
+        return mermaid;
+      });
+
+    window.$docsify = {
+      name: 'Aprender Cardputer',
+      homepage: 'LIVRO.md',
+      loadSidebar: false,
+      subMaxLevel: 2,
+      auto2top: true,
+      relativePath: true,
+      plugins: [function (hook, vm) {
+        hook.beforeEach(function (markdown) {
+          const chapter = vm.route.path.startsWith('/capitulos/');
+          const prefix = chapter ? '../../../' : '../';
+          return markdown.replace(/(!?\[[^\]]*\]\()((?:\.\.\/)+[^)\s]*)(\))/g,
+            function (match, start, target, end) {
+              if (!target.startsWith(prefix)) return match;
+              const path = target.slice(prefix.length);
+              if (chapter && path === 'README.md#livro-aprender-cardputer') {
+                return start + '/' + end;
+              }
+              const kind = path === 'CardputerOS' ? 'tree' : 'blob';
+              return start + 'https://github.com/icpmtech/cardputer/' + kind + '/main/' + path + end;
+            });
+        });
+        hook.doneEach(function () {
+          mermaidReady.then(function (mermaid) {
+            return mermaid.run({ querySelector: '.mermaid' });
+          }).catch(function (error) {
+            console.error('Falha ao apresentar diagrama Mermaid:', error);
+          });
+        });
+      }],
+      markdown: {
+        renderer: {
+          code: function (code, lang) {
+            if (lang === 'mermaid') {
+              return '<pre class="mermaid">' + code.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</pre>';
+            }
+            return this.origin.code.apply(this, arguments);
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4"></script>
+</body>
+</html>
