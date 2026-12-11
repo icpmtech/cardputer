@@ -6,11 +6,13 @@
 
 [Descarregar o livro em EPUB](https://livro.sabemos.app/aprender-cardputer.epub) — para Kobo e outros leitores EPUB; no Kindle, envie-o atraves do [Send to Kindle](https://www.amazon.com/sendtokindle).
 
+[Instalar o Cardputer OS por USB](https://livro.sabemos.app/flash/) — firmware experimental; a gravacao substitui o firmware existente.
+
 Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
-## Indice dos 14 capitulos
+## Indice dos 16 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -28,6 +30,8 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 12 | [Diagnosticar e evoluir](capitulos/12-diagnostico-evolucao/README.md) | Investigar problemas com metodo |
 | 13 | [Perifericos, teclado e conectividade](capitulos/13-perifericos-externos/README.md) | CAP LoRa-1262, Meshtastic, Wi-Fi e BLE |
 | 14 | [Noticias no Sabemos](capitulos/14-sabemos/README.md) | Criar um leitor RSS com Wi-Fi e teclado |
+| 15 | [Explorador microSD e definicoes](capitulos/15-microsd-definicoes/README.md) | Navegar nas pastas, abrir TXT e ajustar o brilho |
+| 16 | [Mesh Kit e Meshtastic](capitulos/16-mesh-kit/README.md) | Instalar o OS com a app de malha e configurar o CAP |
 
 ## Como estudar
 
@@ -56,9 +60,9 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 
 ## O projeto que acompanha o livro
 
-O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca de TXT, paginacao, Sensores, Sobre, teste de teclado, leitor RSS do Sabemos e uma app Meshtastic para o CAP LoRa-1262. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Sabemos usa Wi-Fi; Meshtastic usa BLE para configuracao e LoRa para a malha. Iniciar Sabemos desliga BLE ate reiniciar. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
+O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca e explorador de TXT, definicoes de brilho, Sensores, Sobre, teste de teclado, leitor RSS do Sabemos e uma app Meshtastic para o CAP LoRa-1262. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Sabemos usa Wi-Fi; Meshtastic usa BLE para configuracao e LoRa para a malha. Iniciar Sabemos desliga BLE ate reiniciar. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
 
-Notas, brilho configuravel, marcadores persistentes e Unicode completo continuam a ser ideias futuras. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
+Notas, brilho persistente, marcadores persistentes e Unicode completo continuam a ser ideias futuras. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
 
 Consulte o [README principal](../README.md) para a instalacao e o [capitulo 11](capitulos/11-flash-testes/README.md) para a gravacao pelo Chrome na porta **8090**.
 

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360">
+  <rect width="800" height="360" rx="20" fill="#10243a"/>
+  <text x="35" y="46" fill="#ffffff" font-family="sans-serif" font-size="26">microSD e definicoes</text>
+  <rect x="35" y="75" width="200" height="115" rx="12" fill="#28557e"/>
+  <path d="M92 93h30v40H84v-32z" fill="#5ed2ff"/>
+  <path d="M97 99v9m8-9v9m8-9v9" stroke="#10243a" stroke-width="3"/>
+  <text x="87" y="165" fill="#ffffff" font-family="sans-serif" font-size="20">microSD</text>
+  <rect x="255" y="75" width="200" height="115" rx="12" fill="#28557e"/>
+  <path d="M321 105h68m-68 17h68" stroke="#5ed2ff" stroke-width="5"/>
+  <path d="M341 96v18m29-1v18" stroke="#ffffff" stroke-width="6"/>
+  <text x="307" y="165" fill="#ffffff" font-family="sans-serif" font-size="20">Definicoes</text>
+  <rect x="485" y="75" width="280" height="220" rx="12" fill="#f3f7fa"/>
+  <text x="505" y="110" fill="#10243a" font-family="monospace" font-size="19">/</text>
+  <text x="505" y="145" fill="#10243a" font-family="monospace" font-size="19">[D] books</text>
+  <text x="505" y="180" fill="#10243a" font-family="monospace" font-size="19">[D] notas</text>
+  <text x="505" y="215" fill="#10243a" font-family="monospace" font-size="19">[F] exemplo.txt</text>
+  <text x="505" y="265" fill="#28557e" font-family="sans-serif" font-size="17">Apenas leitura</text>
+  <text x="35" y="310" fill="#d2e8f4" font-family="sans-serif" font-size="18">Explore pastas, leia TXT e ajuste o brilho.</text>
+</svg>

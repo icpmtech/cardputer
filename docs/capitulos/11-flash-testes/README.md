@@ -4,7 +4,9 @@
 
 ## O que vai aprender
 
-Distinguir compilacao, empacotamento, gravacao e teste. Vamos usar o instalador local no Chrome para o firmware principal, nao para os sketches independentes dos exercicios.
+Distinguir compilacao, empacotamento, gravacao e teste. O instalador no Chrome destina-se ao firmware principal, nao aos sketches independentes dos exercicios.
+
+A versao experimental publicada esta no [instalador online](https://livro.sabemos.app/flash/) e ainda nao foi testada em hardware fisico. Os passos seguintes explicam como compilar e servir a sua propria imagem.
 
 ![Fluxo de gravacao com binarios, imagem completa, Chrome e Cardputer](../../imagens/11-flash-usb.svg)
 
@@ -56,7 +58,7 @@ O [script](../../../scripts/Prepare-WebFlash.ps1) consulta a instalacao do Platf
 | `boot_app0` | `0xe000` |
 | Aplicacao | `0x10000` |
 
-O resultado e `web\firmware.bin`, com parametros DIO, 80 MHz e flash de 8 MB, correspondentes ao ambiente atual. O ficheiro nao precisa de ter 8 MB de comprimento; esse parametro descreve a flash configurada.
+O resultado e `docs\flash\firmware.bin`, com parametros DIO, 80 MHz e flash de 8 MB, correspondentes ao ambiente atual. O ficheiro nao precisa de ter 8 MB de comprimento; esse parametro descreve a flash configurada.
 
 O script **nao recompila**. Execute-o depois de cada nova compilacao que queira distribuir.
 

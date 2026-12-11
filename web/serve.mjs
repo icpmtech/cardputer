@@ -20,7 +20,7 @@ const server = createServer(async (request, response) => {
     return;
   }
   try {
-    const path = new URL(file[0], import.meta.url);
+    const path = new URL(`../docs/flash/${file[0]}`, import.meta.url);
     const metadata = await stat(path);
     const content = request.method === "HEAD" ? null : await readFile(path);
     response.writeHead(200, {

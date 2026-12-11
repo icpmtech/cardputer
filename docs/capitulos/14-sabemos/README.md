@@ -1,6 +1,6 @@
 # Capitulo 14 - Noticias no Sabemos
 
-[Anterior](../13-perifericos-externos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../13-perifericos-externos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../15-microsd-definicoes/README.md)
 
 ## O que vai aprender
 
@@ -86,4 +86,4 @@ Nao introduza credenciais num firmware de origem desconhecida. O projeto nao as 
 - [Verificacao de certificados HTTPS no ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_crt_bundle.html).
 - [Capitulo 13: perifericos, teclado e conectividade](../13-perifericos-externos/README.md).
 
-[Anterior](../13-perifericos-externos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../13-perifericos-externos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../15-microsd-definicoes/README.md)

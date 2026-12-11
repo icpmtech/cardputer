@@ -11,9 +11,19 @@ async function initialize() {
   }
 
   try {
-    const response = await fetch("./firmware.bin", { method: "HEAD", cache: "no-store" });
+    const response = await fetch("./firmware.bin", {
+      headers: { Range: "bytes=0-23" },
+      cache: "no-store",
+    });
     if (!response.ok) {
-      throw new Error("Firmware em falta. Execute scripts\\Prepare-WebFlash.ps1 depois de compilar.");
+      throw new Error("Firmware indisponivel. Nao e possivel iniciar a gravacao.");
+    }
+    const header = new Uint8Array(await response.arrayBuffer());
+    const range = response.headers.get("content-range");
+    const rangeMatch = range && /^bytes 0-23\/(\d+)$/.exec(range);
+    const size = response.status === 206 ? (rangeMatch ? Number(rangeMatch[1]) : 0) : header.length;
+    if (size < 0x10000 + 24 || header.length < 24 || header[0] !== 0xe9) {
+      throw new Error("Firmware invalido ou incompleto. Nao e possivel iniciar a gravacao.");
     }
     await import("https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module");
     await customElements.whenDefined("esp-web-install-button");

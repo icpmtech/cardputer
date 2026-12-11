@@ -1,14 +1,39 @@
 #include <cassert>
 #include <limits>
 
+#include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Launcher.cpp"
+#include "../../CardputerOS/SabemosFeed.cpp"
+#include "../../CardputerOS/Sabemos.cpp"
+#include "../../CardputerOS/KeyboardTest.cpp"
+#include "../../CardputerOS/Sensors.cpp"
+#include "../../CardputerOS/Storage.cpp"
+#include "../../CardputerOS/Settings.cpp"
+#include "../../CardputerOS/MeshUi.cpp"
 #include "../../CardputerOS/CardputerOS.cpp"
+
+using namespace CardputerOS;
+using namespace CardputerOS::Ui;
+using namespace CardputerOS::Launcher;
+using namespace CardputerOS::Sabemos;
+using namespace CardputerOS::KeyboardTest;
+using namespace CardputerOS::Sensors;
+using namespace CardputerOS::Storage;
+using namespace CardputerOS::Settings;
+using namespace CardputerOS::MeshUi;
+using CardputerOS::handleBack;
+using CardputerOS::handleEnter;
+using CardputerOS::handleKey;
 
 namespace {
 void reset() {
   M5 = TestM5{};
   M5Cardputer = TestCardputer{};
+  SD = TestSD{};
   screen = Screen::Menu;
   menuItem = 0;
+  readerReturn = Screen::Library;
+  brightnessPercent = 100;
   sabemosPhase = SabemosPhase::Idle;
   sabemosItemCount = selectedSabemosItem = 0;
   std::memset(wifiSsid, 0, sizeof(wifiSsid));
@@ -28,8 +53,8 @@ void reset() {
 }
 
 void openSensors() {
-  handleKey('d');
-  handleEnter();
+  CardputerOS::handleKey('d');
+  CardputerOS::handleEnter();
   assert(screen == Screen::Sensors);
 }
 
@@ -42,6 +67,14 @@ bool hasRoundedRect(int x, int y, int width, int height) {
     if (rect.x == x && rect.y == y && rect.width == width && rect.height == height) {
       return true;
     }
+  }
+  return false;
+}
+
+bool hasRect(int x, int y, int width, int height, int color) {
+  for (const auto& rect : M5Cardputer.Display.rects) {
+    if (rect.x == x && rect.y == y && rect.width == width &&
+        rect.height == height && rect.color == color) return true;
   }
   return false;
 }
@@ -67,40 +100,40 @@ void testLauncherKeyboardShortcuts() {
   assert(rowContains(54, "Sobre"));
   assert(rowContains(90, "Teclado") && rowContains(90, "Sabemos"));
   assert(rowContains(90, "Meshtastic"));
-  handleKey('d');
+  CardputerOS::handleKey('d');
   assert(menuItem == 1 && screen == Screen::Menu);
-  handleKey('a');
+  CardputerOS::handleKey('a');
   assert(menuItem == 0 && screen == Screen::Menu);
-  handleKey('s');
+  CardputerOS::handleKey('s');
   assert(menuItem == 3);
-  handleKey('d');
+  CardputerOS::handleKey('d');
   assert(menuItem == 4);
-  handleKey('w');
+  CardputerOS::handleKey('w');
   assert(menuItem == 1);
-  handleKey('a');
+  CardputerOS::handleKey('a');
   assert(menuItem == 0);
-  handleKey('d');
-  handleKey('s');
-  handleKey('d');
+  CardputerOS::handleKey('d');
+  CardputerOS::handleKey('s');
+  CardputerOS::handleKey('d');
   assert(menuItem == 5);
-  handleKey('w');
+  CardputerOS::handleKey('w');
   assert(menuItem == 2);
-  handleKey('s');
+  CardputerOS::handleKey('s');
   assert(menuItem == 5);
-  handleKey('3');
+  CardputerOS::handleKey('3');
   assert(screen == Screen::About && menuItem == 2);
-  handleBack();
-  handleKey('2');
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('2');
   assert(screen == Screen::Sensors && menuItem == 1);
-  handleBack();
-  handleKey('4');
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('4');
   assert(screen == Screen::KeyboardTest && menuItem == 3);
-  handleBack();
-  handleKey('5');
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('5');
   assert(screen == Screen::Sabemos && menuItem == 4);
   assert(sabemosPhase == SabemosPhase::EnterSsid);
-  handleBack();
-  handleKey('6');
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('6');
   assert(screen == Screen::Meshtastic && menuItem == 5);
 }
 
@@ -127,7 +160,7 @@ void testSabemosRssParsing() {
 void testSabemosKeyboardSetup() {
   reset();
   menuItem = 4;
-  handleEnter();
+  CardputerOS::handleEnter();
   assert(screen == Screen::Sabemos && sabemosPhase == SabemosPhase::EnterSsid);
 
   Keyboard_Class::KeysState keys;
@@ -177,7 +210,7 @@ void testSabemosNavigation() {
 void testKeyboardTextInput() {
   reset();
   menuItem = 3;
-  handleEnter();
+  CardputerOS::handleEnter();
   assert(screen == Screen::KeyboardTest && keyboardTextLength == 0);
 
   Keyboard_Class::KeysState keys;
@@ -228,24 +261,24 @@ void testKeyboardTextLimit() {
 void testAppNavigation() {
   reset();
   drawMenu();
-  handleKey('3');
+  CardputerOS::handleKey('3');
   assert(screen == Screen::About);
-  handleBack();
-  handleKey('1');
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('1');
   assert(screen == Screen::Library);
   assert(libraryMessage.length() > 0);
-  handleBack();
+  CardputerOS::handleBack();
   openSensors();
   assert(imuStatus == ImuStatus::Ready);
   assert(rowContains(46, "0.250") && rowContains(46, "2.00"));
   assert(rowContains(88, "3900 mV"));
   assert(rowContains(114, "Microfone MEMS") && rowContains(114, "inativo"));
   assert(rowContains(126, "BACKSPACE"));
-  handleBack();
+  CardputerOS::handleBack();
   testMillis = 5000;
   updateSensors();
   assert(M5.Imu.calls == 1 && M5.Power.voltageCalls == 1);
-  handleKey('3');
+  CardputerOS::handleKey('3');
   assert(screen == Screen::About);
 }
 
@@ -337,14 +370,104 @@ void testReaderRegression() {
   pageIndex = 0;
   drawPage();
   assert(hasNextPage && nextOffset == PAGE_COLUMNS * PAGE_ROWS);
-  handleKey('d');
+  CardputerOS::handleKey('d');
   assert(pageIndex == 1 && rowContains(TEXT_Y, "y") && !hasNextPage);
-  handleKey('a');
+  CardputerOS::handleKey('a');
   assert(pageIndex == 0 && hasNextPage);
-  handleKey('d');
+  CardputerOS::handleKey('d');
   assert(pageOffsets.size() == 2);
-  handleBack();
+  CardputerOS::handleBack();
   assert(screen == Screen::Library && !book);
+}
+
+void testExplorerAndSettings() {
+  reset();
+  CardputerOS::handleKey('7');
+  assert(screen == Screen::Explorer && rowContains(105, "Falha no microSD"));
+  SD.present = true;
+  SD.add("/", true);
+  SD.add("/pasta", true);
+  SD.add("/pasta/livro.TXT", false, "Texto de teste");
+  SD.add("/imagem.png", false, "nao e texto");
+  CardputerOS::handleKey('r');
+  assert(explorerCount == 2 && rowContains(32, "[D] pasta"));
+  CardputerOS::handleKey('s');
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Explorer && rowContains(105, "apenas TXT"));
+  CardputerOS::handleKey('w');
+  CardputerOS::handleEnter();
+  assert(explorerPath == "/pasta" && explorerCount == 1);
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Reader && rowContains(TEXT_Y, "Texto de teste"));
+  CardputerOS::handleBack();
+  assert(screen == Screen::Explorer && explorerPath == "/pasta");
+  CardputerOS::handleBack();
+  assert(explorerPath == "/" && explorerCount == 2);
+  CardputerOS::handleBack();
+  assert(screen == Screen::Menu);
+  drawMenu();
+  assert(hasRoundedRect(36, 37, 12, 12));
+  assert(hasRect(41, 38, 1, 3, UI_ACCENT));
+  assert(rowContains(54, "microSD") && rowContains(54, "Definicoes"));
+  CardputerOS::handleKey('d');
+  assert(menuItem == 7);
+  assert(hasRect(41, 38, 1, 3, UI_TILE));
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Settings && rowContains(30, "100%"));
+  for (int i = 0; i < 5; ++i) CardputerOS::handleKey('a');
+  assert(brightnessPercent == 25 && M5Cardputer.Display.brightness == 63);
+  for (int i = 0; i < 5; ++i) CardputerOS::handleKey('d');
+  assert(brightnessPercent == 100 && M5Cardputer.Display.brightness == 255);
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('q');
+  assert(menuItem == 0);
+  CardputerOS::handleKey('8');
+  assert(screen == Screen::Settings);
+}
+
+void testExplorerLimits() {
+  reset();
+  SD.present = true;
+  SD.add("/", true);
+  for (int i = 0; i < 41; ++i) SD.add("/file" + std::to_string(i) + ".txt", false);
+  CardputerOS::handleKey('7');
+  assert(explorerCount == 40 && explorerTruncated);
+  assert(rowContains(105, "primeiros 40"));
+  SD.present = false;
+  CardputerOS::handleKey('r');
+  assert(explorerCount == 0 && rowContains(105, "Falha no microSD"));
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Explorer);
+
+  reset();
+  SD.present = true;
+  SD.add("/", true);
+  SD.add("/" + std::string(240, 'x'), true);
+  CardputerOS::handleKey('7');
+  CardputerOS::handleEnter();
+  assert(explorerPath == "/" && rowContains(105, "demasiado longo"));
+}
+
+void testExplorerEmptyAndReaderOrigins() {
+  reset();
+  SD.present = true;
+  SD.add("/", true);
+  SD.add("/empty", true);
+  SD.add("/books", true);
+  SD.add("/books/livro.txt", false, "Livro da biblioteca");
+  CardputerOS::handleKey('7');
+  CardputerOS::handleEnter();
+  assert(explorerPath == "/empty" && rowContains(105, "Pasta vazia"));
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Explorer);
+  CardputerOS::handleBack();
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('1');
+  assert(screen == Screen::Library && bookCount == 1);
+  CardputerOS::handleEnter();
+  assert(screen == Screen::Reader && rowContains(TEXT_Y, "Livro da biblioteca"));
+  CardputerOS::handleBack();
+  assert(screen == Screen::Library);
 }
 }  // namespace
 
@@ -361,5 +484,8 @@ int main() {
   testImuFailuresAndRecovery();
   testBatteryFailuresAndZeroLevel();
   testReaderRegression();
+  testExplorerAndSettings();
+  testExplorerLimits();
+  testExplorerEmptyAndReaderOrigins();
   std::puts("PASS: keyboard input, Sabemos RSS, Meshtastic navigation, sampling, sensor errors, reader regression");
 }

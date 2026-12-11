@@ -16,6 +16,7 @@ class String {
   char operator[](size_t index) const { return value[index]; }
   const char* c_str() const { return value.c_str(); }
   String substring(size_t start) const { return value.substr(start); }
+  String substring(size_t start, size_t end) const { return value.substr(start, end - start); }
   int lastIndexOf(char c) const {
     const auto index = value.rfind(c);
     return index == std::string::npos ? -1 : static_cast<int>(index);
@@ -32,6 +33,9 @@ class String {
   bool operator==(const char* text) const { return value == text; }
   friend String operator+(const char* left, const String& right) {
     return std::string(left) + right.value;
+  }
+  friend String operator+(const String& left, const String& right) {
+    return left.value + right.value;
   }
 
  private:

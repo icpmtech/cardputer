@@ -36,22 +36,27 @@ cardputer
 |-- platformio.ini
 |-- CardputerOS
 |   |-- CardputerOS.ino
-|   `-- CardputerOS.cpp
+|   |-- CardputerOS.cpp
+|   |-- Launcher.cpp
+|   |-- Storage.cpp
+|   `-- outros modulos das apps
+|-- src
+|   `-- CardputerOSAdapter.cpp
 |-- docs
 |-- scripts
 `-- web
 ```
 
-O ficheiro `.ino` principal e apenas a entrada do sketch. A implementacao esta no `.cpp`, que inclui explicitamente `Arduino.h`.
+O ficheiro `.ino` apenas identifica a organizacao do sketch. Os pontos de entrada estao em `CardputerOS.cpp`, e as apps estao nos restantes modulos. No build integrado, `src/CardputerOSAdapter.cpp` inclui o controlador e o filtro de fontes acrescenta os modulos separados.
 
 ## 3. Ler o platformio.ini
 
 No ambiente atual:
 
-- `src_dir = CardputerOS` define a pasta de codigo.
+- A pasta de fontes PlatformIO e `src`; o filtro do ambiente inclui tambem os modulos em `CardputerOS`.
 - `env:cardputer-adv` da nome a configuracao.
-- `platform = espressif32@6.7.0` escolhe uma versao da plataforma.
-- `board = esp32-s3-devkitc-1` e a definicao de placa utilizada para compilar.
+- A configuracao herdada usa `platformio/espressif32@6.13.0`.
+- `m5stack-stamps3` e a definicao de placa utilizada para compilar.
 - `framework = arduino` escolhe o ambiente de programacao.
 - `board_upload.flash_size = 8MB` define a flash do alvo.
 - `lib_deps` inclui M5Cardputer 1.1.1.

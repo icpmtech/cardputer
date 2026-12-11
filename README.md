@@ -10,12 +10,14 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 - **Teclado:** testa entrada temporaria de caracteres; nao grava no microSD.
 - **Sabemos:** consulta titulos e resumos do feed RSS de `sabemos.app` por Wi-Fi. Nao e um navegador web completo nem carrega artigos integrais.
 - **Meshtastic:** apresenta nos e a ultima mensagem recebida; permite preparar e confirmar uma mensagem de difusao no canal primario. Requer o CAP LoRa-1262.
+- **microSD:** explora pastas e abre ficheiros TXT em qualquer pasta, sem escrever no cartao.
+- **Definicoes:** ajusta o brilho do ecra durante a sessao.
 
-O launcher usa um visual desktop compacto: seis cartoes arredondados com icones originais, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
+O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
-O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de transmitir. Consulte os [capitulos sobre perifericos](docs/capitulos/13-perifericos-externos/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
+O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
 
 A IMU de seis eixos do ADV e o BMI270. Uma amostra so e apresentada quando acelerometro e giroscopio foram atualizados e os valores sao finitos. A ausencia da IMU ou de uma amostra valida e indicada no ecra, sem apresentar zeros inventados ou a ultima amostra como se fosse nova.
 
@@ -43,6 +45,8 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [12](docs/capitulos/12-diagnostico-evolucao/README.md) | Diagnostico e evolucao | Investigar problemas e planear novas apps |
 | [13](docs/capitulos/13-perifericos-externos/README.md) | Perifericos, teclado e conectividade | Extensoes, teclado, LoRa, Wi-Fi e BLE |
 | [14](docs/capitulos/14-sabemos/README.md) | Noticias no Sabemos | Criar um leitor RSS com Wi-Fi e teclado |
+| [15](docs/capitulos/15-microsd-definicoes/README.md) | Explorador microSD e definicoes | Navegar em pastas, abrir TXT e ajustar o brilho |
+| [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 
@@ -62,7 +66,9 @@ Abra a pasta do projeto no VS Code com a extensao PlatformIO IDE instalada. Agua
 
 ### Gravar por cabo no Chrome
 
-Requer Chrome de computador com Web Serial e Node.js para servir a pagina local:
+Para instalar a versao disponibilizada, abra o [instalador online](https://livro.sabemos.app/flash/) no Chrome de computador. Esta versao e experimental e ainda nao foi testada em hardware fisico.
+
+Para compilar e servir a sua propria imagem, precisa tambem de Node.js:
 
 1. Compile o firmware com **Build** ou `platformio run -e cardputer-adv`.
 2. No PowerShell, na raiz do projeto, execute `.\scripts\Prepare-WebFlash.ps1`. Se necessario, indique `-PlatformIO "caminho\para\platformio.exe"`. O script usa os binarios da ultima compilacao, nao recompila.
@@ -74,19 +80,22 @@ Isto substitui o firmware anterior; a opcao de apagar tambem remove dados da fla
 
 A pagina usa [ESP Web Tools](https://esphome.github.io/esp-web-tools/) 10.5.2, carregado do unpkg (requer Internet). Sirva sempre por localhost ou HTTPS, nao abra o HTML diretamente. O manifesto aceita ESP32-S3, mas nao distingue o ADV de outras placas com o mesmo chip: escolha apenas o seu Cardputer ADV.
 
-O script gera `web/firmware.bin`, uma imagem completa para flash de 8 MB configurada em DIO/80 MHz: bootloader em `0x0000`, particoes em `0x8000`, boot_app0 em `0xe000` e aplicacao em `0x10000`. Estes parametros correspondem ao ambiente `cardputer-adv`; se alterar a placa ou as particoes, atualize tambem o empacotamento. O ficheiro gerado nao e versionado e deve ser recriado depois de cada compilacao.
+O script gera `docs/flash/firmware.bin`, uma imagem completa para flash de 8 MB configurada em DIO/80 MHz: bootloader em `0x0000`, particoes em `0x8000`, boot_app0 em `0xe000` e aplicacao em `0x10000`. Estes parametros correspondem ao ambiente `cardputer-adv`; se alterar a placa ou as particoes, atualize tambem o empacotamento. Recrie a imagem depois de uma compilacao bem-sucedida para atualizar a versao distribuida.
 
 ## Controlos
 
 | Tecla | Acao |
 | --- | --- |
 | W / S / A / D | Mover a selecao no launcher |
-| 1 / 2 / 3 / 4 / 5 / 6 | Abrir diretamente Biblioteca, Sensores, Sobre, Teclado, Sabemos ou Meshtastic |
-| W / S | Mover nas listas da Biblioteca e do Sabemos |
+| Q / E | Trocar de pagina no launcher |
+| 1 / 2 / 3 / 4 / 5 / 6 / 7 / 8 | Abrir diretamente Biblioteca, Sensores, Sobre, Teclado, Sabemos, Meshtastic, microSD ou Definicoes |
+| W / S | Mover nas listas da Biblioteca, microSD e Sabemos |
 | Enter | Abrir a opcao, o livro ou o resumo de uma noticia |
 | A / D | Pagina anterior / seguinte no leitor |
 | Backspace | Voltar; na app Sabemos, apagar texto ou regressar |
 | R | Atualizar o cartao na Biblioteca ou o feed Sabemos |
+| R no microSD | Remontar o cartao e atualizar a pasta atual |
+| A / D em Definicoes | Diminuir / aumentar o brilho |
 | C | Reconfigurar Wi-Fi na app Sabemos |
 | T | Iniciar uma mensagem de difusao na app Meshtastic |
 | Enter / Y / N em Meshtastic | Confirmar a mensagem; Y coloca-a na fila e N volta a editar |
@@ -100,12 +109,15 @@ Na app Meshtastic, W/S percorrem os nos conhecidos e T abre a composicao de uma 
 
 O leitor mostra os primeiros 40 ficheiros TXT diretamente em `/books`, na ordem do cartao. O texto e apresentado com largura fixa; caracteres nao ASCII sao substituidos por `?`, pelo que se recomendam ficheiros ASCII sem acentos. Quebras de linha Windows e Unix sao aceites. Cada livro permite navegar ate 2048 paginas por abertura; a posicao nao e guardada. Nomes longos sao abreviados no ecra, mas o ficheiro completo e aberto. Cartoes removidos durante a leitura podem causar erros; volte e atualize a biblioteca.
 
+Na app **microSD**, `[D]` identifica pastas e `[F]` ficheiros; Enter abre pastas e ficheiros TXT, e Backspace sobe uma pasta ou regressa ao menu na raiz. Outros formatos sao listados mas nao abertos. Sao mostrados os primeiros 40 itens de cada pasta e caminhos ate 240 bytes. A app nao escreve, apaga nem formata o cartao. Em **Definicoes**, A/D ajustam o brilho entre 25% e 100%, em passos de 25%; a escolha fica apenas na RAM e volta a 100% ao reiniciar.
+
 ## Projeto
 
 - [Aprender Cardputer: do primeiro programa ao nosso OS](docs/LIVRO.md): curso para iniciantes, com eletronica basica, C++, ecra, teclado e um exemplo completo de OS com app Contador.
 - [Skill para assistentes de IA](.github/skills/cardputer-adv/SKILL.md).
 - [Exemplo de livro](exemplos/boas-vindas.txt).
-- [Codigo do OS](CardputerOS/CardputerOS.cpp).
+- [Controlador do OS](CardputerOS/CardputerOS.cpp): ciclo principal e encaminhamento de eventos.
+- [Modulos do OS](CardputerOS/): launcher, interface, armazenamento, sensores, teclado, Sabemos, Meshtastic e definicoes. Cada modulo mantem o seu estado e expoe uma interface pequena em `.h`.
 - [Core Meshtastic upstream](src/).
 
 ## Validar

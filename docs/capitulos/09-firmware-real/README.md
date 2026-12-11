@@ -12,41 +12,30 @@ Encontrar o caminho de uma acao no codigo existente, compreender a paginacao e d
 
 ## 1. Comecar por uma pergunta pequena
 
-Abra [CardputerOS.cpp](../../../CardputerOS/CardputerOS.cpp). Nao tente memorizar todas as linhas. Escolha uma pergunta: "o que acontece quando primo Enter no menu?".
+Abra [CardputerOS.cpp](../../../CardputerOS/CardputerOS.cpp). Este ficheiro coordena o ciclo principal; as responsabilidades das apps estao separadas em modulos. Escolha uma pergunta: "o que acontece quando primo Enter no menu?".
 
 Comece em `loop()`, onde a biblioteca e atualizada e as teclas sao lidas. Depois siga `handleEnter()`. O estado `screen` decide qual regra se aplica.
 
-O launcher apresenta cinco cartoes com icones numa grelha de tres colunas, uma selecao azul e uma barra inferior, ajustados ao ecra horizontal de 240 x 135. W/S movem a selecao entre linhas e A/D pela linha; as teclas 1 a 5 abrem diretamente a app correspondente. A Biblioteca usa W/S para mover pela lista e A/D para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. Sabemos usa Wi-Fi para ler um feed RSS e mostra titulos e resumos. A mesma tecla pode ter uma acao diferente conforme o ecra.
+O launcher apresenta oito cartoes com icones em duas paginas, ajustados ao ecra horizontal de 240 x 135. Q/E mudam de pagina, e as teclas 1 a 8 abrem diretamente as apps. A Biblioteca usa W/S para mover pela lista e A/D para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. Sabemos usa Wi-Fi para ler um feed RSS e mostra titulos e resumos. A mesma tecla pode ter uma acao diferente conforme o ecra.
 
 Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler nomes ao acaso.
 
 ## 2. Mapa de funcoes
 
-| Simbolo | Responsabilidade |
+| Modulo | Responsabilidade |
 | --- | --- |
-| `Screen`, `screen` | Ecras possiveis e ecra atual |
-| `APPS` | Nomes e destinos das apps do menu |
-| `menuItem` | Opcao selecionada no menu |
-| `frame()` | Cabecalho, fundo e rodape |
-| `drawMenu()` | Menu principal |
-| `drawKeyboardTest()` | Apresentar entrada de texto temporaria |
-| `handleKey()` | Caracteres segundo o contexto |
-| `handleKeyboardTestInput()` | Tratar caracteres e teclas especiais na app Teclado |
-| `processSabemosKeys()` | Tratar configuracao Wi-Fi e navegacao do feed |
-| `parseSabemosRss()` | Extrair e normalizar itens RSS |
-| `updateSabemos()` | Atualizar ligacao, hora e estado do pedido |
-| `sabemosFetchTask()` | Consultar o feed HTTPS sem bloquear o ciclo da interface |
-| `handleEnter()` | Abrir ou confirmar |
-| `handleBack()` | Voltar e fechar o livro quando necessario |
-| `loadLibrary()` | Montar o cartao e listar TXT |
-| `drawLibrary()` | Apresentar os nomes |
-| `openBook()` | Abrir o ficheiro selecionado |
-| `drawPage()`, `nextPage()` | Ler e navegar |
-| `readerError()` | Mostrar falha de leitura |
-| `updateSensors()` | Consultar IMU e bateria nos intervalos definidos |
-| `drawSensors()` | Mostrar amostras validas ou avisos |
+| [CardputerOS.cpp](../../../CardputerOS/CardputerOS.cpp) e [Navigation.h](../../../CardputerOS/Navigation.h) | Ciclo, ecra atual e encaminhamento das teclas |
+| [Launcher.cpp](../../../CardputerOS/Launcher.cpp) | Cartoes, icones e selecao das apps |
+| [Ui.cpp](../../../CardputerOS/Ui.cpp) | Cabecalho, fundo, rodape e nomes abreviados |
+| [BoardPins.h](../../../CardputerOS/BoardPins.h) | Pinos SPI partilhados pelo controlador e armazenamento |
+| [Storage.cpp](../../../CardputerOS/Storage.cpp) | Biblioteca, explorador microSD e leitor paginado |
+| [Sensors.cpp](../../../CardputerOS/Sensors.cpp) | Amostragem e apresentacao da IMU e bateria |
+| [KeyboardTest.cpp](../../../CardputerOS/KeyboardTest.cpp) | Entrada de texto temporaria |
+| [Sabemos.cpp](../../../CardputerOS/Sabemos.cpp) e [SabemosFeed.cpp](../../../CardputerOS/SabemosFeed.cpp) | Interface de noticias, rede e descodificacao RSS |
+| [MeshUi.cpp](../../../CardputerOS/MeshUi.cpp) e [MeshtasticApp.cpp](../../../CardputerOS/MeshtasticApp.cpp) | Interface de malha e adaptador ao core |
+| [Settings.cpp](../../../CardputerOS/Settings.cpp) | Ajuste do brilho |
 
-O nome de uma funcao e uma pista, nao uma prova. Leia tambem as condicoes e os dados que altera.
+Cada modulo guarda o seu estado interno e declara em `.h` as operacoes usadas pelos outros. `CardputerOS.cpp` encaminha os eventos; as apps nao precisam de conhecer os dados internos das restantes. O nome de uma funcao e uma pista, nao uma prova: leia tambem as condicoes e os dados que altera.
 
 ## 3. Do menu ao leitor
 
@@ -70,7 +59,7 @@ Uma lista vazia nao deve tentar abrir um indice inexistente. O codigo verifica s
 
 ## 4. Dados da biblioteca
 
-`books` guarda nomes, `bookCount` indica quantos estao validos e `selectedBook` identifica a selecao.
+Em `Storage.cpp`, `books` guarda nomes, `bookCount` indica quantos estao validos e `selectedBook` identifica a selecao.
 
 O limite e de 40 livros por listagem. A ordem e a devolvida pelo cartao; nao existe ordenacao alfabetica implementada.
 
@@ -110,7 +99,7 @@ O desenho usa o ecra na horizontal e atualiza apenas a zona de conteudo, mantend
 
 ## 7. Seguir o caminho de saida
 
-Ao receber Backspace no leitor, `handleBack()` fecha `book`, muda para Biblioteca e redesenha.
+Ao receber Backspace no leitor, o controlador encaminha a acao para `Storage::handleBack()`. Este fecha `book` e regressa a Biblioteca ou a pasta do explorador que abriu o ficheiro.
 
 Fechar um recurso e parte da responsabilidade de uma app. Numa futura app de notas, seria necessario considerar alteracoes pendentes antes de sair; essa regra nao existe no leitor porque ele nao edita os livros.
 
@@ -124,8 +113,8 @@ Tambem nao assuma que remover o cartao durante uma leitura sera sempre detetado 
 
 ## 9. Exercicios de leitura
 
-1. Localize as constantes dos pinos SPI.
-2. Siga a tecla R desde `handleKey()` ate a nova listagem.
+1. Localize as constantes dos pinos SPI e onde sao usadas pelo controlador e pelo armazenamento.
+2. Siga a tecla R desde `CardputerOS::handleKey()` ate a nova listagem em `Storage.cpp`.
 3. Procure a condicao que impede avancar depois da ultima pagina.
 4. Encontre o limite de paginas.
 5. Explique por que os marcadores nao persistem.

@@ -88,7 +88,7 @@ Evite escrever testes que apenas repetem o valor de uma constante. Um teste util
 | Instalador Chrome por USB | Implementado separadamente no computador |
 | Contador | Exemplo didatico do capitulo 7 |
 | Ajuda | Exercicio de integracao do capitulo 8 |
-| Notas, brilho configuravel, marcadores | Ideias futuras |
+| Notas, brilho persistente, marcadores | Ideias futuras |
 | Unicode completo | Nao implementado |
 | Apps externas carregadas do cartao | Nao implementadas |
 | Kernel proprio e isolamento de apps | Fora do objetivo atual |

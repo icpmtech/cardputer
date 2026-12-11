@@ -20,12 +20,15 @@ struct TestDisplay {
   };
   std::map<int, std::string> lines;
   std::vector<RoundedRect> roundedRects;
+  std::vector<RoundedRect> rects;
   int y = 0;
   int rotation = 0;
+  int brightness = 255;
   int width() const { return (rotation & 1) ? 135 : 240; }
   int height() const { return (rotation & 1) ? 240 : 135; }
-  void fillScreen(int) { lines.clear(); roundedRects.clear(); }
-  void fillRect(int, int top, int, int height, int) {
+  void fillScreen(int) { lines.clear(); roundedRects.clear(); rects.clear(); }
+  void fillRect(int x, int top, int width, int height, int color) {
+    rects.push_back({x, top, width, height, 0, color});
     auto it = lines.lower_bound(top);
     while (it != lines.end() && it->first < top + height) it = lines.erase(it);
   }
@@ -37,6 +40,7 @@ struct TestDisplay {
   void setTextFont(int) {}
   void setTextSize(int) {}
   void setRotation(int value) { rotation = value; }
+  void setBrightness(int value) { brightness = value; }
   void print(const char* text) { lines[y] += text; }
   void print(char text) { lines[y] += text; }
   void print(const String& text) { print(text.c_str()); }

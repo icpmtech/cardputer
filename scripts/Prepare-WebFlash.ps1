@@ -5,8 +5,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $build = Join-Path $root '.pio\build\cardputer-adv'
-$output = Join-Path $root 'web\firmware.bin'
-$temporary = Join-Path $root 'web\firmware.tmp.bin'
+$output = Join-Path $root 'docs\flash\firmware.bin'
+$temporary = Join-Path $root 'docs\flash\firmware.tmp.bin'
 
 if (-not (Get-Command $PlatformIO -ErrorAction SilentlyContinue)) {
     $PlatformIO = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\platformio.exe'

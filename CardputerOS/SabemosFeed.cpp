@@ -1,0 +1,200 @@
+#include "SabemosFeed.h"
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+namespace CardputerOS {
+namespace Sabemos {
+namespace {
+char* feedCodepoint(uint32_t codepoint) {
+  static char character[4];
+  character[0] = '\0';
+  if (codepoint >= ' ' && codepoint <= '~') {
+    character[0] = static_cast<char>(codepoint);
+  } else if ((codepoint >= 0x00C0 && codepoint <= 0x00C5) ||
+             (codepoint >= 0x00E0 && codepoint <= 0x00E5)) {
+    character[0] = codepoint < 0x00D0 ? 'A' : 'a';
+  } else if (codepoint == 0x00C7 || codepoint == 0x00E7) {
+    character[0] = codepoint == 0x00C7 ? 'C' : 'c';
+  } else if ((codepoint >= 0x00C8 && codepoint <= 0x00CB) ||
+             (codepoint >= 0x00E8 && codepoint <= 0x00EB)) {
+    character[0] = codepoint < 0x00D0 ? 'E' : 'e';
+  } else if ((codepoint >= 0x00CC && codepoint <= 0x00CF) ||
+             (codepoint >= 0x00EC && codepoint <= 0x00EF)) {
+    character[0] = codepoint < 0x00D0 ? 'I' : 'i';
+  } else if (codepoint == 0x00D1 || codepoint == 0x00F1) {
+    character[0] = codepoint == 0x00D1 ? 'N' : 'n';
+  } else if ((codepoint >= 0x00D2 && codepoint <= 0x00D6) ||
+             (codepoint >= 0x00F2 && codepoint <= 0x00F6)) {
+    character[0] = codepoint < 0x00E0 ? 'O' : 'o';
+  } else if ((codepoint >= 0x00D9 && codepoint <= 0x00DC) ||
+             (codepoint >= 0x00F9 && codepoint <= 0x00FC)) {
+    character[0] = codepoint < 0x00E0 ? 'U' : 'u';
+  } else if (codepoint == 0x00DD || codepoint == 0x00FD ||
+             codepoint == 0x00FF) {
+    character[0] = codepoint == 0x00DD ? 'Y' : 'y';
+  } else if (codepoint == 0x2018 || codepoint == 0x2019 ||
+             codepoint == 0x201A || codepoint == 0x2032) {
+    character[0] = '\'';
+  } else if (codepoint == 0x201C || codepoint == 0x201D ||
+             codepoint == 0x201E || codepoint == 0x2033) {
+    character[0] = '"';
+  } else if (codepoint == 0x2013 || codepoint == 0x2014 ||
+             codepoint == 0x2212) {
+    character[0] = '-';
+  } else if (codepoint == 0x2026) {
+    character[0] = '.';
+    character[1] = '.';
+    character[2] = '.';
+  } else if (codepoint == 0x20AC) {
+    character[0] = 'E';
+    character[1] = 'U';
+    character[2] = 'R';
+  } else {
+    character[0] = ' ';
+  }
+  return character;
+}
+
+bool decodeFeedEntity(const char* text, size_t length, size_t& consumed,
+                      char* output) {
+  consumed = 0;
+  const struct Entity {
+    const char* encoded;
+    const char* decoded;
+  } entities[] = {
+    {"&amp;", "&"}, {"&quot;", "\""}, {"&apos;", "'"}, {"&#39;", "'"},
+    {"&lt;", "<"}, {"&gt;", ">"}, {"&nbsp;", " "}, {"&ndash;", "-"},
+    {"&mdash;", "-"}, {"&hellip;", "..."}, {"&agrave;", "a"},
+    {"&aacute;", "a"}, {"&acirc;", "a"}, {"&atilde;", "a"},
+    {"&auml;", "a"}, {"&ccedil;", "c"}, {"&egrave;", "e"},
+    {"&eacute;", "e"}, {"&ecirc;", "e"}, {"&euml;", "e"},
+    {"&igrave;", "i"}, {"&iacute;", "i"}, {"&icirc;", "i"},
+    {"&iuml;", "i"}, {"&ntilde;", "n"}, {"&ograve;", "o"},
+    {"&oacute;", "o"}, {"&ocirc;", "o"}, {"&otilde;", "o"},
+    {"&ouml;", "o"}, {"&ugrave;", "u"}, {"&uacute;", "u"},
+    {"&ucirc;", "u"}, {"&uuml;", "u"}, {"&Agrave;", "A"},
+    {"&Aacute;", "A"}, {"&Acirc;", "A"}, {"&Atilde;", "A"},
+    {"&Ccedil;", "C"}, {"&Egrave;", "E"}, {"&Eacute;", "E"},
+    {"&Ecirc;", "E"}, {"&Iacute;", "I"}, {"&Oacute;", "O"},
+    {"&Ocirc;", "O"}, {"&Otilde;", "O"}, {"&Uacute;", "U"},
+  };
+  for (const Entity& entity : entities) {
+    const size_t size = std::strlen(entity.encoded);
+    if (length >= size && std::memcmp(text, entity.encoded, size) == 0) {
+      std::strcpy(output, entity.decoded);
+      consumed = size;
+      return true;
+    }
+  }
+
+  if (length < 4 || text[0] != '&' || text[1] != '#') return false;
+  size_t end = 2;
+  bool hexadecimal = false;
+  if (end < length && (text[end] == 'x' || text[end] == 'X')) {
+    hexadecimal = true;
+    ++end;
+  }
+  const size_t digits = end;
+  uint32_t codepoint = 0;
+  while (end < length && text[end] != ';') {
+    const char c = text[end];
+    unsigned digit;
+    if (c >= '0' && c <= '9') digit = c - '0';
+    else if (hexadecimal && c >= 'a' && c <= 'f') digit = c - 'a' + 10;
+    else if (hexadecimal && c >= 'A' && c <= 'F') digit = c - 'A' + 10;
+    else return false;
+    const uint32_t base = hexadecimal ? 16 : 10;
+    if (codepoint > (0x10FFFF - digit) / base) return false;
+    codepoint = codepoint * base + digit;
+    ++end;
+  }
+  if (end == digits || end >= length || text[end] != ';') return false;
+  std::strcpy(output, feedCodepoint(codepoint));
+  consumed = end + 1;
+  return true;
+}
+
+void copyFeedText(const char* source, size_t length, char* destination,
+                  size_t capacity) {
+  size_t written = 0;
+  for (size_t i = 0; i < length && written + 1 < capacity;) {
+    char mapped[4] = {};
+    size_t consumed = 1;
+    const unsigned char first = static_cast<unsigned char>(source[i]);
+    if (first == '&' &&
+        decodeFeedEntity(source + i, length - i, consumed, mapped)) {
+      i += consumed;
+    } else if (first < 0x80) {
+      mapped[0] = first >= 32 && first <= 126 ? static_cast<char>(first) : ' ';
+      ++i;
+    } else {
+      uint32_t codepoint = 0;
+      if ((first & 0xE0) == 0xC0 && i + 1 < length) {
+        codepoint = ((first & 0x1F) << 6) |
+                    (static_cast<unsigned char>(source[i + 1]) & 0x3F);
+        consumed = 2;
+      } else if ((first & 0xF0) == 0xE0 && i + 2 < length) {
+        codepoint = ((first & 0x0F) << 12) |
+                    ((static_cast<unsigned char>(source[i + 1]) & 0x3F) << 6) |
+                    (static_cast<unsigned char>(source[i + 2]) & 0x3F);
+        consumed = 3;
+      } else {
+        codepoint = ' ';
+      }
+      std::strcpy(mapped, feedCodepoint(codepoint));
+      i += consumed;
+    }
+
+    for (size_t j = 0; mapped[j] && written + 1 < capacity; ++j) {
+      if (mapped[j] == ' ' && (written == 0 || destination[written - 1] == ' ')) {
+        continue;
+      }
+      destination[written++] = mapped[j];
+    }
+  }
+  while (written && destination[written - 1] == ' ') --written;
+  destination[written] = '\0';
+}
+
+bool extractFeedTag(const char* start, const char* end, const char* tag,
+                    char* destination, size_t capacity) {
+  char opening[32];
+  char closing[36];
+  std::snprintf(opening, sizeof(opening), "<%s>", tag);
+  std::snprintf(closing, sizeof(closing), "</%s>", tag);
+  const char* content = std::strstr(start, opening);
+  if (!content || content >= end) return false;
+  content += std::strlen(opening);
+  const char* contentEnd = std::strstr(content, closing);
+  if (!contentEnd || contentEnd > end) return false;
+  copyFeedText(content, static_cast<size_t>(contentEnd - content), destination,
+               capacity);
+  return true;
+}
+}
+size_t parseSabemosRss(const char* xml, SabemosItem* items, size_t capacity) {
+  if (!xml || !items || capacity == 0) return 0;
+  size_t count = 0;
+  const char* item = xml;
+  while (count < capacity && (item = std::strstr(item, "<item>")) != nullptr) {
+    const char* end = std::strstr(item, "</item>");
+    if (!end) break;
+    SabemosItem parsed = {};
+    const bool hasTitle = extractFeedTag(item, end, "title", parsed.title,
+                                         sizeof(parsed.title));
+    if (hasTitle && parsed.title[0]) {
+      extractFeedTag(item, end, "description", parsed.description,
+                     sizeof(parsed.description));
+      extractFeedTag(item, end, "category", parsed.category,
+                     sizeof(parsed.category));
+      extractFeedTag(item, end, "dc:creator", parsed.author,
+                     sizeof(parsed.author));
+      items[count++] = parsed;
+    }
+    item = end + std::strlen("</item>");
+  }
+  return count;
+}
+}
+}
