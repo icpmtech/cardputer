@@ -4,6 +4,8 @@
 
 **Autor: Dr. Pedro Martins** · Solution Arquitecto
 
+[Descarregar o livro em EPUB](https://livro.sabemos.app/aprender-cardputer.epub) — para Kobo e outros leitores EPUB; no Kindle, envie-o atraves do [Send to Kindle](https://www.amazon.com/sendtokindle).
+
 Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
@@ -29,7 +31,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 
 ## Como estudar
 
-No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as setas esquerda e direita. Use **Leitura continua** para voltar ao formato normal. Blocos de codigo e tabelas extensas podem ser percorridos dentro da pagina; os links do capitulo abrem os capitulos seguintes.
+No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as setas esquerda e direita. Em **Leitura Aa** pode mudar o tema, o tipo e o tamanho de letra; as preferencias ficam guardadas neste navegador. Use **Leitura continua** para voltar ao formato normal. Blocos de codigo e tabelas extensas podem ser percorridos dentro da pagina; os links do capitulo abrem os capitulos seguintes.
 
 1. Leia o objetivo e observe a imagem.
 2. Siga o diagrama antes de ler o codigo.
@@ -50,6 +52,7 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 - As figuras dos capitulos sao conceptuais: nao sao fotografias nem capturas de validacao no hardware.
 - Os diagramas Mermaid sao apresentados por visualizadores compativeis, incluindo o GitHub. Se o editor mostrar o codigo do diagrama, use tambem a ilustracao local e o texto explicativo.
 - O livro e para leitura no computador. O leitor TXT do Cardputer nao apresenta Markdown, SVG ou Mermaid.
+- Para atualizar o EPUB apos alterar o livro, use Python 3.9 ou superior, instale as dependencias de [requirements-epub.txt](../scripts/requirements-epub.txt), tenha o Microsoft Edge instalado e execute `python scripts/Generate-Epub.py`. A geracao dos diagramas requer Internet.
 
 ## O projeto que acompanha o livro
 

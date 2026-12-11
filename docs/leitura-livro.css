@@ -5,6 +5,48 @@
   right: 20px;
 }
 
+.book-settings {
+  position: fixed;
+  z-index: 21;
+  top: 16px;
+  right: 180px;
+  font: 14px sans-serif;
+}
+
+.book-settings[hidden] { display: none; }
+.book-settings summary {
+  list-style: none;
+  cursor: pointer;
+  border: 1px solid #185a55;
+  border-radius: 8px;
+  padding: 9px 14px;
+  background: #fff;
+  color: #185a55;
+}
+.book-settings summary::-webkit-details-marker { display: none; }
+.book-settings summary:focus-visible,
+.book-settings select:focus-visible,
+.book-settings input:focus-visible {
+  outline: 3px solid #e7a43a;
+  outline-offset: 3px;
+}
+.book-settings-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 200px;
+  padding: 14px;
+  display: grid;
+  gap: 7px;
+  background: #fff;
+  color: #173b45;
+  border: 1px solid #b9d1c9;
+  border-radius: 8px;
+  box-shadow: 0 8px 25px #173b4533;
+}
+.book-settings-panel select, .book-settings-panel input { width: 100%; }
+.book-settings-panel select { padding: 5px; }
+
 .book-toggle, .book-controls button {
   border: 1px solid #185a55;
   border-radius: 8px;
@@ -72,10 +114,32 @@ body.book-mode .markdown-section {
   column-fill: auto;
   overflow: hidden;
   background: #fffefa;
+  color: #263638;
+  font-family: var(--reader-font, Georgia, serif);
+  font-size: var(--reader-size, 100%);
+  line-height: 1.7;
   border-radius: 8px;
   box-shadow: 0 8px 30px #173b4526;
   scroll-behavior: smooth;
 }
+
+body.book-mode[data-reader-theme="sepia"] { background: #e8dcc5; }
+body.book-mode[data-reader-theme="sepia"] .markdown-section { background: #f7eedc; color: #3d3024; }
+body.book-mode[data-reader-theme="dark"] { background: #171d20; }
+body.book-mode[data-reader-theme="dark"] .markdown-section { background: #252b2e; color: #e2e8e4; }
+body.book-mode[data-reader-theme="dark"] .markdown-section h1,
+body.book-mode[data-reader-theme="dark"] .markdown-section h2,
+body.book-mode[data-reader-theme="dark"] .markdown-section h3,
+body.book-mode[data-reader-theme="dark"] .markdown-section h4,
+body.book-mode[data-reader-theme="dark"] .markdown-section strong,
+body.book-mode[data-reader-theme="dark"] .markdown-section .anchor span { color: #f1f5f2; }
+body.book-mode[data-reader-theme="dark"] .markdown-section a { color: #86dbc5; }
+body.book-mode[data-reader-theme="dark"] .markdown-section pre,
+body.book-mode[data-reader-theme="dark"] .markdown-section code { background: #141a1d; color: #e2e8e4; }
+body.book-mode[data-reader-theme="dark"] .markdown-section pre code * { color: #e2e8e4; }
+body.book-mode[data-reader-theme="dark"] .markdown-section tr { background: #252b2e; }
+body.book-mode[data-reader-theme="dark"] .markdown-section tr:nth-child(2n) { background: #31393c; }
+body.book-mode[data-reader-theme="dark"] .book-controls span { color: #f1f5f2; }
 
 body.book-mode .markdown-section h1,
 body.book-mode .markdown-section h2,
@@ -101,6 +165,7 @@ body.book-mode .markdown-section table {
 
 @media (max-width: 768px) {
   .book-toggle { top: 10px; right: 10px; }
+  .book-settings { top: 10px; right: 165px; }
   .book-controls { left: 0; gap: 8px; }
   body.book-mode .content { left: 0; padding: 60px 10px 70px; }
   body.book-mode .markdown-section { padding: 20px 22px; }

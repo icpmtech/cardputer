@@ -4,11 +4,50 @@
   const previous = document.getElementById('book-previous');
   const next = document.getElementById('book-next');
   const status = document.getElementById('book-status');
+  const settings = document.getElementById('book-settings');
+  const theme = document.getElementById('book-theme');
+  const font = document.getElementById('book-font');
+  const size = document.getElementById('book-size');
+  const sizeValue = document.getElementById('book-size-value');
   let enabled = false;
   let page = 0;
   let pages = 1;
   let article;
   let observer;
+
+  function applySettings() {
+    document.body.dataset.readerTheme = theme.value;
+    document.body.style.setProperty('--reader-font', font.value === 'serif' ? 'Georgia, serif' : 'Arial, sans-serif');
+    document.body.style.setProperty('--reader-size', size.value + '%');
+    sizeValue.textContent = size.value + '%';
+    requestAnimationFrame(update);
+  }
+
+  function saveSettings() {
+    applySettings();
+    try {
+      localStorage.setItem('cardputer-reader-settings', JSON.stringify({
+        theme: theme.value, font: font.value, size: size.value
+      }));
+    } catch (error) {
+      console.warn('Nao foi possivel guardar as preferencias de leitura:', error);
+    }
+  }
+
+  try {
+    const saved = JSON.parse(localStorage.getItem('cardputer-reader-settings') || 'null');
+    if (saved) {
+      if (['light', 'sepia', 'dark'].includes(saved.theme)) theme.value = saved.theme;
+      if (['serif', 'sans'].includes(saved.font)) font.value = saved.font;
+      if (/^(90|100|110|120|130|140|150)$/.test(saved.size)) size.value = saved.size;
+    }
+  } catch (error) {
+    console.warn('Nao foi possivel carregar as preferencias de leitura:', error);
+  }
+  applySettings();
+  theme.addEventListener('change', saveSettings);
+  font.addEventListener('change', saveSettings);
+  size.addEventListener('input', saveSettings);
 
   function pageStep() {
     const style = getComputedStyle(article);
@@ -74,6 +113,8 @@
     toggle.setAttribute('aria-pressed', String(enabled));
     toggle.textContent = enabled ? 'Leitura continua' : 'Modo livro';
     controls.hidden = !enabled;
+    settings.hidden = !enabled;
+    settings.open = false;
     if (enabled) {
       connect();
     } else {

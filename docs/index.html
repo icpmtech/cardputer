@@ -9,6 +9,24 @@
 </head>
 <body>
   <button id="book-toggle" class="book-toggle" type="button" aria-pressed="false">Modo livro</button>
+  <details id="book-settings" class="book-settings" hidden>
+    <summary>Leitura Aa</summary>
+    <div class="book-settings-panel">
+      <label for="book-theme">Tema</label>
+      <select id="book-theme">
+        <option value="light">Claro</option>
+        <option value="sepia">Sepia</option>
+        <option value="dark">Noturno</option>
+      </select>
+      <label for="book-font">Letra</label>
+      <select id="book-font">
+        <option value="serif">Serifa</option>
+        <option value="sans">Sem serifa</option>
+      </select>
+      <label for="book-size">Tamanho <output id="book-size-value">100%</output></label>
+      <input id="book-size" type="range" min="90" max="150" step="10" value="100">
+    </div>
+  </details>
   <nav id="book-controls" class="book-controls" aria-label="Paginas do livro" hidden>
     <button id="book-previous" type="button">Anterior</button>
     <span id="book-status" aria-live="polite"></span>
