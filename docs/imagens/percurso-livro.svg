@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="330" viewBox="0 0 1200 330" role="img" aria-labelledby="title desc">
+  <title id="title">O percurso do livro</title>
+  <desc id="desc">Tres etapas ilustradas: conhecer o Cardputer ADV, programar e criar aplicacoes.</desc>
+  <rect width="1200" height="330" rx="22" fill="#eef7f5"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="48" y="58" fill="#173b45" font-size="27" font-weight="bold">Do primeiro contacto ao nosso OS</text>
+    <path d="M241 164H959" fill="none" stroke="#b3d6cc" stroke-width="4" stroke-dasharray="8 10"/>
+    <g transform="translate(150 104)">
+      <circle cx="90" cy="60" r="60" fill="#d4ece5"/>
+      <rect x="50" y="26" width="80" height="68" rx="8" fill="#234856"/>
+      <rect x="58" y="34" width="64" height="28" rx="3" fill="#8cdec5"/>
+      <path d="M61 71h58M61 80h58M75 68v17M90 68v17M105 68v17" stroke="#b8d2cb" stroke-width="3"/>
+      <text x="90" y="151" text-anchor="middle" fill="#173b45" font-size="23" font-weight="bold">Conhecer</text>
+      <text x="90" y="179" text-anchor="middle" fill="#496d70" font-size="17">Hardware e ferramentas</text>
+    </g>
+    <g transform="translate(510 104)">
+      <circle cx="90" cy="60" r="60" fill="#d4ece5"/>
+      <rect x="48" y="26" width="84" height="67" rx="8" fill="#234856"/>
+      <path d="m75 47-12 12 12 12m30-24 12 12-12 12m-10-29-10 34" fill="none" stroke="#8cdec5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="90" y="151" text-anchor="middle" fill="#173b45" font-size="23" font-weight="bold">Programar</text>
+      <text x="90" y="179" text-anchor="middle" fill="#496d70" font-size="17">C++, ecra e teclado</text>
+    </g>
+    <g transform="translate(870 104)">
+      <circle cx="90" cy="60" r="60" fill="#d4ece5"/>
+      <rect x="51" y="23" width="78" height="73" rx="8" fill="#234856"/>
+      <g fill="#8cdec5"><rect x="61" y="34" width="25" height="21" rx="3"/><rect x="94" y="34" width="25" height="21" rx="3"/><rect x="61" y="63" width="25" height="21" rx="3"/><rect x="94" y="63" width="25" height="21" rx="3"/></g>
+      <text x="90" y="151" text-anchor="middle" fill="#173b45" font-size="23" font-weight="bold">Criar</text>
+      <text x="90" y="179" text-anchor="middle" fill="#496d70" font-size="17">Menus e aplicacoes</text>
+    </g>
+  </g>
+</svg>

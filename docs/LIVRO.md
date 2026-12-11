@@ -1,6 +1,12 @@
 # Aprender Cardputer: do primeiro programa ao nosso OS
 
+![Capa de Aprender Cardputer, com uma ilustracao do Cardputer ADV; Dr. Pedro Martins, Solution Arquitecto](imagens/capa-cardputer.svg)
+
+**Autor: Dr. Pedro Martins** · Solution Arquitecto
+
 Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
+
+![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
 ## Indice dos 14 capitulos
 

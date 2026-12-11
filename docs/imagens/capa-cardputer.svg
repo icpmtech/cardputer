@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="900" viewBox="0 0 1440 900" role="img" aria-labelledby="title desc">
+  <title id="title">Aprender Cardputer: do primeiro programa ao nosso OS</title>
+  <desc id="desc">Capa do livro de Dr. Pedro Martins, Solution Arquitecto, com uma ilustracao original de um Cardputer ADV.</desc>
+  <defs>
+    <linearGradient id="background" x2="1" y2="1">
+      <stop stop-color="#0b1626"/>
+      <stop offset="1" stop-color="#18394a"/>
+    </linearGradient>
+    <linearGradient id="screen" x2="1" y2="1">
+      <stop stop-color="#164458"/>
+      <stop offset="1" stop-color="#071725"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#92e2d3" stroke-opacity=".09"/>
+    </pattern>
+    <pattern id="keys" width="49" height="39" patternUnits="userSpaceOnUse">
+      <rect x="3" y="3" width="42" height="31" rx="5" fill="#263849" stroke="#607686"/>
+      <path d="M12 14h13" stroke="#9badb4" stroke-width="2" stroke-linecap="round"/>
+    </pattern>
+  </defs>
+  <rect width="1440" height="900" rx="24" fill="url(#background)"/>
+  <rect width="1440" height="900" rx="24" fill="url(#grid)"/>
+  <circle cx="1100" cy="370" r="290" fill="#5be0c1" opacity=".08"/>
+  <circle cx="1100" cy="370" r="225" fill="none" stroke="#5be0c1" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M88 96h84" stroke="#67e4c4" stroke-width="7" stroke-linecap="round"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="88" y="154" fill="#8debd3" font-size="21" font-weight="bold" letter-spacing="4">UM GUIA PRATICO</text>
+    <text x="84" y="250" fill="#f3faf9" font-size="74" font-weight="bold">Aprender</text>
+    <text x="84" y="332" fill="#f3faf9" font-size="74" font-weight="bold">Cardputer</text>
+    <text x="88" y="390" fill="#9fead7" font-size="27">DO PRIMEIRO PROGRAMA</text>
+    <text x="88" y="428" fill="#9fead7" font-size="27">AO NOSSO OS</text>
+    <path d="M88 477h390" stroke="#a2c2c0" stroke-opacity=".35" stroke-width="2"/>
+    <text x="88" y="530" fill="#dbe9e9" font-size="24">Uma viagem pelo M5Stack</text>
+    <text x="88" y="565" fill="#dbe9e9" font-size="24">Cardputer ADV</text>
+    <text x="88" y="752" fill="#fff" font-size="30" font-weight="bold">Dr. Pedro Martins</text>
+    <text x="88" y="790" fill="#a9c5c6" font-size="21">Solution Arquitecto</text>
+    <text x="88" y="849" fill="#83b6b0" font-size="16" letter-spacing="2">HARDWARE  /  CODIGO  /  CRIACAO</text>
+  </g>
+  <g transform="translate(720 195) rotate(5 295 255)">
+    <rect x="8" y="20" width="590" height="495" rx="38" fill="#020a10" opacity=".38"/>
+    <rect width="590" height="495" rx="38" fill="#17232c" stroke="#6b8590" stroke-width="4"/>
+    <rect x="29" y="26" width="532" height="218" rx="13" fill="#080f17" stroke="#425c68" stroke-width="3"/>
+    <rect x="43" y="40" width="504" height="190" rx="7" fill="url(#screen)"/>
+    <text x="67" y="77" fill="#86e4cd" font-family="Arial, sans-serif" font-size="16" letter-spacing="2">CARDPUTER OS</text>
+    <path d="M67 93h456" stroke="#589989" stroke-opacity=".6"/>
+    <rect x="67" y="111" width="132" height="77" rx="9" fill="#317467" stroke="#8be7ce" stroke-width="2"/>
+    <rect x="213" y="111" width="132" height="77" rx="9" fill="#203c4a"/>
+    <rect x="359" y="111" width="132" height="77" rx="9" fill="#203c4a"/>
+    <g fill="#e0faf3" font-family="Arial, sans-serif" font-size="15" text-anchor="middle">
+      <text x="133" y="156">Biblioteca</text><text x="279" y="156">Sensores</text><text x="425" y="156">Sobre</text>
+    </g>
+    <rect x="29" y="262" width="532" height="201" rx="13" fill="#121c26" stroke="#425c68" stroke-width="2"/>
+    <rect x="50" y="275" width="490" height="156" fill="url(#keys)"/>
+    <rect x="193" y="436" width="204" height="18" rx="5" fill="#344c5a" stroke="#607686"/>
+    <circle cx="542" cy="480" r="4" fill="#7ae6be"/>
+  </g>
+  <text x="730" y="832" fill="#a1c5c1" font-family="Arial, sans-serif" font-size="16">Ilustracao conceptual do Cardputer ADV</text>
+</svg>
