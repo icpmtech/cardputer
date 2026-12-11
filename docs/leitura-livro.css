@@ -1,0 +1,111 @@
+.book-toggle {
+  position: fixed;
+  z-index: 20;
+  top: 16px;
+  right: 20px;
+}
+
+.book-toggle, .book-controls button {
+  border: 1px solid #185a55;
+  border-radius: 8px;
+  background: #185a55;
+  color: #fff;
+  cursor: pointer;
+  font: inherit;
+  padding: 9px 14px;
+}
+
+.book-toggle:hover, .book-controls button:hover:not(:disabled) {
+  background: #104540;
+}
+
+.book-toggle:focus-visible, .book-controls button:focus-visible {
+  outline: 3px solid #e7a43a;
+  outline-offset: 3px;
+}
+
+.book-controls {
+  position: fixed;
+  z-index: 20;
+  bottom: 12px;
+  left: 300px;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.book-controls[hidden] { display: none; }
+.book-controls button:disabled { opacity: .45; cursor: default; }
+.book-controls span { min-width: 90px; text-align: center; }
+
+body.book-mode {
+  overflow: hidden;
+  background: #e9f1ef;
+}
+
+body.book-mode .content {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 300px;
+  right: 0;
+  overflow: hidden;
+  padding: 65px 20px 75px;
+  display: flex;
+}
+
+body.book-mode.close .content, body.book-mode.close .book-controls {
+  left: 0;
+}
+
+body.book-mode .markdown-section {
+  box-sizing: border-box;
+  width: min(100%, 800px);
+  max-width: 800px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 28px 36px;
+  column-count: 1;
+  column-gap: 48px;
+  column-fill: auto;
+  overflow: hidden;
+  background: #fffefa;
+  border-radius: 8px;
+  box-shadow: 0 8px 30px #173b4526;
+  scroll-behavior: smooth;
+}
+
+body.book-mode .markdown-section h1,
+body.book-mode .markdown-section h2,
+body.book-mode .markdown-section h3 {
+  break-after: avoid;
+}
+
+body.book-mode .markdown-section img,
+body.book-mode .markdown-section svg {
+  max-height: min(50vh, 360px);
+  width: auto;
+  max-width: 100%;
+}
+
+body.book-mode .markdown-section pre,
+body.book-mode .markdown-section table {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  break-inside: avoid;
+}
+
+@media (max-width: 768px) {
+  .book-toggle { top: 10px; right: 10px; }
+  .book-controls { left: 0; gap: 8px; }
+  body.book-mode .content { left: 0; padding: 60px 10px 70px; }
+  body.book-mode .markdown-section { padding: 20px 22px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.book-mode .markdown-section { scroll-behavior: auto; }
+}

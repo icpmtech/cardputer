@@ -5,9 +5,17 @@
   <title>Aprender Cardputer</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4/lib/themes/vue.css">
+  <link rel="stylesheet" href="leitura-livro.css">
 </head>
 <body>
+  <button id="book-toggle" class="book-toggle" type="button" aria-pressed="false">Modo livro</button>
+  <nav id="book-controls" class="book-controls" aria-label="Paginas do livro" hidden>
+    <button id="book-previous" type="button">Anterior</button>
+    <span id="book-status" aria-live="polite"></span>
+    <button id="book-next" type="button">Seguinte</button>
+  </nav>
   <div id="app">A carregar...</div>
+  <script src="leitura-livro.js"></script>
   <script>
     const mermaidReady = import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')
       .then(({ default: mermaid }) => {
@@ -38,8 +46,11 @@
             });
         });
         hook.doneEach(function () {
+          window.bookReader.connect();
           mermaidReady.then(function (mermaid) {
             return mermaid.run({ querySelector: '.mermaid' });
+          }).then(function () {
+            window.bookReader.update();
           }).catch(function (error) {
             console.error('Falha ao apresentar diagrama Mermaid:', error);
           });

@@ -29,6 +29,8 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 
 ## Como estudar
 
+No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as setas esquerda e direita. Use **Leitura continua** para voltar ao formato normal. Blocos de codigo e tabelas extensas podem ser percorridos dentro da pagina; os links do capitulo abrem os capitulos seguintes.
+
 1. Leia o objetivo e observe a imagem.
 2. Siga o diagrama antes de ler o codigo.
 3. Distinga trechos explicativos de sketches completos.
