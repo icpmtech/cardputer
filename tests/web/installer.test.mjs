@@ -7,25 +7,31 @@ const source = (await readFile(new URL("../../docs/flash/installer.js", import.m
   .replace('import("https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module")', "globalThis.loadInstaller()")
   .replace("initialize();", "globalThis.done = initialize();");
 
-async function run(response, supported = true) {
+async function run(response, supported = true, search = "") {
   const elements = {
     status: { textContent: "" },
     consent: { disabled: false, checked: false, addEventListener(_type, callback) { this.change = callback; } },
-    installer: { hidden: true },
+    installer: { hidden: true, setAttribute(name, value) { this[name] = value; } },
     connect: { disabled: true },
+    "full-description": { hidden: false },
+    "os-description": { hidden: true },
+    "mesh-instructions": { hidden: false },
   };
+  const requests = [];
   const context = {
     document: { querySelector: (selector) => elements[selector.slice(1)] },
     navigator: supported ? { serial: {} } : {},
     isSecureContext: true,
-    fetch: async () => response,
+    location: { search },
+    URLSearchParams,
+    fetch: async (url) => { requests.push(url); return response; },
     loadInstaller: async () => {},
     customElements: { whenDefined: async () => {} },
     console: { error() {} },
   };
   vm.runInNewContext(source, context);
   await context.done;
-  return elements;
+  return { ...elements, requests };
 }
 
 function firmware(size) {
@@ -36,11 +42,37 @@ function firmware(size) {
 
 test("valid full response requires consent before connecting", async () => {
   const elements = await run(new Response(firmware(0x10000 + 24)));
+  assert.deepEqual(elements.requests, ["./firmware.bin"]);
+  assert.equal(elements.installer.manifest, "./manifest.json");
   assert.equal(elements.installer.hidden, false);
   assert.equal(elements.connect.disabled, true);
   elements.consent.checked = true;
   elements.consent.change();
   assert.equal(elements.connect.disabled, false);
+});
+
+test("OS-only selects the matching binary and manifest", async () => {
+  const elements = await run(new Response(firmware(0x10000 + 24)), true, "?versao=os");
+  assert.deepEqual(elements.requests, ["./firmware-os.bin"]);
+  assert.equal(elements.installer.manifest, "./manifest-os.json");
+  assert.equal(elements["os-description"].hidden, false);
+  assert.equal(elements["mesh-instructions"].hidden, true);
+  assert.equal(elements.installer.hidden, false);
+});
+
+test("missing OS-only image cannot fall back to the full version", async () => {
+  const elements = await run(new Response("<!DOCTYPE html>pagina inexistente"), true, "?versao=os");
+  assert.deepEqual(elements.requests, ["./firmware-os.bin"]);
+  assert.equal(elements.installer.manifest, "./manifest-os.json");
+  assert.equal(elements.installer.hidden, true);
+  assert.equal(elements.consent.disabled, true);
+});
+
+test("unknown versions cannot enable installation", async () => {
+  const elements = await run(null, true, "?versao=desconhecida");
+  assert.equal(elements.installer.hidden, true);
+  assert.equal(elements.consent.disabled, true);
+  assert.deepEqual(elements.requests, []);
 });
 
 test("valid partial response uses total size from Content-Range", async () => {

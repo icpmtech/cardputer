@@ -17,9 +17,14 @@ constexpr AppEntry APPS[] = {
   {"Sobre", Screen::About, '3'},
   {"Teclado", Screen::KeyboardTest, '4'},
   {"Sabemos", Screen::Sabemos, '5'},
+#ifndef CARDPUTER_OS_NO_MESH
   {"Meshtastic", Screen::Meshtastic, '6'},
   {"microSD", Screen::Explorer, '7'},
   {"Definicoes", Screen::Settings, '8'},
+#else
+  {"microSD", Screen::Explorer, '6'},
+  {"Definicoes", Screen::Settings, '7'},
+#endif
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 
@@ -52,12 +57,12 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.fillRect(x + 4, y + 4, 8, 1, background);
     display.fillRect(x + 4, y + 7, 5, 1, background);
     display.fillRect(x + 4, y + 10, 7, 1, background);
-  } else if (appIndex == 5) {
+  } else if (APPS[appIndex].screen == Screen::Meshtastic) {
     display.fillRoundRect(x + 7, y + 2, 3, 3, 1, color);
     display.fillRoundRect(x + 7, y + 7, 3, 7, 1, color);
     display.fillRect(x + 3, y + 4, 2, 2, color);
     display.fillRect(x + 12, y + 4, 2, 2, color);
-  } else if (appIndex == 6) {
+  } else if (APPS[appIndex].screen == Screen::Explorer) {
     display.fillRoundRect(x + 2, y + 2, 12, 12, 2, color);
     display.fillRect(x + 2, y + 2, 4, 3, background);
     for (int pin = 0; pin < 3; ++pin) {
@@ -72,7 +77,11 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
+#ifdef CARDPUTER_OS_NO_MESH
+  frame("CARDPUTER OS", "1-7 abrir  Q/E pagina");
+#else
   frame("CARDPUTER OS", "1-8 abrir  Q/E pagina");
+#endif
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 23);
@@ -98,14 +107,17 @@ void drawMenu() {
 Screen selectedScreen() { return APPS[menuItem].screen; }
 
 bool handleKey(char key) {
-  if (key >= '1' && key < '1' + APP_COUNT) {
-    menuItem = key - '1';
-    return true;
+  for (int i = 0; i < APP_COUNT; ++i) {
+    if (key == APPS[i].shortcut) {
+      menuItem = i;
+      return true;
+    }
   }
   if (key == 'q' || key == 'e') {
     menuItem = menuItem < 6 ? 6 : 0;
   } else if (menuItem >= 6 && (key == 'a' || key == 'd')) {
-    menuItem = menuItem == 6 ? 7 : 6;
+    menuItem = 6 + (menuItem - 6 + (key == 'd' ? 1 : APP_COUNT - 7)) %
+                       (APP_COUNT - 6);
   } else if (menuItem < 6 && (key == 'w' || key == 'a' || key == 's' || key == 'd')) {
     if (key == 'w' || key == 's') {
       menuItem = menuItem < 3 ? menuItem + 3 : menuItem - 3;

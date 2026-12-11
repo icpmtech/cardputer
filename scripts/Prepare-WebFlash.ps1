@@ -1,12 +1,15 @@
 param(
-    [string]$PlatformIO = 'platformio'
+    [string]$PlatformIO = 'platformio',
+    [ValidateSet('cardputer-adv', 'cardputer-os')]
+    [string]$Environment = 'cardputer-adv'
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$build = Join-Path $root '.pio\build\cardputer-adv'
-$output = Join-Path $root 'docs\flash\firmware.bin'
-$temporary = Join-Path $root 'docs\flash\firmware.tmp.bin'
+$build = Join-Path $root ".pio\build\$Environment"
+$filename = if ($Environment -eq 'cardputer-os') { 'firmware-os' } else { 'firmware' }
+$output = Join-Path $root "docs\flash\$filename.bin"
+$temporary = Join-Path $root "docs\flash\$filename.tmp.bin"
 
 if (-not (Get-Command $PlatformIO -ErrorAction SilentlyContinue)) {
     $PlatformIO = Join-Path $env:USERPROFILE '.platformio\penv\Scripts\platformio.exe'
@@ -25,7 +28,7 @@ $bootApp = Join-Path $packages 'framework-arduinoespressif32\tools\partitions\bo
 $bootloader = Join-Path $build 'bootloader.bin'
 $partitions = Join-Path $build 'partitions.bin'
 $application = $null
-if (Test-Path -LiteralPath $build -PathType Container) {
+if ($Environment -eq 'cardputer-adv' -and (Test-Path -LiteralPath $build -PathType Container)) {
     $application = Get-ChildItem -LiteralPath $build -Filter 'firmware-cardputer-adv-*.bin' -File |
         Where-Object { $_.Name -notmatch '\.factory\.bin$' } |
         Sort-Object LastWriteTime -Descending |
@@ -37,7 +40,7 @@ if (-not $application) {
 
 foreach ($file in @($python, $esptool, $bootApp, $bootloader, $partitions, $application)) {
     if (-not (Test-Path -LiteralPath $file -PathType Leaf)) {
-        throw "Ficheiro em falta: $file. Compile primeiro com platformio run -e cardputer-adv."
+        throw "Ficheiro em falta: $file. Compile primeiro com platformio run -e $Environment."
     }
 }
 

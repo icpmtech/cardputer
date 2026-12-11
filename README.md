@@ -15,6 +15,8 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 
 O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
+A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
+
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
 O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
@@ -60,13 +62,21 @@ Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os 
 
 O core Meshtastic esta fixado no commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb` e distribuido sob GPL-3.0; consulte [LICENSE](LICENSE). A inicializacao do CAP e do seu expansor de antena segue a variante oficial do Cardputer ADV.
 
+Para compilar apenas o OS, sem as dependencias Meshtastic:
+
+```powershell
+platformio run -e cardputer-os
+```
+
+O ambiente `cardputer-os` usa apenas M5Cardputer e as bibliotecas Arduino necessarias. Os seus binarios ficam em `.pio\build\cardputer-os`; a primeira compilacao instala as dependencias em falta.
+
 ### Compilar com PlatformIO no VS Code
 
 Abra a pasta do projeto no VS Code com a extensao PlatformIO IDE instalada. Aguarde a instalacao do PlatformIO Core e, na barra inferior, escolha **Build** (visto). A primeira compilacao descarrega a plataforma e as bibliotecas. O Build nao grava o dispositivo; a opcao **Upload** substitui o firmware existente.
 
 ### Gravar por cabo no Chrome
 
-Para verificar se existe uma imagem disponivel, abra o [instalador online](https://livro.sabemos.app/flash/) no Chrome de computador. O projeto e experimental e ainda nao foi testado em hardware fisico.
+Para verificar se existe uma imagem disponivel, abra o [instalador online](https://livro.sabemos.app/flash/) no Chrome de computador e escolha a versao completa ou [sem Meshtastic](https://livro.sabemos.app/flash/?versao=os). O projeto e experimental e ainda nao foi testado em hardware fisico.
 
 Para compilar e servir a sua propria imagem, precisa tambem de Node.js:
 
@@ -78,9 +88,11 @@ Para compilar e servir a sua propria imagem, precisa tambem de Node.js:
 
 Isto substitui o firmware anterior; a opcao de apagar tambem remove dados da flash interna. O microSD nao e formatado. A gravacao so comeca apos as confirmacoes no navegador. Nao desligue o cabo durante a gravacao; no fim reinicie e coloque o interruptor em ON.
 
+Para preparar a versao sem Meshtastic, compile `cardputer-os`, execute `.\scripts\Prepare-WebFlash.ps1 -Environment cardputer-os` e selecione **OS sem Meshtastic** na pagina local. Cada versao usa a sua propria imagem e manifesto.
+
 A pagina usa [ESP Web Tools](https://esphome.github.io/esp-web-tools/) 10.5.2, carregado do unpkg (requer Internet). Sirva sempre por localhost ou HTTPS, nao abra o HTML diretamente. O manifesto aceita ESP32-S3, mas nao distingue o ADV de outras placas com o mesmo chip: escolha apenas o seu Cardputer ADV.
 
-O script gera `docs/flash/firmware.bin`, uma imagem completa para flash de 8 MB configurada em DIO/80 MHz: bootloader em `0x0000`, particoes em `0x8000`, boot_app0 em `0xe000` e aplicacao em `0x10000`. Estes parametros correspondem ao ambiente `cardputer-adv`; se alterar a placa ou as particoes, atualize tambem o empacotamento. Recrie a imagem depois de uma compilacao bem-sucedida para atualizar a versao distribuida.
+O script gera `docs/flash/firmware.bin` para a versao completa ou `docs/flash/firmware-os.bin` para o OS sem Meshtastic: uma imagem completa para flash de 8 MB configurada em DIO/80 MHz, com bootloader em `0x0000`, particoes em `0x8000`, boot_app0 em `0xe000` e aplicacao em `0x10000`. Se alterar a placa ou as particoes, atualize tambem o empacotamento. Recrie a imagem depois de uma compilacao bem-sucedida para atualizar a versao distribuida.
 
 ## Controlos
 
@@ -103,6 +115,8 @@ O script gera `docs/flash/firmware.bin`, uma imagem completa para flash de 8 MB 
 | Tab / Enter / Backspace em Teclado | Recuo / nova linha / apagar |
 | Fn + Backspace em Teclado ou Sabemos | Voltar ao launcher |
 
+Na variante sem Meshtastic, os atalhos `1` a `5` mantem-se; `6` abre microSD e `7` abre Definicoes.
+
 Na app Sabemos, introduza SSID e palavra-passe diretamente no Cardputer. A palavra-passe fica oculta no ecra e ambas as credenciais permanecem apenas em RAM. O leitor valida o certificado HTTPS, sincroniza a hora pela rede e carrega ate oito entradas RSS. A app mostra titulos e resumos; nao executa JavaScript nem substitui um navegador no computador ou telemovel. Backspace durante a ligacao cancela-a; R tenta novamente apos um erro.
 
 Na app Meshtastic, W/S percorrem os nos conhecidos e T abre a composicao de uma mensagem de difusao no canal primario (0). Enter apresenta uma confirmacao explicita; Y envia e N volta a editar. O envio fica bloqueado enquanto a regiao nao estiver configurada, o radio nao estiver pronto ou TX estiver desativada. Configure a regiao pela app Meshtastic mobile usando BLE antes de transmitir. Iniciar Sabemos desliga BLE durante a sessao; reinicie o Cardputer para voltar a ligar-se por Bluetooth. O firmware ainda nao foi gravado ou testado por RF nesta integracao.
@@ -122,7 +136,7 @@ Na app **microSD**, `[D]` identifica pastas e `[F]` ficheiros; Enter abre pastas
 
 ## Validar
 
-Compile com `platformio run -e cardputer-adv`. Os testes no computador usam um compilador C++17 `g++` no PATH: execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware e cobrem navegacao, entrada do Sabemos, descodificacao RSS, navegacao Meshtastic, intervalos de leitura, falhas dos sensores e regressao do leitor; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
+Compile com `platformio run -e cardputer-adv` ou `platformio run -e cardputer-os`. Os testes no computador usam um compilador C++17 `g++` no PATH: execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware, incluindo a navegacao das duas variantes; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
 
 No dispositivo, abra Sensores sem cartao, confirme variacao dos eixos ao inclinar e rodar suavemente, observe a bateria com o interruptor em ON e use Backspace para regressar. Confirme tambem que Biblioteca e Sobre continuam acessiveis. Depois de recompilar, execute novamente o empacotador para atualizar a imagem de gravacao no Chrome.
 

@@ -47,7 +47,7 @@ cardputer
 `-- web
 ```
 
-O ficheiro `.ino` apenas identifica a organizacao do sketch. Os pontos de entrada estao em `CardputerOS.cpp`, e as apps estao nos restantes modulos. No build integrado, `src/CardputerOSAdapter.cpp` inclui o controlador e o filtro de fontes acrescenta os modulos separados.
+O ficheiro `.ino` apenas identifica a organizacao do sketch. Os pontos de entrada estao em `CardputerOS.cpp`, e as apps estao nos restantes modulos. No build integrado, `src/CardputerOSAdapter.cpp` inclui o controlador e o filtro de fontes acrescenta os modulos separados. O ambiente `cardputer-os` compila o controlador diretamente, sem o core Meshtastic.
 
 ## 3. Ler o platformio.ini
 
@@ -74,6 +74,14 @@ platformio run -e cardputer-adv
 ```
 
 Em alternativa, use **Build** na interface do PlatformIO.
+
+Para a variante mais pequena, sem Meshtastic e sem malha LoRa:
+
+```powershell
+platformio run -e cardputer-os
+```
+
+Este ambiente instala apenas M5Cardputer e as bibliotecas Arduino necessarias. A versao completa continua no ambiente `cardputer-adv`.
 
 ```mermaid
 flowchart LR

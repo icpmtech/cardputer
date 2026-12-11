@@ -5,10 +5,12 @@
 #include "Sensors.h"
 #include "KeyboardTest.h"
 #include "Sabemos.h"
+#ifndef CARDPUTER_OS_NO_MESH
 #include "MeshUi.h"
+#include "MeshtasticApp.h"
+#endif
 #include "Settings.h"
 #include "BoardPins.h"
-#include "MeshtasticApp.h"
 #include <M5Cardputer.h>
 #include <SPI.h>
 
@@ -32,7 +34,11 @@ void drawAbout() {
   display.setCursor(3, 43);
   display.print("Apps: livros, sensores, teclado.");
   display.setCursor(3, 59);
+#ifdef CARDPUTER_OS_NO_MESH
+  display.print("Wi-Fi: Sabemos. Sem Meshtastic.");
+#else
   display.print("Wi-Fi: Sabemos; LoRa: Meshtastic.");
+#endif
 }
 
 void handleEnter() {
@@ -48,8 +54,10 @@ void handleEnter() {
       KeyboardTest::drawKeyboardTest();
     } else if (screen == Screen::Sabemos) {
       Sabemos::openSabemos();
+#ifndef CARDPUTER_OS_NO_MESH
     } else if (screen == Screen::Meshtastic) {
       MeshUi::open();
+#endif
     } else if (screen == Screen::Explorer) {
       Storage::openExplorer();
     } else if (screen == Screen::Settings) {
@@ -71,17 +79,21 @@ void handleKey(char key) {
     Storage::handleKey(key);
   } else if (screen == Screen::Settings) {
     Settings::handleKey(key);
+#ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
     MeshUi::handleMeshtasticKey(key);
+#endif
   }
 }
 
 void handleBack() {
   if (screen == Screen::Sabemos) {
     Sabemos::handleSabemosBack();
+#ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
     MeshUi::close();
     showMenu();
+#endif
   } else if (screen == Screen::Library || screen == Screen::Reader ||
              screen == Screen::Explorer) {
     if (!Storage::handleBack()) showMenu();
@@ -102,14 +114,18 @@ void setup() {
   M5Cardputer.Display.setTextFont(1);
   SPI.begin(CardputerOS::BoardPins::SD_SCK, CardputerOS::BoardPins::SD_MISO,
             CardputerOS::BoardPins::SD_MOSI, CardputerOS::BoardPins::SD_CS);
+#ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::begin();
+#endif
   CardputerOS::Launcher::drawMenu();
 }
 
 void loop() {
   using namespace CardputerOS;
   M5Cardputer.update();
+#ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::update();
+#endif
   if (M5Cardputer.Keyboard.isChange()) {
     const bool pressed = M5Cardputer.Keyboard.isPressed();
     Keyboard_Class::KeysState keys = M5Cardputer.Keyboard.keysState();
@@ -117,8 +133,10 @@ void loop() {
       KeyboardTest::processKeyboardTestKeys(keys);
     } else if (currentScreen() == Screen::Sabemos) {
       Sabemos::processSabemosKeys(keys);
+#ifndef CARDPUTER_OS_NO_MESH
     } else if (currentScreen() == Screen::Meshtastic) {
       if (pressed) MeshUi::processMeshtasticKeys(keys);
+#endif
     } else if (pressed && keys.del) {
       handleBack();
     } else if (pressed && keys.enter) {
@@ -129,6 +147,8 @@ void loop() {
   }
   Sensors::updateSensors();
   Sabemos::updateSabemos();
+#ifndef CARDPUTER_OS_NO_MESH
   MeshUi::update();
+#endif
   delay(10);
 }

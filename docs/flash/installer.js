@@ -4,6 +4,18 @@ const installer = document.querySelector("#installer");
 const connect = document.querySelector("#connect");
 
 async function initialize() {
+  const variant = new URLSearchParams(location.search).get("versao");
+  if (variant !== null && variant !== "os") {
+    status.textContent = "Versao desconhecida. Escolha uma das versoes acima.";
+    consent.disabled = true;
+    return;
+  }
+  const osOnly = variant === "os";
+  document.querySelector("#full-description").hidden = osOnly;
+  document.querySelector("#os-description").hidden = !osOnly;
+  document.querySelector("#mesh-instructions").hidden = osOnly;
+  const firmware = osOnly ? "./firmware-os.bin" : "./firmware.bin";
+  installer.setAttribute("manifest", osOnly ? "./manifest-os.json" : "./manifest.json");
   if (!globalThis.isSecureContext || !("serial" in navigator)) {
     status.textContent = "Web Serial indisponivel. Use Chrome de computador em http://localhost:8090 ou HTTPS.";
     consent.disabled = true;
@@ -11,7 +23,7 @@ async function initialize() {
   }
 
   try {
-    const response = await fetch("./firmware.bin", {
+    const response = await fetch(firmware, {
       headers: { Range: "bytes=0-23" },
       cache: "no-store",
     });

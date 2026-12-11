@@ -24,6 +24,8 @@ A fonte para as caracteristicas do kit e a [documentacao oficial Meshtastic do C
 
 O **Cardputer OS deste projeto** inclui a sua propria app Meshtastic no launcher. Instala-se o firmware completo, nao um pacote de app independente. O projeto nao implementa um instalador de apps externas.
 
+A variante `cardputer-os` nao inclui Meshtastic nem suporte de malha LoRa. Para este capitulo, escolha a versao completa `cardputer-adv`.
+
 O Mesh Kit pode ser fornecido com firmware Meshtastic. Instalar o nosso OS **substitui o firmware existente**; nao instala o launcher por cima dele. Faca uma copia de seguranca do que for importante e confirme que sabe como recuperar o firmware anterior. O firmware oficial e o nosso OS tem interfaces e funcionalidades diferentes.
 
 A nossa app mostra estado do radio, nos conhecidos e a ultima mensagem, e permite compor uma mensagem de difusao no canal primario. Nao reproduz todas as paginas do Meshtastic oficial, nao seleciona destinatarios individuais e nao oferece mapa GNSS. O core integrado e baseado na versao upstream `v2.7.26`; a interface e uma adaptacao deste projeto.

@@ -2,7 +2,9 @@
 #include "SabemosFeed.h"
 #include "Navigation.h"
 #include "Ui.h"
+#ifndef CARDPUTER_OS_NO_MESH
 #include "MeshtasticApp.h"
+#endif
 #include <cstdio>
 #include <cstring>
 #ifdef ARDUINO
@@ -111,6 +113,7 @@ void drawSabemosSetup() {
   display.setCursor(3, 66);
   display.print("Credenciais apagadas ao reiniciar.");
   display.setCursor(3, 82);
+#ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::Status meshStatus = {};
   if (MeshtasticApp::getStatus(meshStatus) &&
       meshStatus.bluetoothEnabled) {
@@ -118,6 +121,9 @@ void drawSabemosSetup() {
   } else {
     display.print("Teclado integrado: escreve aqui.");
   }
+#else
+  display.print("Teclado integrado: escreve aqui.");
+#endif
   if (sabemosError[0]) {
     display.setTextColor(UI_ACCENT, UI_BACKGROUND);
     display.setCursor(3, 98);
@@ -300,6 +306,7 @@ void startSabemosFetch() {
 
 void startSabemosConnection() {
 #ifdef ARDUINO
+#ifndef CARDPUTER_OS_NO_MESH
   char connectivityError[72] = {};
   if (!MeshtasticApp::prepareForWifi(connectivityError,
                                      sizeof(connectivityError))) {
@@ -309,6 +316,7 @@ void startSabemosConnection() {
     drawSabemos();
     return;
   }
+#endif
   WiFi.mode(WIFI_STA);
   WiFi.begin(wifiSsid, wifiPassword);
   sabemosPhase = SabemosPhase::Connecting;

@@ -25,7 +25,11 @@
     <p class="tag">CARDPUTER ADV / ESP32-S3</p>
     <h1>Instalar o Cardputer OS por USB</h1>
     <p>Use o Google Chrome num computador e um cabo USB-C de dados. A gravacao e feita pelo navegador, sem extensoes adicionais.</p>
-    <p>A app Meshtastic faz parte do firmware do Cardputer OS; nao e instalada separadamente.</p>
+    <nav aria-label="Versao do firmware">
+      <a href="./">OS com Meshtastic</a> | <a href="?versao=os">OS sem Meshtastic</a>
+    </nav>
+    <p id="full-description">Versao selecionada: OS com Meshtastic. A app faz parte do firmware e nao e instalada separadamente.</p>
+    <p id="os-description" hidden>Versao selecionada: OS sem Meshtastic nem suporte de malha LoRa.</p>
     <p class="warning"><strong>Firmware experimental:</strong> o projeto ainda nao foi testado num Cardputer ADV fisico. O estado abaixo indica se existe uma imagem disponivel; nao inicie a gravacao se estiver indisponivel.</p>
     <section>
       <h2>1. Ligar o dispositivo</h2>
@@ -52,7 +56,7 @@
     <section>
       <h2>3. Comecar a usar</h2>
       <p>Quando a instalacao terminar, reinicie o Cardputer e coloque o interruptor em ON. Use W/S e Enter no menu. Abra Sensores para observar acelerometro, giroscopio e bateria; Backspace volta ao menu. Para ler, coloque ficheiros TXT na pasta <code>/books</code> de um microSD FAT32.</p>
-      <p>No menu, prima <strong>6</strong> para abrir Meshtastic. A app mobile Meshtastic configura a regiao LoRa por BLE; nao transmita antes de confirmar a regiao, o radio e a antena. Consulte o <a href="https://github.com/icpmtech/cardputer/blob/main/docs/capitulos/13-perifericos-externos/README.md">guia do CAP</a>.</p>
+      <p id="mesh-instructions">Na versao com Meshtastic, prima <strong>6</strong> para abrir a app. A app mobile Meshtastic configura a regiao LoRa por BLE; nao transmita antes de confirmar a regiao, o radio e a antena. Consulte o <a href="https://github.com/icpmtech/cardputer/blob/main/docs/capitulos/13-perifericos-externos/README.md">guia do CAP</a>.</p>
       <p>Se nao conectar, repita o modo de download com G0, verifique o cabo e confirme que nenhuma outra aplicacao esta a usar a porta.</p>
     </section>
     <p>A pagina carrega a biblioteca ESP Web Tools do unpkg; e necessaria Internet.</p>

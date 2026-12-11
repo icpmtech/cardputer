@@ -6,7 +6,9 @@ const files = new Map([
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
   ["/installer.js", ["installer.js", "text/javascript; charset=utf-8"]],
   ["/manifest.json", ["manifest.json", "application/json"]],
+  ["/manifest-os.json", ["manifest-os.json", "application/json"]],
   ["/firmware.bin", ["firmware.bin", "application/octet-stream"]],
+  ["/firmware-os.bin", ["firmware-os.bin", "application/octet-stream"]],
 ]);
 
 const server = createServer(async (request, response) => {

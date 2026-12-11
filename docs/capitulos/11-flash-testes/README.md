@@ -33,6 +33,8 @@ platformio run -e cardputer-adv
 
 Espere pelo resultado final. Os binarios ficam em `.pio\build\cardputer-adv`. Se a compilacao falhar, nao continue como se tivesse criado a nova versao: podem existir ficheiros antigos nessa pasta.
 
+Para compilar o OS sem Meshtastic, use `platformio run -e cardputer-os`. Os seus binarios ficam em `.pio\build\cardputer-os`; esta versao nao inclui malha LoRa.
+
 Para os exemplos Arduino do livro, use o respetivo sketch no Arduino IDE. O empacotador deste projeto usa caminhos e parametros especificos do Cardputer OS.
 
 ## 3. Gerar a imagem web
@@ -61,6 +63,8 @@ O [script](../../../scripts/Prepare-WebFlash.ps1) consulta a instalacao do Platf
 O resultado e `docs\flash\firmware.bin`, com parametros DIO, 80 MHz e flash de 8 MB, correspondentes ao ambiente atual. O ficheiro nao precisa de ter 8 MB de comprimento; esse parametro descreve a flash configurada.
 
 O script **nao recompila**. Execute-o depois de cada nova compilacao que queira distribuir.
+
+Para a variante sem Meshtastic, depois de compilar com sucesso execute `.\scripts\Prepare-WebFlash.ps1 -Environment cardputer-os`. O resultado e `docs\flash\firmware-os.bin`, separado da imagem completa. Na pagina, escolha **OS sem Meshtastic**.
 
 ## 4. Servir a pagina local
 
