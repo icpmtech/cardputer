@@ -1,6 +1,6 @@
 # Aprender Cardputer: do primeiro programa ao nosso OS
 
-![Capa de Aprender Cardputer, com uma ilustracao do Cardputer ADV; Dr. Pedro Martins, Solution Arquitecto](imagens/capa-cardputer.svg)
+![Capa de Aprender Cardputer, com imagem do Cardputer ADV; Dr. Pedro Martins, Solution Arquitecto](imagens/capa-cardputer.svg)
 
 **Autor: Dr. Pedro Martins** · Solution Arquitecto
 
@@ -45,7 +45,7 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 - Cada README de capitulo tem um limite de **30 000 caracteres**, contando texto, codigo e marcacao Markdown.
 - Nao existe um minimo artificial nem enchimento para atingir o teto.
 - As ilustracoes SVG ficam em [imagens](imagens) e nao dependem de servidores externos.
-- As figuras sao conceptuais: nao sao fotografias nem capturas de validacao no hardware.
+- As figuras dos capitulos sao conceptuais: nao sao fotografias nem capturas de validacao no hardware.
 - Os diagramas Mermaid sao apresentados por visualizadores compativeis, incluindo o GitHub. Se o editor mostrar o codigo do diagrama, use tambem a ilustracao local e o texto explicativo.
 - O livro e para leitura no computador. O leitor TXT do Cardputer nao apresenta Markdown, SVG ou Mermaid.
 
