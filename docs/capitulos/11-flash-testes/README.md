@@ -6,7 +6,7 @@
 
 Distinguir compilacao, empacotamento, gravacao e teste. O instalador no Chrome destina-se ao firmware principal, nao aos sketches independentes dos exercicios.
 
-A versao experimental publicada esta no [instalador online](https://livro.sabemos.app/flash/) e ainda nao foi testada em hardware fisico. Os passos seguintes explicam como compilar e servir a sua propria imagem.
+Consulte a disponibilidade da imagem experimental no [instalador online](https://livro.sabemos.app/flash/). O projeto ainda nao foi testado em hardware fisico. Os passos seguintes explicam como compilar e servir a sua propria imagem.
 
 ![Fluxo de gravacao com binarios, imagem completa, Chrome e Cardputer](../../imagens/11-flash-usb.svg)
 

@@ -30,7 +30,7 @@ A nossa app mostra estado do radio, nos conhecidos e a ultima mensagem, e permit
 
 ## 3. Compilar e instalar o OS
 
-Pode instalar a versao experimental no [instalador online](https://livro.sabemos.app/flash/); esta versao ainda nao foi testada em hardware fisico. Para compilar a sua propria imagem, siga os passos seguintes.
+Consulte a disponibilidade da imagem experimental no [instalador online](https://livro.sabemos.app/flash/); o projeto ainda nao foi testado em hardware fisico. Para compilar a sua propria imagem, siga os passos seguintes.
 
 No computador, abra o projeto no VS Code com PlatformIO e compile o ambiente do ADV:
 

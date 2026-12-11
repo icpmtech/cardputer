@@ -6,7 +6,7 @@
 
 [Descarregar o livro em EPUB](https://livro.sabemos.app/aprender-cardputer.epub) — para Kobo e outros leitores EPUB; no Kindle, envie-o atraves do [Send to Kindle](https://www.amazon.com/sendtokindle).
 
-[Instalar o Cardputer OS por USB](https://livro.sabemos.app/flash/) — firmware experimental; a gravacao substitui o firmware existente.
+[Instalador USB do Cardputer OS](https://livro.sabemos.app/flash/) — consulte a disponibilidade da imagem; a gravacao substitui o firmware existente.
 
 Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
 

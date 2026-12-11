@@ -66,7 +66,7 @@ Abra a pasta do projeto no VS Code com a extensao PlatformIO IDE instalada. Agua
 
 ### Gravar por cabo no Chrome
 
-Para instalar a versao disponibilizada, abra o [instalador online](https://livro.sabemos.app/flash/) no Chrome de computador. Esta versao e experimental e ainda nao foi testada em hardware fisico.
+Para verificar se existe uma imagem disponivel, abra o [instalador online](https://livro.sabemos.app/flash/) no Chrome de computador. O projeto e experimental e ainda nao foi testado em hardware fisico.
 
 Para compilar e servir a sua propria imagem, precisa tambem de Node.js:
 
