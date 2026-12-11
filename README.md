@@ -17,6 +17,15 @@ O launcher usa um visual desktop compacto: oito cartoes com icones originais em 
 
 A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
 
+Na variante **Lite experimental**, existe tambem a app **Wi-Fi CSI** (tecla `8`).
+Depois de ligar a uma rede autorizada pela app Sabemos, volte ao launcher e abra
+Wi-Fi CSI. Deixe o espaco quieto durante a calibracao; `C` reinicia-a e
+Backspace regressa ao menu. A app compara a forma do sinal recebido do ponto
+de acesso com uma referencia, nao identifica objetos ou pessoas e nao e um
+sensor de presenca fiavel. Precisa de amostras CSI suficientes, pode falhar ou
+dar falsos alertas e ainda nao foi validada no Cardputer fisico. Nao use para
+seguranca. Consulte o [capitulo de conectividade](docs/capitulos/13-perifericos-externos/README.md).
+
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
 O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
@@ -49,6 +58,7 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [14](docs/capitulos/14-sabemos/README.md) | Noticias no Sabemos | Criar um leitor RSS com Wi-Fi e teclado |
 | [15](docs/capitulos/15-microsd-definicoes/README.md) | Explorador microSD e definicoes | Navegar em pastas, abrir TXT e ajustar o brilho |
 | [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
+| [17](docs/capitulos/17-instalar-apps-microsd/README.md) | Instalacao experimental no Lite | Firmware de aplicacao e recuperacao |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 

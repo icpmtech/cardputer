@@ -2,3 +2,6 @@
 .vscode/
 web/firmware*.bin
 docs/flash/firmware*.tmp.bin
+CardputerOS/RecoveryFingerprint.generated.h
+bootloader/sdkconfig.recovery
+bootloader/sdkconfig.recovery.old

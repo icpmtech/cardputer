@@ -1,6 +1,6 @@
 # Capitulo 16 - Mesh Kit e a app Meshtastic no Cardputer OS
 
-[Anterior](../15-microsd-definicoes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../15-microsd-definicoes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../17-instalar-apps-microsd/README.md) | [Inicio](../01-conhecer-cardputer/README.md)
 
 ## O que vai aprender
 
@@ -115,4 +115,4 @@ Os testes no computador simulam partes do firmware, mas nao validam antena, RF, 
 
 Nao altere nem formate o microSD para testar a malha.
 
-[Anterior](../15-microsd-definicoes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Inicio](../01-conhecer-cardputer/README.md)
+[Anterior](../15-microsd-definicoes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../17-instalar-apps-microsd/README.md) | [Inicio](../01-conhecer-cardputer/README.md)

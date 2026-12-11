@@ -143,8 +143,8 @@ def convert(path, chapters, image_page, diagram_page, assets, diagram_number):
 
 
 def generate():
-    if len(CHAPTERS) != 16:
-        raise ValueError(f"Esperados 16 capitulos; encontrados {len(CHAPTERS)}")
+    if len(CHAPTERS) != 17:
+        raise ValueError(f"Esperados 17 capitulos; encontrados {len(CHAPTERS)}")
     chapters = {path.resolve(): f"capitulo-{i:02}.xhtml" for i, path in enumerate(CHAPTERS, 1)}
     assets = {}
     documents = {}

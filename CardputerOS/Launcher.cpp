@@ -24,6 +24,9 @@ constexpr AppEntry APPS[] = {
 #else
   {"microSD", Screen::Explorer, '6'},
   {"Definicoes", Screen::Settings, '7'},
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  {"Wi-Fi CSI", Screen::WifiCsi, '8'},
+#endif
 #endif
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
@@ -68,6 +71,10 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     for (int pin = 0; pin < 3; ++pin) {
       display.fillRect(x + 7 + pin * 2, y + 3, 1, 3, background);
     }
+  } else if (APPS[appIndex].screen == Screen::WifiCsi) {
+    display.fillRoundRect(x + 7, y + 11, 3, 3, 1, color);
+    display.fillRect(x + 4, y + 7, 9, 2, color);
+    display.fillRect(x + 2, y + 3, 13, 2, color);
   } else {
     display.fillRect(x + 2, y + 3, 12, 2, color);
     display.fillRect(x + 2, y + 8, 12, 2, color);
@@ -77,10 +84,10 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
-#ifdef CARDPUTER_OS_NO_MESH
-  frame("CARDPUTER OS", "1-7 abrir  Q/E pagina");
-#else
+#if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
   frame("CARDPUTER OS", "1-8 abrir  Q/E pagina");
+#else
+  frame("CARDPUTER OS", "1-7 abrir  Q/E pagina");
 #endif
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);

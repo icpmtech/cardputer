@@ -10,6 +10,12 @@
 #include "MeshtasticApp.h"
 #endif
 #include "Settings.h"
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+#include "FirmwareInstall.h"
+#endif
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+#include "WifiCsi.h"
+#endif
 #include "BoardPins.h"
 #include <M5Cardputer.h>
 #include <SPI.h>
@@ -62,11 +68,19 @@ void handleEnter() {
       Storage::openExplorer();
     } else if (screen == Screen::Settings) {
       Settings::drawSettings();
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+    } else if (screen == Screen::WifiCsi) {
+      WifiCsi::open();
+#endif
     } else {
       drawAbout();
     }
   } else if (screen == Screen::Library || screen == Screen::Explorer) {
     Storage::handleEnter();
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  } else if (screen == Screen::FirmwareInstall) {
+    FirmwareInstall::handleEnter();
+#endif
   }
 }
 
@@ -79,6 +93,14 @@ void handleKey(char key) {
     Storage::handleKey(key);
   } else if (screen == Screen::Settings) {
     Settings::handleKey(key);
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  } else if (screen == Screen::WifiCsi) {
+    WifiCsi::handleKey(key);
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  } else if (screen == Screen::FirmwareInstall) {
+    FirmwareInstall::handleKey(key);
+#endif
 #ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
     MeshUi::handleMeshtasticKey(key);
@@ -97,6 +119,15 @@ void handleBack() {
   } else if (screen == Screen::Library || screen == Screen::Reader ||
              screen == Screen::Explorer) {
     if (!Storage::handleBack()) showMenu();
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  } else if (screen == Screen::WifiCsi) {
+    WifiCsi::close();
+    showMenu();
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  } else if (screen == Screen::FirmwareInstall) {
+    if (!FirmwareInstall::handleBack()) showMenu();
+#endif
   } else if (screen != Screen::Menu) {
     showMenu();
   }
@@ -147,6 +178,12 @@ void loop() {
   }
   Sensors::updateSensors();
   Sabemos::updateSabemos();
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  if (currentScreen() == Screen::WifiCsi) WifiCsi::update();
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  FirmwareInstall::update();
+#endif
 #ifndef CARDPUTER_OS_NO_MESH
   MeshUi::update();
 #endif

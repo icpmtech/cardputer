@@ -2,6 +2,9 @@
 #include "Navigation.h"
 #include "Ui.h"
 #include "BoardPins.h"
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+#include "FirmwareInstall.h"
+#endif
 #include <M5Cardputer.h>
 #include <SD.h>
 #include <SPI.h>
@@ -140,7 +143,11 @@ void loadExplorer(bool remount) {
 }
 
 void drawExplorer() {
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  frame("MICROSD", "W/S mover ENTER abrir I app R atualizar");
+#else
   frame("MICROSD", "W/S mover  ENTER abrir  R atualizar");
+#endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 21);
   display.print(displayName(explorerPath, 38));
@@ -234,6 +241,17 @@ void openExplorerEntry() {
   } else if (entry.directory) {
     explorerPath = path;
     loadExplorer(false);
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  } else if (entry.name.length() >= 4) {
+    String extension = entry.name.substring(entry.name.length() - 4);
+    extension.toLowerCase();
+    if (extension == ".bin") {
+      FirmwareInstall::open(path);
+      return;
+    }
+    if (isTextFile(entry.name) && openBook(path, Screen::Explorer)) return;
+    explorerMessage = "Formato nao suportado ou erro.";
+#endif
   } else if (!isTextFile(entry.name)) {
     explorerMessage = "Formato nao suportado; apenas TXT.";
   } else if (openBook(path, Screen::Explorer)) {
@@ -264,6 +282,13 @@ void openExplorer() {
   drawExplorer();
 }
 
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+void returnToExplorer() {
+  setScreen(Screen::Explorer);
+  drawExplorer();
+}
+#endif
+
 void handleKey(char key) {
   if (currentScreen() == Screen::Library) {
     if (key == 'r') {
@@ -277,6 +302,12 @@ void handleKey(char key) {
       drawLibrary();
     }
   } else if (currentScreen() == Screen::Explorer) {
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+    if (key == 'i') {
+      FirmwareInstall::openInstalled();
+      return;
+    }
+#endif
     if (key == 'r') {
       loadExplorer(true);
     } else if (key == 'w' && selectedExplorerEntry > 0) {

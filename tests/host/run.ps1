@@ -37,3 +37,35 @@ $osOnlyModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar modulos do OS sem Meshtastic.' }
 & $osOnlyLinkTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste de ligacao do OS sem Meshtastic.' }
+
+$installerNavTest = Join-Path $build 'installer_navigation_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'installer_navigation_test.cpp') -o $installerNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao do instalador experimental.' }
+& $installerNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao do instalador experimental.' }
+
+$installerTest = Join-Path $build 'firmware_install_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'firmware_install_test.cpp') -o $installerTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do instalador.' }
+& $installerTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do instalador.' }
+
+$csiTest = Join-Path $build 'csi_signal_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror `
+    (Join-Path $PSScriptRoot 'csi_signal_test.cpp') `
+    (Join-Path $root 'CardputerOS\CsiSignal.cpp') -o $csiTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste CSI.' }
+& $csiTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste CSI.' }
+
+$csiNavTest = Join-Path $build 'csi_navigation_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'csi_navigation_test.cpp') -o $csiNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao CSI.' }
+& $csiNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao CSI.' }

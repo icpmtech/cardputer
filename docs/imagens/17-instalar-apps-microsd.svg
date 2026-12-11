@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360">
+  <rect width="800" height="360" rx="18" fill="#101d32"/>
+  <text x="400" y="46" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="26">microSD e flash interna</text>
+  <rect x="45" y="100" width="200" height="170" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <text x="145" y="158" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="24">microSD</text>
+  <text x="145" y="198" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="20">aplicacao.bin</text>
+  <path d="M265 185h80m-20-15 20 15-20 15" fill="none" stroke="#77c8ff" stroke-width="5"/>
+  <rect x="370" y="95" width="380" height="180" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <text x="560" y="132" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="22">Flash de 8 MB</text>
+  <rect x="390" y="150" width="155" height="93" rx="7" fill="#245d70"/>
+  <text x="467" y="203" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="20">Lite</text>
+  <rect x="570" y="150" width="155" height="93" rx="7" fill="#785b33"/>
+  <text x="647" y="203" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="20">App externa</text>
+  <text x="400" y="325" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="17">Representacao conceptual; nao constitui teste de hardware.</text>
+</svg>

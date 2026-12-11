@@ -11,6 +11,7 @@ struct TestFileNode {
   std::string name;
   std::string content;
   bool directory = false;
+  bool failReads = false;
   std::vector<std::shared_ptr<TestFileNode>> children;
 };
 class File {
@@ -38,6 +39,15 @@ class File {
   int available() const { return node && offset < node->content.length(); }
   int read() {
     return available() ? static_cast<unsigned char>(node->content[offset++]) : -1;
+  }
+  size_t size() const { return node ? node->content.size() : 0; }
+  size_t read(uint8_t* output, size_t count) {
+    if (!node || node->failReads) return 0;
+    size_t readCount = 0;
+    while (readCount < count && available()) {
+      output[readCount++] = static_cast<uint8_t>(read());
+    }
+    return readCount;
   }
 
  private:

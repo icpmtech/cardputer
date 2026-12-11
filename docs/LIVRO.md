@@ -12,7 +12,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
-## Indice dos 16 capitulos
+## Indice dos 17 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 14 | [Noticias no Sabemos](capitulos/14-sabemos/README.md) | Criar um leitor RSS com Wi-Fi e teclado |
 | 15 | [Explorador microSD e definicoes](capitulos/15-microsd-definicoes/README.md) | Navegar nas pastas, abrir TXT e ajustar o brilho |
 | 16 | [Mesh Kit e Meshtastic](capitulos/16-mesh-kit/README.md) | Instalar o OS com a app de malha e configurar o CAP |
+| 17 | [Aplicacoes do microSD no Lite experimental](capitulos/17-instalar-apps-microsd/README.md) | Compreender instalacao e recuperacao de firmware |
 
 ## Como estudar
 

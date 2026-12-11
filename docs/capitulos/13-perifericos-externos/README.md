@@ -95,6 +95,31 @@ O dispositivo sincroniza a hora pela rede antes de validar o HTTPS. O leitor ver
 
 BLE e usado pelo core Meshtastic para a app mobile configurar regiao, canais e nos. Nao e Bluetooth Classic nem fornece acesso a Internet. Use apenas uma app e um dispositivo autorizados; ao iniciar Wi-Fi para Sabemos, BLE fica desligado ate ao reinicio seguinte.
 
+### Wi-Fi CSI: experiencia de variacao do sinal
+
+A variante Lite experimental acrescenta uma app **Wi-Fi CSI**; a versao Lite
+publicada e a versao Meshtastic nao a incluem. O ESP32-S3 pode recolher
+informacao de estado do canal (CSI) dos pacotes Wi-Fi recebidos. Alteracoes
+no ambiente podem afetar esse canal, mas interferencia, movimento da placa,
+mudancas na rede e ruido tambem podem alterar a leitura.
+
+1. Ligue-se a uma rede Wi-Fi **autorizada** pela app Sabemos e regresse ao
+   launcher. A app usa apenas amostras do ponto de acesso ligado.
+2. Abra **Wi-Fi CSI** com `8`. Mantenha a placa e o espaco quietos durante
+   pelo menos 10 segundos; sao necessarias pelo menos dez amostras validas.
+3. Depois da calibracao, a app compara a forma normalizada das subportadoras
+   com a referencia, usando `|I| + |Q|` como aproximacao da amplitude. Um
+   limite heuristico baseado na variacao durante a calibracao assinala uma
+   alteracao do sinal. `C` recalibra e Backspace desativa a recolha e volta
+   ao menu.
+
+Se nao houver trafego ou nao chegarem amostras compativeis, a calibracao fica
+em espera; uma leitura antiga e assinalada como tal. A app nao guarda os dados
+no cartao. **Nao identifica objetos ou pessoas, nao mede distancia nem prova
+presenca ou ausencia.** Os falsos alertas e falhas sao possiveis; nao utilize
+para seguranca, vigilancia ou decisoes criticas. O metodo e os limiares ainda
+nao foram validados no ADV fisico e exigem testes em cada ambiente.
+
 ## 7. Um plano de integracao seguro
 
 Antes de adicionar o modulo ao OS:
