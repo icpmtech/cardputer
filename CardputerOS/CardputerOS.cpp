@@ -145,6 +145,79 @@ void handleBack() {
     showMenu();
   }
 }
+
+void handleDirection(Direction direction) {
+  if (screen == Screen::Menu) {
+    Launcher::handleDirection(direction);
+  } else if (screen == Screen::Library || screen == Screen::Explorer) {
+    if (direction == Direction::Up) Storage::handleKey('w');
+    if (direction == Direction::Down) Storage::handleKey('s');
+  } else if (screen == Screen::Reader) {
+    if (direction == Direction::Left) Storage::handleKey('a');
+    if (direction == Direction::Right) Storage::handleKey('d');
+  } else if (screen == Screen::Settings) {
+    if (direction == Direction::Left) Settings::handleKey('a');
+    if (direction == Direction::Right) Settings::handleKey('d');
+  } else if (screen == Screen::Sabemos) {
+    Sabemos::handleDirection(direction);
+#ifndef CARDPUTER_OS_NO_MESH
+  } else if (screen == Screen::Meshtastic) {
+    MeshUi::handleDirection(direction);
+#endif
+  }
+}
+
+bool arrowKey(char key, Direction& direction, uint8_t& bit) {
+  switch (key) {
+    case ';': case ':': direction = Direction::Up; bit = 1; return true;
+    case '.': case '>': direction = Direction::Down; bit = 2; return true;
+    case ',': case '<': direction = Direction::Left; bit = 4; return true;
+    case '/': case '?': direction = Direction::Right; bit = 8; return true;
+    default: return false;
+  }
+}
+
+void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
+  static uint8_t heldArrows = 0;
+  if (screen == Screen::KeyboardTest) {
+    heldArrows = 0;
+    KeyboardTest::processKeyboardTestKeys(keys);
+    return;
+  }
+  Keyboard_Class::KeysState filtered = keys;
+  filtered.word.clear();
+  uint8_t present = 0;
+  for (char key : keys.word) {
+    Direction direction = Direction::Up;
+    uint8_t bit = 0;
+    if (arrowKey(key, direction, bit)) {
+      present |= bit;
+      if (keys.fn || (heldArrows & bit)) {
+        if (keys.fn && !(heldArrows & bit) && !keys.del && !keys.enter) {
+          handleDirection(direction);
+        }
+        heldArrows |= bit;
+        continue;
+      }
+    }
+    filtered.word.push_back(key);
+  }
+  heldArrows &= present;
+
+  if (screen == Screen::Sabemos) {
+    Sabemos::processSabemosKeys(filtered);
+#ifndef CARDPUTER_OS_NO_MESH
+  } else if (screen == Screen::Meshtastic) {
+    if (pressed) MeshUi::processMeshtasticKeys(filtered);
+#endif
+  } else if (pressed && filtered.del) {
+    handleBack();
+  } else if (pressed && filtered.enter) {
+    handleEnter();
+  } else if (pressed) {
+    for (char key : filtered.word) handleKey(key);
+  }
+}
 }
 
 void setup() {
@@ -172,21 +245,7 @@ void loop() {
   if (M5Cardputer.Keyboard.isChange()) {
     const bool pressed = M5Cardputer.Keyboard.isPressed();
     Keyboard_Class::KeysState keys = M5Cardputer.Keyboard.keysState();
-    if (currentScreen() == Screen::KeyboardTest) {
-      KeyboardTest::processKeyboardTestKeys(keys);
-    } else if (currentScreen() == Screen::Sabemos) {
-      Sabemos::processSabemosKeys(keys);
-#ifndef CARDPUTER_OS_NO_MESH
-    } else if (currentScreen() == Screen::Meshtastic) {
-      if (pressed) MeshUi::processMeshtasticKeys(keys);
-#endif
-    } else if (pressed && keys.del) {
-      handleBack();
-    } else if (pressed && keys.enter) {
-      handleEnter();
-    } else if (pressed) {
-      for (char key : keys.word) handleKey(key);
-    }
+    processKeys(keys, pressed);
   }
   Sensors::updateSensors();
   Sabemos::updateSabemos();

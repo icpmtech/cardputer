@@ -44,6 +44,12 @@ flowchart LR
 
 O teclado do ADV faz parte do equipamento: sao 56 teclas, lidas pelo controlador TCA8418 atraves do barramento I2C. No firmware deste projeto, `M5Cardputer.update()` atualiza a biblioteca e `M5Cardputer.Keyboard` fornece os eventos. W/S ou A/D navegam no launcher; a app Teclado recebe letras, numeros e simbolos, com Tab, Enter e Backspace para editar texto temporario. Fn + Backspace regressa ao launcher. O teclado nao e um periferico que seja preciso ligar ou emparelhar.
 
+Nos menus e listas, **Fn + ;** sobe, **Fn + .** desce, **Fn + ,** vai para a
+esquerda e **Fn + /** para a direita. No leitor mudam de pagina e nas
+definicoes ajustam o brilho; na selecao de rede Wi-Fi e no Sabemos movem a
+selecao ou o resumo. Os atalhos anteriores continuam ativos. Na configuracao
+Wi-Fi e nas mensagens, estas combinacoes nao inserem pontuacao.
+
 Um teclado BLE e outro dispositivo: o ESP32-S3 ter BLE nao implementa automaticamente o perfil HID nem a traducao de teclas. O firmware atual nao aceita teclados BLE externos; isso exigiria uma implementacao host compatível com BLE HID e uma politica para converter teclas externas em eventos da app. Nao presuma que um teclado Bluetooth Classic funcionara.
 
 ## 3. Escolher a porta e confirmar a pinagem

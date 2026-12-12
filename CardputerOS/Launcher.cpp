@@ -42,15 +42,19 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.fillRoundRect(x + 1, y + 2, 7, 11, 2, color);
     display.fillRoundRect(x + 8, y + 2, 7, 11, 2, color);
     display.fillRect(x + 7, y + 3, 2, 9, background);
+    display.fillRect(x + 3, y + 5, 3, 1, background);
+    display.fillRect(x + 10, y + 5, 3, 1, background);
   } else if (appIndex == 1) {
-    display.fillRoundRect(x + 2, y + 1, 12, 3, 1, color);
-    display.fillRoundRect(x + 5, y + 5, 6, 5, 2, color);
-    display.fillRoundRect(x + 2, y + 11, 12, 3, 1, color);
+    display.drawCircle(x + 8, y + 8, 7, color);
+    display.drawLine(x + 2, y + 8, x + 5, y + 8, color);
+    display.drawLine(x + 5, y + 8, x + 7, y + 4, color);
+    display.drawLine(x + 7, y + 4, x + 9, y + 11, color);
+    display.drawLine(x + 9, y + 11, x + 11, y + 8, color);
+    display.drawLine(x + 11, y + 8, x + 14, y + 8, color);
   } else if (appIndex == 2) {
-    display.fillRoundRect(x + 3, y + 1, 10, 13, 2, color);
-    display.fillRect(x + 5, y + 4, 6, 1, background);
-    display.fillRect(x + 5, y + 7, 6, 1, background);
-    display.fillRect(x + 5, y + 10, 4, 1, background);
+    display.drawCircle(x + 8, y + 8, 7, color);
+    display.fillRect(x + 7, y + 4, 2, 2, color);
+    display.fillRect(x + 7, y + 7, 2, 5, color);
   } else if (appIndex == 3) {
     for (int row = 0; row < 3; ++row) {
       for (int column = 0; column < 4; ++column) {
@@ -75,9 +79,9 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
       display.fillRect(x + 7 + pin * 2, y + 3, 1, 3, background);
     }
   } else if (APPS[appIndex].screen == Screen::WifiCsi) {
-    display.fillRoundRect(x + 7, y + 11, 3, 3, 1, color);
-    display.fillRect(x + 4, y + 7, 9, 2, color);
-    display.fillRect(x + 2, y + 3, 13, 2, color);
+    display.drawCircle(x + 8, y + 8, 7, color);
+    display.drawCircle(x + 8, y + 8, 4, color);
+    display.drawLine(x + 8, y + 8, x + 12, y + 3, color);
   } else if (APPS[appIndex].screen == Screen::Gps) {
     display.drawCircle(x + 8, y + 7, 6, color);
     display.fillRect(x + 7, y + 1, 2, 13, color);
@@ -91,17 +95,11 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
-#if defined(CARDPUTER_GPS_EXPERIMENTAL)
-  frame("CARDPUTER OS", "1-9 abrir  Q/E pagina");
-#elif defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
-  frame("CARDPUTER OS", "1-8 abrir  Q/E pagina");
-#else
-  frame("CARDPUTER OS", "1-7 abrir  Q/E pagina");
-#endif
+  frame("CARDPUTER OS", "FN+setas mover  ENTER abrir");
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 23);
-  display.printf("Escolhe uma app  %d/2", menuItem / 6 + 1);
+  display.printf("Aplicacoes  %d/2  |  Q/E pagina", menuItem / 6 + 1);
   const int first = (menuItem / 6) * 6;
   for (int i = first; i < APP_COUNT && i < first + 6; ++i) {
     const int position = i - first;
@@ -109,18 +107,53 @@ void drawMenu() {
     const int y = 33 + (position / 3) * 36;
     const uint16_t background = menuItem == i ? UI_ACCENT : UI_TILE;
     display.fillRoundRect(x, y, 76, 32, 7, background);
+    if (menuItem == i) display.fillRect(x + 3, y + 5, 2, 12, UI_BACKGROUND);
     drawAppIcon(i, x + 30, y + 2,
                 menuItem == i ? UI_BACKGROUND : UI_ACCENT, background);
-    display.setTextColor(UI_TEXT, background);
-    display.setCursor(x + 5, y + 21);
+    display.setTextColor(menuItem == i ? UI_BACKGROUND : UI_TEXT, background);
+    display.setCursor(x + 2, y + 21);
+    display.print(APPS[i].shortcut);
+    display.print(' ');
     display.print(APPS[i].name);
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 104);
-  display.print("WASD mover   ENTER abrir");
+#if defined(CARDPUTER_GPS_EXPERIMENTAL)
+  display.print("1-9: acesso rapido");
+#elif defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
+  display.print("1-8: acesso rapido");
+#else
+  display.print("1-7: acesso rapido");
+#endif
 }
 
 Screen selectedScreen() { return APPS[menuItem].screen; }
+
+void handleDirection(Direction direction) {
+  const int first = (menuItem / 6) * 6;
+  const int position = menuItem - first;
+  const int column = position % 3;
+  int next = menuItem;
+  if (direction == Direction::Left && column > 0) --next;
+  if (direction == Direction::Right && column < 2 && menuItem + 1 < APP_COUNT) ++next;
+  if (direction == Direction::Up) {
+    if (position >= 3) next -= 3;
+    else if (first >= 6) next = first - 3 + column;
+  }
+  if (direction == Direction::Down) {
+    if (position < 3 && menuItem + 3 < first + 6 && menuItem + 3 < APP_COUNT) {
+      next += 3;
+    } else if (first + 6 < APP_COUNT) {
+      const int last = APP_COUNT - 1;
+      next = first + 6 + column;
+      if (next > last) next = last;
+    }
+  }
+  if (next != menuItem) {
+    menuItem = next;
+    drawMenu();
+  }
+}
 
 bool handleKey(char key) {
   for (int i = 0; i < APP_COUNT; ++i) {

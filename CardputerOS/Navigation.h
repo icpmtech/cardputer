@@ -5,6 +5,7 @@ enum class Screen {
   Menu, Library, Reader, Sensors, About, KeyboardTest, Sabemos, Meshtastic,
   Explorer, Settings, FirmwareInstall, WifiCsi, Gps
 };
+enum class Direction { Up, Down, Left, Right };
 
 Screen currentScreen();
 void setScreen(Screen screen);

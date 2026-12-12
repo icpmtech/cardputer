@@ -85,7 +85,7 @@ void loadLibrary() {
 }
 
 void drawLibrary() {
-  frame("BIBLIOTECA", "W/S: mover ENTER: ler R: atualizar");
+  frame("BIBLIOTECA", "FN+setas mover ENTER ler R atualizar");
   auto& display = M5Cardputer.Display;
   if (libraryMessage.length()) {
     display.setCursor(3, 28);
@@ -145,9 +145,9 @@ void loadExplorer(bool remount) {
 
 void drawExplorer() {
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  frame("MICROSD", "W/S mover ENTER abrir I app R atualizar");
+  frame("MICROSD", "FN+setas ENTER abrir I app R atualizar");
 #else
-  frame("MICROSD", "W/S mover  ENTER abrir  R atualizar");
+  frame("MICROSD", "FN+setas mover ENTER abrir R atualizar");
 #endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 21);
@@ -174,7 +174,7 @@ void readerError(const char* message) {
 void drawPage() {
   char title[40];
   snprintf(title, sizeof(title), "LIVRO %u", static_cast<unsigned>(pageIndex + 1));
-  frame(title, "A/D: pagina  BACKSPACE: voltar");
+  frame(title, "FN+setas pagina  BACKSPACE voltar");
   if (!book || !book.seek(pageOffsets[pageIndex])) {
     readerError("Nao foi possivel aceder ao livro.");
     return;

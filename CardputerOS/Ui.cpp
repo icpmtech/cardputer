@@ -16,6 +16,7 @@ void frame(const char* title, const char* footer) {
   display.setTextColor(UI_TEXT, UI_TASKBAR);
   display.setCursor(3, display.height() - 9);
   display.print(footer);
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
 }
 
 String displayName(const String& name, size_t maxLength) {

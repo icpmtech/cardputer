@@ -196,7 +196,7 @@ void drawSabemosSetup() {
 
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void drawWifiNetworks() {
-  frame("WI-FI | REDES 2.4 GHZ", "W/S mover ENTER ligar M manual R procurar");
+  frame("WI-FI | REDES 2.4 GHZ", "FN+setas ENTER M manual R procurar");
   auto& display = M5Cardputer.Display;
   if (!wifiNetworkCount) {
     display.setCursor(3, 30);
@@ -214,7 +214,7 @@ void drawWifiNetworks() {
 #endif
 
 void drawSabemosList() {
-  frame("SABEMOS | NOTICIAS", "W/S mover ENTER ler R atualizar C Wi-Fi");
+  frame("SABEMOS | NOTICIAS", "FN+setas ENTER R atualizar C Wi-Fi");
   auto& display = M5Cardputer.Display;
   if (!sabemosItemCount) {
     display.setCursor(3, 34);
@@ -234,7 +234,7 @@ void drawSabemosList() {
 }
 
 void drawSabemosArticle() {
-  frame("SABEMOS | NOTICIA", "W/S resumo C Wi-Fi BACKSPACE voltar");
+  frame("SABEMOS | NOTICIA", "FN+setas rolar C Wi-Fi BACK voltar");
   if (selectedSabemosItem >= sabemosItemCount) return;
   auto& display = M5Cardputer.Display;
   char titleLines[4][40] = {};
@@ -795,6 +795,18 @@ void handleSabemosBack() {
     showMenu();
 #endif
   }
+}
+
+void handleDirection(Direction direction) {
+  if (direction != Direction::Up && direction != Direction::Down) return;
+  if (sabemosPhase != SabemosPhase::List && sabemosPhase != SabemosPhase::Article
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      && sabemosPhase != SabemosPhase::Networks
+#endif
+     ) return;
+  Keyboard_Class::KeysState keys;
+  keys.word.push_back(direction == Direction::Up ? 'w' : 's');
+  processSabemosKeys(keys);
 }
 
 void processSabemosKeys(const Keyboard_Class::KeysState& keys) {

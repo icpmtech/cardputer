@@ -137,6 +137,68 @@ void testLauncherKeyboardShortcuts() {
   assert(screen == Screen::Meshtastic && menuItem == 5);
 }
 
+void testArrowNavigation() {
+  reset();
+  setup();
+  Keyboard_Class::KeysState keys;
+  keys.fn = true;
+  keys.word = {'.'};
+  CardputerOS::processKeys(keys, true);
+  assert(menuItem == 3);
+  CardputerOS::processKeys(keys, true);
+  assert(menuItem == 3);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  keys.fn = true;
+  keys.word = {'.'};
+  CardputerOS::processKeys(keys, true);
+  assert(menuItem == 6);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  keys.fn = true;
+  keys.word = {';'};
+  CardputerOS::processKeys(keys, true);
+  assert(menuItem == 3);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  CardputerOS::handleKey('5');
+  keys.fn = true;
+  keys.word = {'/'};
+  CardputerOS::processKeys(keys, true);
+  assert(sabemosInputLength == 0);
+  keys.fn = false;
+  CardputerOS::processKeys(keys, true);
+  assert(sabemosInputLength == 0);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  keys.word = {'/'};
+  CardputerOS::processKeys(keys, true);
+  assert(std::strcmp(sabemosInput, "/") == 0);
+
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  CardputerOS::handleBack();
+  SD.present = true;
+  SD.add("/", true);
+  SD.add("/primeiro.txt", false, "um");
+  SD.add("/segundo.txt", false, "dois");
+  CardputerOS::handleKey('7');
+  keys.fn = true;
+  keys.word = {'.'};
+  CardputerOS::processKeys(keys, true);
+  assert(selectedExplorerEntry == 1);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  CardputerOS::handleBack();
+  CardputerOS::handleKey('8');
+  keys.fn = true;
+  keys.word = {','};
+  CardputerOS::processKeys(keys, true);
+  assert(brightnessPercent == 75);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+}
+
 void testSabemosRssParsing() {
   const char feed[] =
     "<rss><channel>"
@@ -271,8 +333,8 @@ void testAppNavigation() {
   openSensors();
   assert(imuStatus == ImuStatus::Ready);
   assert(rowContains(46, "0.250") && rowContains(46, "2.00"));
-  assert(rowContains(88, "3900 mV"));
-  assert(rowContains(114, "Microfone MEMS") && rowContains(114, "inativo"));
+  assert(rowContains(84, "3900 mV"));
+  assert(rowContains(107, "Microfone MEMS") && rowContains(107, "inativo"));
   assert(rowContains(126, "BACKSPACE"));
   CardputerOS::handleBack();
   testMillis = 5000;
@@ -341,12 +403,12 @@ void testBatteryFailuresAndZeroLevel() {
   reset();
   M5.Power.level = 0;
   openSensors();
-  assert(batteryValid && rowContains(88, "~0%"));
+  assert(batteryValid && rowContains(84, "~0%"));
   M5.Power.voltage = 0;
   testMillis = 1000;
   updateSensors();
-  assert(!batteryValid && rowContains(88, "indisponivel"));
-  assert(!rowContains(88, "0 mV"));
+  assert(!batteryValid && rowContains(84, "indisponivel"));
+  assert(!rowContains(84, "0 mV"));
   M5.Power.voltage = 3900;
   M5.Power.level = -1;
   testMillis = 2000;
@@ -359,7 +421,7 @@ void testBatteryFailuresAndZeroLevel() {
   M5.Power.level = 60;
   testMillis = 4000;
   updateSensors();
-  assert(batteryValid && rowContains(88, "~60%"));
+  assert(batteryValid && rowContains(84, "~60%"));
 }
 
 void testReaderRegression() {
@@ -474,6 +536,7 @@ void testExplorerEmptyAndReaderOrigins() {
 int main() {
   testLandscapeSetup();
   testLauncherKeyboardShortcuts();
+  testArrowNavigation();
   testSabemosRssParsing();
   testSabemosKeyboardSetup();
   testSabemosNavigation();

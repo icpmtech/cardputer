@@ -43,15 +43,15 @@ void drawSensors() {
     display.setCursor(3, 48);
     display.print("Verifique o modelo e reinicie.");
   }
-  display.setCursor(3, 88);
+  display.setCursor(3, 84);
   if (batteryValid) {
     display.printf("Bateria ~%d%%  %d mV", batteryLevel, batteryMillivolts);
-    display.setCursor(3, 100);
+    display.setCursor(3, 95);
     display.print("Nivel estimado pela tensao");
   } else {
     display.print("Bateria indisponivel");
   }
-  display.setCursor(3, 114);
+  display.setCursor(3, 107);
   display.print("Microfone MEMS: integrado, inativo");
 }
 

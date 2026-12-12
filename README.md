@@ -15,6 +15,12 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 
 O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
+Use **Fn + ;** (cima), **Fn + .** (baixo), **Fn + ,** (esquerda) e
+**Fn + /** (direita) nos menus, listas, leitor e brilho. Enter abre ou confirma;
+Backspace regressa. Os atalhos existentes W/A/S/D, Q/E e numericos continuam
+disponiveis. Na configuracao Wi-Fi e nas mensagens, as combinacoes com Fn nao
+escrevem pontuacao.
+
 A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
 
 No Lite, o microSD usa um controlador SPI separado do ecra e o CAP fica

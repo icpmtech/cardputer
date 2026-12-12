@@ -40,7 +40,7 @@ void drawMeshtastic() {
     return;
   }
 
-  frame("MESHTASTIC", "W/S nos  T mensagem  BACKSPACE menu");
+  frame("MESHTASTIC", "FN+setas nos T mensagem BACK menu");
   auto& display = M5Cardputer.Display;
   MeshtasticApp::Status status = {};
   if (!MeshtasticApp::getStatus(status)) {
@@ -166,6 +166,12 @@ void handleMeshtasticKey(char key) {
   } else if (key == 'r') {
     drawMeshtastic();
   }
+}
+
+void handleDirection(Direction direction) {
+  if (meshtasticUiMode != MeshtasticUiMode::Overview) return;
+  if (direction == Direction::Up) handleMeshtasticKey('w');
+  if (direction == Direction::Down) handleMeshtasticKey('s');
 }
 
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {

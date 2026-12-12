@@ -14,9 +14,9 @@ int brightnessPercent = 100;
 }
 void drawSettings() {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
-  frame("DEFINICOES", "A/D brilho  W Wi-Fi  BACKSPACE menu");
+  frame("DEFINICOES", "FN+setas brilho W Wi-Fi BACK menu");
 #else
-  frame("DEFINICOES", "A/D brilho  BACKSPACE menu");
+  frame("DEFINICOES", "FN+setas brilho BACKSPACE menu");
 #endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 30);
