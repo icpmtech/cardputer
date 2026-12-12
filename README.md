@@ -31,7 +31,10 @@ firmware nao formata cartoes. Esta correcao ainda precisa de teste fisico.
 Na variante **Lite experimental**, existe tambem a app **Wi-Fi CSI** (tecla `8`).
 Depois de ligar a uma rede autorizada pela app Sabemos, volte ao launcher e abra
 Wi-Fi CSI. Deixe o espaco quieto durante a calibracao; `C` reinicia-a e
-Backspace regressa ao menu. A app compara a forma do sinal recebido do ponto
+Backspace regressa ao menu. O ecra mostra o SSID ligado, RSSI em dBm e canal;
+nao guarda esses dados. `R` reinicia o CSI ou volta a tentar quando indisponivel.
+Se nao chegarem amostras, gere algum trafego na rede autorizada. Uma mudanca
+de ponto de acesso ou canal reinicia a calibracao. A app compara a forma do sinal recebido do ponto
 de acesso com uma referencia, nao identifica objetos ou pessoas e nao e um
 sensor de presenca fiavel. Precisa de amostras CSI suficientes, pode falhar ou
 dar falsos alertas e ainda nao foi validada no Cardputer fisico. Nao use para

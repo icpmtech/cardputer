@@ -70,6 +70,15 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao CSI.' }
 & $csiNavTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao CSI.' }
 
+$csiDeviceTest = Join-Path $build 'wifi_csi_device_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 `
+    -I (Join-Path $PSScriptRoot 'wifi_csi_fakes') `
+    -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'wifi_csi_device_test.cpp') -o $csiDeviceTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do dispositivo CSI.' }
+& $csiDeviceTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do dispositivo CSI.' }
+
 $wifiSetupTest = Join-Path $build 'wifi_setup_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -DCARDPUTER_WIFI_SETUP_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `

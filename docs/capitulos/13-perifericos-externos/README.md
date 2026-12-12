@@ -128,8 +128,10 @@ mudancas na rede e ruido tambem podem alterar a leitura.
 
 1. Ligue-se a uma rede Wi-Fi **autorizada** pela app Sabemos e regresse ao
    launcher. A app usa apenas amostras do ponto de acesso ligado.
-2. Abra **Wi-Fi CSI** com `8`. Mantenha a placa e o espaco quietos durante
-   pelo menos 10 segundos; sao necessarias pelo menos dez amostras validas.
+2. Abra **Wi-Fi CSI** com `8`. O ecra mostra o SSID ligado, sinal RSSI em dBm
+   e canal, sem guardar estes dados. Mantenha a placa e o espaco quietos durante
+   pelo menos 10 segundos; sao necessarias pelo menos dez amostras validas e
+   uma amostra recente.
 3. Depois da calibracao, a app compara a forma normalizada das subportadoras
    com a referencia, usando `|I| + |Q|` como aproximacao da amplitude. Um
    limite heuristico baseado na variacao durante a calibracao assinala uma
@@ -137,7 +139,9 @@ mudancas na rede e ruido tambem podem alterar a leitura.
    ao menu.
 
 Se nao houver trafego ou nao chegarem amostras compativeis, a calibracao fica
-em espera; uma leitura antiga e assinalada como tal. A app nao guarda os dados
+em espera; gere trafego na rede autorizada. Uma leitura antiga e assinalada
+como tal, e uma mudanca de ponto de acesso ou canal reinicia a calibracao.
+`R` reinicia o CSI ou tenta iniciar novamente se estiver indisponivel. A app nao guarda os dados
 no cartao. **Nao identifica objetos ou pessoas, nao mede distancia nem prova
 presenca ou ausencia.** Os falsos alertas e falhas sao possiveis; nao utilize
 para seguranca, vigilancia ou decisoes criticas. O metodo e os limiares ainda
