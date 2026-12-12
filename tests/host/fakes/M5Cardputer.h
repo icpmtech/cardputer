@@ -21,12 +21,18 @@ struct TestDisplay {
   std::map<int, std::string> lines;
   std::vector<RoundedRect> roundedRects;
   std::vector<RoundedRect> rects;
+  int circles = 0;
+  int linesDrawn = 0;
   int y = 0;
   int rotation = 0;
   int brightness = 255;
   int width() const { return (rotation & 1) ? 135 : 240; }
   int height() const { return (rotation & 1) ? 240 : 135; }
-  void fillScreen(int) { lines.clear(); roundedRects.clear(); rects.clear(); }
+  void fillScreen(int) {
+    lines.clear(); roundedRects.clear(); rects.clear(); circles = linesDrawn = 0;
+  }
+  void drawCircle(int, int, int, int) { ++circles; }
+  void drawLine(int, int, int, int, int) { ++linesDrawn; }
   void fillRect(int x, int top, int width, int height, int color) {
     rects.push_back({x, top, width, height, 0, color});
     auto it = lines.lower_bound(top);

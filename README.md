@@ -10,12 +10,17 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 - **Teclado:** testa entrada temporaria de caracteres; nao grava no microSD.
 - **Sabemos:** consulta titulos e resumos do feed RSS de `sabemos.app` por Wi-Fi. Nao e um navegador web completo nem carrega artigos integrais.
 - **Meshtastic:** apresenta nos e a ultima mensagem recebida; permite preparar e confirmar uma mensagem de difusao no canal primario. Requer o CAP LoRa-1262.
-- **microSD:** explora pastas e abre ficheiros TXT em qualquer pasta, sem escrever no cartao.
+- **microSD:** explora pastas e abre ficheiros TXT em qualquer pasta.
 - **Definicoes:** ajusta o brilho do ecra durante a sessao.
 
 O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
 A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
+
+No Lite, o microSD usa um controlador SPI separado do ecra e o CAP fica
+desselecionado no barramento partilhado. Se aparecer "Falha no microSD", prima
+`R` para tentar novamente, confirme a insercao e teste um cartao FAT32; o
+firmware nao formata cartoes. Esta correcao ainda precisa de teste fisico.
 
 Na variante **Lite experimental**, existe tambem a app **Wi-Fi CSI** (tecla `8`).
 Depois de ligar a uma rede autorizada pela app Sabemos, volte ao launcher e abra
@@ -25,6 +30,28 @@ de acesso com uma referencia, nao identifica objetos ou pessoas e nao e um
 sensor de presenca fiavel. Precisa de amostras CSI suficientes, pode falhar ou
 dar falsos alertas e ainda nao foi validada no Cardputer fisico. Nao use para
 seguranca. Consulte o [capitulo de conectividade](docs/capitulos/13-perifericos-externos/README.md).
+O desenho em forma de radar e ilustrativo: nao mostra a posicao nem identifica
+objetos.
+
+A app experimental **GPS** (tecla `9`) le localmente o recetor GNSS do CAP
+LoRa-1262 e mostra a ultima posicao recente quando existe fix. Requer o CAP,
+uma antena LoRa instalada antes de o alimentar e boas condicoes de rececao GNSS.
+Nao envia nem guarda a posicao. Ainda nao inclui mapa OSM, calculo de rotas ou
+indicacoes e nao foi testada no dispositivo fisico.
+
+Nesta variante experimental, em **Definicoes**, `W` procura redes Wi-Fi
+de 2,4 GHz sem depender do feed Sabemos. Escolha com W/S e Enter; `M` permite
+introduzir uma rede oculta. A palavra-passe comeca visivel para facilitar o
+diagnostico; `Tab` permite oculta-la. Nao partilhe o ecra enquanto estiver
+visivel. A pesquisa e a ligacao ainda precisam de validacao fisica.
+
+Esta variante acrescenta um registo por tentativa concluida ou falha ao iniciar ao ficheiro
+`/wifi-diagnostico.txt` na raiz do microSD, sem apagar registos anteriores.
+Contem tempos, estados e o ultimo codigo de desconexao recebido, mas nao o
+SSID, a palavra-passe ou enderecos de rede. O ecra indica se o cartao ou a
+escrita falharam. `motivo=-1` significa que nao foi recebido um motivo; um
+evento atrasado pode pertencer a uma tentativa anterior. O codigo, por si so,
+nao prova a causa da falha. O ficheiro tambem pode ser lido no explorador microSD.
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
@@ -127,7 +154,7 @@ O script gera `docs/flash/firmware.bin` para a versao completa ou `docs/flash/fi
 
 Na variante sem Meshtastic, os atalhos `1` a `5` mantem-se; `6` abre microSD e `7` abre Definicoes.
 
-Na app Sabemos, introduza SSID e palavra-passe diretamente no Cardputer. A palavra-passe fica oculta no ecra e ambas as credenciais permanecem apenas em RAM. O leitor valida o certificado HTTPS, sincroniza a hora pela rede e carrega ate oito entradas RSS. A app mostra titulos e resumos; nao executa JavaScript nem substitui um navegador no computador ou telemovel. Backspace durante a ligacao cancela-a; R tenta novamente apos um erro.
+Na app Sabemos, introduza SSID e palavra-passe diretamente no Cardputer. A palavra-passe comeca oculta; no Lite experimental, `Tab` permite mostra-la. As novas credenciais sao configuradas para armazenamento em RAM. Versoes anteriores podem ter guardado credenciais na flash, que nao sao apagadas automaticamente por esta alteracao. O leitor valida o certificado HTTPS, sincroniza a hora pela rede e carrega ate oito entradas RSS. A app mostra titulos e resumos; nao executa JavaScript nem substitui um navegador no computador ou telemovel. Backspace durante a ligacao cancela-a; R tenta novamente apos um erro.
 
 Na app Meshtastic, W/S percorrem os nos conhecidos e T abre a composicao de uma mensagem de difusao no canal primario (0). Enter apresenta uma confirmacao explicita; Y envia e N volta a editar. O envio fica bloqueado enquanto a regiao nao estiver configurada, o radio nao estiver pronto ou TX estiver desativada. Configure a regiao pela app Meshtastic mobile usando BLE antes de transmitir. Iniciar Sabemos desliga BLE durante a sessao; reinicie o Cardputer para voltar a ligar-se por Bluetooth. O firmware ainda nao foi gravado ou testado por RF nesta integracao.
 
@@ -146,7 +173,7 @@ Na app **microSD**, `[D]` identifica pastas e `[F]` ficheiros; Enter abre pastas
 
 ## Validar
 
-Compile com `platformio run -e cardputer-adv` ou `platformio run -e cardputer-os`. Os testes no computador usam um compilador C++17 `g++` no PATH: execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware, incluindo a navegacao das duas variantes; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
+Compile com `platformio run -e cardputer-adv` ou `platformio run -e cardputer-os`. Os testes no computador usam um compilador C++17 `g++` no PATH: compile primeiro `cardputer-os-experimental` para instalar a dependencia TinyGPSPlus e execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware, incluindo a navegacao das variantes; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
 
 No dispositivo, abra Sensores sem cartao, confirme variacao dos eixos ao inclinar e rodar suavemente, observe a bateria com o interruptor em ON e use Backspace para regressar. Confirme tambem que Biblioteca e Sobre continuam acessiveis. Depois de recompilar, execute novamente o empacotador para atualizar a imagem de gravacao no Chrome.
 

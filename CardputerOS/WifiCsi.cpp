@@ -80,33 +80,45 @@ void draw() {
     display.print("CSI indisponivel.");
     return;
   }
+  display.drawCircle(48, 69, 37, Ui::UI_ACCENT);
+  display.drawCircle(48, 69, 24, Ui::UI_ACCENT);
+  display.drawCircle(48, 69, 11, Ui::UI_ACCENT);
+  display.drawLine(11, 69, 85, 69, Ui::UI_ACCENT);
+  display.drawLine(48, 32, 48, 106, Ui::UI_ACCENT);
+  display.setCursor(94, 25);
+  display.print("RADAR CSI");
   if (!detector.calibrated()) {
-    display.print("Calibrar: mantenha o espaco quieto.");
-    display.setCursor(3, 41);
-    display.printf("Amostras: %u (minimo 10)", detector.samples());
-    display.setCursor(3, 57);
-    display.print("Aguarde pelo menos 10 segundos.");
+    display.setCursor(94, 41);
+    display.print("Calibrar: quieto");
+    display.setCursor(94, 55);
+    display.printf("Amostras: %u", detector.samples());
+    display.setCursor(94, 69);
+    display.print("Minimo: 10 s");
   } else {
-    display.print("Amostras CSI: ");
-    display.printf("%u", detector.samples());
-    display.setCursor(3, 41);
+    display.setCursor(94, 41);
 #ifdef ARDUINO
     if (!receivedSample || static_cast<uint32_t>(millis() - lastSample) > STALE_MS) {
-      display.print("Sem amostras recentes.");
+      display.print("Sem amostras");
     } else
 #endif
     {
       display.print(detector.score() > detector.threshold()
-                      ? "Alteracao do sinal!" : "Sinal proximo da referencia.");
-      display.setCursor(3, 57);
-      display.printf("Variacao: %.3f limite: %.3f",
-                     detector.score(), detector.threshold());
+                      ? "Sinal alterado" : "Sinal estavel");
+      display.setCursor(94, 55);
+      display.printf("Variacao: %.3f", detector.score());
+      display.setCursor(94, 69);
+      display.printf("Limite: %.3f", detector.threshold());
+      const float scaled = detector.threshold() > 0
+        ? detector.score() / (2 * detector.threshold()) : 0;
+      const int width = scaled >= 1 ? 120 : static_cast<int>(scaled * 120);
+      display.fillRect(94, 79, 120, 4, Ui::UI_SURFACE);
+      display.fillRect(94, 79, width, 4, Ui::UI_ACCENT);
     }
   }
-  display.setCursor(3, 82);
-  display.print("Nao identifica objetos ou pessoas.");
-  display.setCursor(3, 96);
-  display.print("Pode falhar ou dar falsos alertas.");
+  display.setCursor(94, 86);
+  display.print("SEM posicao");
+  display.setCursor(94, 98);
+  display.print("ou identificacao");
 }
 }
 

@@ -27,6 +27,9 @@ constexpr AppEntry APPS[] = {
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   {"Wi-Fi CSI", Screen::WifiCsi, '8'},
 #endif
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+  {"GPS", Screen::Gps, '9'},
+#endif
 #endif
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
@@ -75,6 +78,10 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.fillRoundRect(x + 7, y + 11, 3, 3, 1, color);
     display.fillRect(x + 4, y + 7, 9, 2, color);
     display.fillRect(x + 2, y + 3, 13, 2, color);
+  } else if (APPS[appIndex].screen == Screen::Gps) {
+    display.drawCircle(x + 8, y + 7, 6, color);
+    display.fillRect(x + 7, y + 1, 2, 13, color);
+    display.fillRect(x + 2, y + 6, 12, 2, color);
   } else {
     display.fillRect(x + 2, y + 3, 12, 2, color);
     display.fillRect(x + 2, y + 8, 12, 2, color);
@@ -84,7 +91,9 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
-#if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
+#if defined(CARDPUTER_GPS_EXPERIMENTAL)
+  frame("CARDPUTER OS", "1-9 abrir  Q/E pagina");
+#elif defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
   frame("CARDPUTER OS", "1-8 abrir  Q/E pagina");
 #else
   frame("CARDPUTER OS", "1-7 abrir  Q/E pagina");

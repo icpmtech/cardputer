@@ -1,17 +1,20 @@
 #pragma once
 
 #include <Arduino.h>
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <vector>
 
 constexpr int CARD_NONE = 0;
 constexpr const char* FILE_READ = "r";
+constexpr const char* FILE_APPEND = "a";
 struct TestFileNode {
   std::string name;
   std::string content;
   bool directory = false;
   bool failReads = false;
+  size_t writeLimit = static_cast<size_t>(-1);
   std::vector<std::shared_ptr<TestFileNode>> children;
 };
 class File {
@@ -49,6 +52,14 @@ class File {
     }
     return readCount;
   }
+  size_t write(const uint8_t* input, size_t count) {
+    if (!node || node->directory) return 0;
+    const size_t written = std::min(count, node->writeLimit);
+    node->content.append(reinterpret_cast<const char*>(input), written);
+    return written;
+  }
+  void flush() {}
+  int getWriteError() const { return 0; }
 
  private:
   std::shared_ptr<TestFileNode> node;
@@ -58,14 +69,24 @@ class File {
 
 struct TestSD {
   bool present = false;
+  bool failAppendOpen = false;
   std::map<std::string, std::shared_ptr<TestFileNode>> files;
   void end() {}
   template <class SPIType>
   bool begin(int, SPIType&, int) { return present; }
   int cardType() const { return present ? 1 : CARD_NONE; }
-  File open(const char* path, const char* = "r") const {
+  File open(const char* path, const char* mode = "r") {
+    if (!present) return {};
     auto it = files.find(path);
-    return present && it != files.end() ? File(it->second) : File();
+    if (std::string(mode) == FILE_APPEND) {
+      if (failAppendOpen) return {};
+      if (it == files.end()) {
+        auto node = std::make_shared<TestFileNode>();
+        node->name = path;
+        it = files.emplace(path, node).first;
+      }
+    }
+    return it != files.end() ? File(it->second) : File();
   }
   void add(const std::string& path, bool directory, const std::string& content = "") {
     auto node = std::make_shared<TestFileNode>();

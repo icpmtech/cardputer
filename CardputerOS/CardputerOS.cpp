@@ -16,7 +16,11 @@
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 #include "WifiCsi.h"
 #endif
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+#include "Gps.h"
+#endif
 #include "BoardPins.h"
+#include "SdBus.h"
 #include <M5Cardputer.h>
 #include <SPI.h>
 
@@ -72,6 +76,10 @@ void handleEnter() {
     } else if (screen == Screen::WifiCsi) {
       WifiCsi::open();
 #endif
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+    } else if (screen == Screen::Gps) {
+      Gps::open();
+#endif
     } else {
       drawAbout();
     }
@@ -124,6 +132,11 @@ void handleBack() {
     WifiCsi::close();
     showMenu();
 #endif
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+  } else if (screen == Screen::Gps) {
+    Gps::close();
+    showMenu();
+#endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::FirmwareInstall) {
     if (!FirmwareInstall::handleBack()) showMenu();
@@ -143,8 +156,7 @@ void setup() {
   M5Cardputer.Display.setBrightness(255);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
-  SPI.begin(CardputerOS::BoardPins::SD_SCK, CardputerOS::BoardPins::SD_MISO,
-            CardputerOS::BoardPins::SD_MOSI, CardputerOS::BoardPins::SD_CS);
+  CardputerOS::SdBus::begin();
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::begin();
 #endif
@@ -180,6 +192,9 @@ void loop() {
   Sabemos::updateSabemos();
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   if (currentScreen() == Screen::WifiCsi) WifiCsi::update();
+#endif
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+  if (currentScreen() == Screen::Gps) Gps::update();
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   FirmwareInstall::update();

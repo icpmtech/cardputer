@@ -2,6 +2,7 @@
 #include "Navigation.h"
 #include "Ui.h"
 #include "BoardPins.h"
+#include "SdBus.h"
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
 #include "FirmwareInstall.h"
 #endif
@@ -53,7 +54,7 @@ void loadLibrary() {
   listTruncated = false;
   libraryMessage = "";
   SD.end();
-  if (!SD.begin(BoardPins::SD_CS, SPI, 25000000) || SD.cardType() == CARD_NONE) {
+  if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), 25000000) || SD.cardType() == CARD_NONE) {
     libraryMessage = "Falha no microSD. Insira e prima R.";
     return;
   }
@@ -112,7 +113,7 @@ void loadExplorer(bool remount) {
   explorerMessage = "";
   if (remount) {
     SD.end();
-    if (!SD.begin(BoardPins::SD_CS, SPI, 25000000) || SD.cardType() == CARD_NONE) {
+    if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), 25000000) || SD.cardType() == CARD_NONE) {
       explorerMessage = "Falha no microSD. Prima R.";
       return;
     }

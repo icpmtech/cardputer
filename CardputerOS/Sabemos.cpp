@@ -2,15 +2,21 @@
 #include "SabemosFeed.h"
 #include "Navigation.h"
 #include "Ui.h"
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+#include "Settings.h"
+#include "WifiDiagnostics.h"
+#endif
 #ifndef CARDPUTER_OS_NO_MESH
 #include "MeshtasticApp.h"
 #endif
 #include <cstdio>
 #include <cstring>
+#include <atomic>
 #ifdef ARDUINO
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <time.h>
@@ -29,6 +35,9 @@ constexpr uint32_t TIME_SYNC_TIMEOUT_MS = 20000;
 enum class SabemosPhase {
   Idle, EnterSsid, EnterPassword, Connecting, SyncingTime, Fetching,
   List, Article, Error
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  , Scanning, Networks, WifiReady
+#endif
 };
 SabemosPhase sabemosPhase = SabemosPhase::Idle;
 SabemosItem sabemosItems[MAX_SABEMOS_ITEMS] = {};
@@ -43,6 +52,25 @@ size_t sabemosInputLength = 0;
 uint32_t sabemosPhaseStarted = 0;
 #endif
 char sabemosError[72] = {};
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+constexpr size_t MAX_WIFI_NETWORKS = 10;
+struct WifiNetwork { char ssid[WIFI_SSID_CAPACITY + 1]; int rssi; bool open; };
+WifiNetwork wifiNetworks[MAX_WIFI_NETWORKS] = {};
+size_t wifiNetworkCount = 0;
+size_t selectedWifiNetwork = 0;
+bool wifiSettingsOnly = false;
+bool showWifiPassword = false;
+bool wifiSsidFromScan = false;
+char wifiLogMessage[48] = {};
+char wifiStatusMessage[48] = {};
+#ifdef ARDUINO
+bool wifiScanPending = false;
+std::atomic<int> wifiDisconnectReason{-1};
+std::atomic<bool> wifiCaptureReason{false};
+bool wifiEventRegistered = false;
+int wifiBeginStatus = -1;
+#endif
+#endif
 #ifdef ARDUINO
 portMUX_TYPE sabemosFetchMux = portMUX_INITIALIZER_UNLOCKED;
 bool sabemosFetchFinished = false;
@@ -52,6 +80,21 @@ char sabemosFetchError[72] = {};
 }
 void startSabemosConnection();
 void drawSabemos();
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void startWifiScan();
+
+void returnFromWifi() {
+  showWifiPassword = false;
+  if (wifiSettingsOnly) {
+    wifiSettingsOnly = false;
+    if (sabemosPhase != SabemosPhase::Fetching) sabemosPhase = SabemosPhase::Idle;
+    setScreen(Screen::Settings);
+    Settings::drawSettings();
+  } else {
+    showMenu();
+  }
+}
+#endif
 int wrapSabemosText(const char* text, char lines[][40], int capacity) {
   if (!text || !text[0] || capacity <= 0) return 0;
   int lineCount = 1;
@@ -96,7 +139,12 @@ int wrapSabemosText(const char* text, char lines[][40], int capacity) {
 void drawSabemosSetup() {
   const bool passwordEntry = sabemosPhase == SabemosPhase::EnterPassword;
   frame(passwordEntry ? "SABEMOS | PALAVRA-PASSE" : "SABEMOS | WI-FI",
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+        passwordEntry ? "TAB: mostrar/ocultar  ENTER: ligar"
+                      : "ENTER: continuar  BACKSPACE: apagar");
+#else
         "ENTER: continuar  BACKSPACE: apagar");
+#endif
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 25);
@@ -105,13 +153,28 @@ void drawSabemosSetup() {
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   display.setCursor(3, 43);
   if (passwordEntry) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    const size_t first = sabemosInputLength > 36 ? sabemosInputLength - 36 : 0;
+    for (size_t i = first; i < sabemosInputLength; ++i) {
+      display.print(showWifiPassword ? sabemosInput[i] : '*');
+    }
+#else
     for (size_t i = 0; i < sabemosInputLength; ++i) display.print("*");
+#endif
   } else {
     display.print(sabemosInput);
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 66);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (passwordEntry) {
+    display.print(showWifiPassword ? "ATENCAO: texto visivel!" : "Texto oculto.");
+  } else {
+    display.print("Credenciais apagadas ao reiniciar.");
+  }
+#else
   display.print("Credenciais apagadas ao reiniciar.");
+#endif
   display.setCursor(3, 82);
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::Status meshStatus = {};
@@ -130,6 +193,25 @@ void drawSabemosSetup() {
     display.print(sabemosError);
   }
 }
+
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void drawWifiNetworks() {
+  frame("WI-FI | REDES 2.4 GHZ", "W/S mover ENTER ligar M manual R procurar");
+  auto& display = M5Cardputer.Display;
+  if (!wifiNetworkCount) {
+    display.setCursor(3, 30);
+    display.print("Sem redes. M: entrada manual.");
+    return;
+  }
+  const size_t first = (selectedWifiNetwork / 7) * 7;
+  for (size_t i = first; i < wifiNetworkCount && i < first + 7; ++i) {
+    display.setCursor(3, 23 + static_cast<int>(i - first) * 11);
+    display.printf("%c %.23s %d%s", i == selectedWifiNetwork ? '>' : ' ',
+                   wifiNetworks[i].ssid, wifiNetworks[i].rssi,
+                   wifiNetworks[i].open ? " aberta" : "");
+  }
+}
+#endif
 
 void drawSabemosList() {
   frame("SABEMOS | NOTICIAS", "W/S mover ENTER ler R atualizar C Wi-Fi");
@@ -198,6 +280,22 @@ void drawSabemosArticle() {
 }
 
 void drawSabemos() {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (sabemosPhase == SabemosPhase::Networks) {
+    drawWifiNetworks();
+    return;
+  }
+  if (sabemosPhase == SabemosPhase::WifiReady) {
+    frame("WI-FI | LIGADO", "BACKSPACE: definicoes");
+    M5Cardputer.Display.setCursor(3, 30);
+    M5Cardputer.Display.print("Ligado a rede Wi-Fi.");
+    M5Cardputer.Display.setCursor(3, 48);
+    M5Cardputer.Display.print(Ui::displayName(String(wifiSsid), 36));
+    M5Cardputer.Display.setCursor(3, 66);
+    M5Cardputer.Display.print(wifiLogMessage);
+    return;
+  }
+#endif
   if (sabemosPhase == SabemosPhase::EnterSsid ||
       sabemosPhase == SabemosPhase::EnterPassword) {
     drawSabemosSetup();
@@ -209,11 +307,21 @@ void drawSabemos() {
     frame("SABEMOS | ERRO", "R: tentar  C: Wi-Fi  Backspace: menu");
     M5Cardputer.Display.setCursor(3, 31);
     M5Cardputer.Display.print(sabemosError);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    M5Cardputer.Display.setCursor(3, 50);
+    M5Cardputer.Display.print(wifiStatusMessage);
+    M5Cardputer.Display.setCursor(3, 66);
+    M5Cardputer.Display.print(wifiLogMessage);
+#endif
   } else {
     frame("SABEMOS | A LIGAR", "BACKSPACE: voltar");
     M5Cardputer.Display.setCursor(3, 38);
     if (sabemosPhase == SabemosPhase::Connecting) {
       M5Cardputer.Display.print("A ligar a rede Wi-Fi...");
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    } else if (sabemosPhase == SabemosPhase::Scanning) {
+      M5Cardputer.Display.print("A procurar redes 2.4 GHz...");
+#endif
     } else if (sabemosPhase == SabemosPhase::SyncingTime) {
       M5Cardputer.Display.print("A sincronizar a hora...");
     } else if (sabemosPhase == SabemosPhase::Fetching) {
@@ -304,21 +412,112 @@ void startSabemosFetch() {
   drawSabemos();
 }
 
-void startSabemosConnection() {
 #ifdef ARDUINO
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void onWifiDisconnect(arduino_event_t* event) {
+  if (wifiCaptureReason.load()) {
+    wifiDisconnectReason.store(event->event_info.wifi_sta_disconnected.reason);
+  }
+}
+
+void recordWifiOutcome(WifiDiagnostics::Outcome outcome, int status) {
+  wifiCaptureReason.store(false);
+  const int reason = wifiDisconnectReason.load();
+  std::snprintf(wifiStatusMessage, sizeof(wifiStatusMessage),
+                "Estado %d | motivo %d", status, reason);
+  const auto result = WifiDiagnostics::record(
+    outcome, sabemosPhaseStarted, static_cast<uint32_t>(millis() - sabemosPhaseStarted),
+    wifiBeginStatus, status, reason);
+  std::snprintf(wifiLogMessage, sizeof(wifiLogMessage), "%s",
+                WifiDiagnostics::message(result));
+}
+#endif
+bool prepareSabemosWifi() {
 #ifndef CARDPUTER_OS_NO_MESH
   char connectivityError[72] = {};
   if (!MeshtasticApp::prepareForWifi(connectivityError,
                                      sizeof(connectivityError))) {
-    sabemosPhase = SabemosPhase::Error;
     std::snprintf(sabemosError, sizeof(sabemosError), "%s",
                   connectivityError);
+    return false;
+  }
+#endif
+  WiFi.persistent(false);
+  if (!WiFi.mode(WIFI_STA)) {
+    std::snprintf(sabemosError, sizeof(sabemosError), "Nao foi possivel iniciar Wi-Fi.");
+    return false;
+  }
+  esp_err_t storageResult = esp_wifi_set_storage(WIFI_STORAGE_RAM);
+  if (storageResult != ESP_OK) {
+    std::snprintf(sabemosError, sizeof(sabemosError), "Falha na memoria Wi-Fi: %s",
+                  esp_err_to_name(storageResult));
+    return false;
+  }
+  return true;
+}
+#endif
+
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void startWifiScan() {
+  wifiLogMessage[0] = '\0';
+  wifiStatusMessage[0] = '\0';
+#ifdef ARDUINO
+  if (wifiScanPending) {
+    sabemosPhase = SabemosPhase::Error;
+    std::snprintf(sabemosError, sizeof(sabemosError), "Pesquisa anterior ainda a terminar.");
+  } else if (!prepareSabemosWifi()) {
+    sabemosPhase = SabemosPhase::Error;
+  } else if (WiFi.scanNetworks(true, false) != WIFI_SCAN_RUNNING) {
+    sabemosPhase = SabemosPhase::Error;
+    std::snprintf(sabemosError, sizeof(sabemosError), "Falha ao procurar redes.");
+  } else {
+    wifiScanPending = true;
+    wifiNetworkCount = selectedWifiNetwork = 0;
+    sabemosError[0] = '\0';
+    sabemosPhase = SabemosPhase::Scanning;
+  }
+#else
+  sabemosPhase = SabemosPhase::Error;
+  std::snprintf(sabemosError, sizeof(sabemosError), "Wi-Fi so esta disponivel no Cardputer.");
+#endif
+  drawSabemos();
+}
+#endif
+
+void startSabemosConnection() {
+#ifdef ARDUINO
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  wifiLogMessage[0] = '\0';
+  wifiStatusMessage[0] = '\0';
+  wifiBeginStatus = -1;
+  wifiDisconnectReason.store(-1);
+  wifiCaptureReason.store(false);
+  sabemosPhaseStarted = millis();
+#endif
+  if (!prepareSabemosWifi()) {
+    sabemosPhase = SabemosPhase::Error;
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    recordWifiOutcome(WifiDiagnostics::Outcome::InitFailed, WiFi.status());
+#endif
     drawSabemos();
     return;
   }
-#endif
-  WiFi.mode(WIFI_STA);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (!wifiEventRegistered) {
+    wifiEventRegistered = WiFi.onEvent(onWifiDisconnect, ARDUINO_EVENT_WIFI_STA_DISCONNECTED) != 0;
+  }
+  if (!wifiEventRegistered) {
+    sabemosPhase = SabemosPhase::Error;
+    std::snprintf(sabemosError, sizeof(sabemosError), "Falha no diagnostico Wi-Fi.");
+    recordWifiOutcome(WifiDiagnostics::Outcome::InitFailed, WiFi.status());
+    drawSabemos();
+    return;
+  }
+  wifiCaptureReason.store(true);
+  wifiBeginStatus = WiFi.begin(wifiSsid, wifiPassword);
+#else
   WiFi.begin(wifiSsid, wifiPassword);
+#endif
   sabemosPhase = SabemosPhase::Connecting;
   sabemosPhaseStarted = millis();
   sabemosError[0] = '\0';
@@ -333,10 +532,14 @@ void startSabemosConnection() {
 void retrySabemos() {
   if (!wifiSsid[0]) {
     sabemosError[0] = '\0';
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    startWifiScan();
+#else
     sabemosPhase = SabemosPhase::EnterSsid;
     sabemosInputLength = 0;
     sabemosInput[0] = '\0';
     drawSabemos();
+#endif
     return;
   }
 #ifdef ARDUINO
@@ -356,23 +559,77 @@ void retrySabemos() {
 }
 
 void openSabemos() {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  wifiSettingsOnly = false;
+  if (sabemosPhase == SabemosPhase::WifiReady) sabemosPhase = SabemosPhase::Idle;
+#endif
   if (sabemosPhase == SabemosPhase::Idle) {
     sabemosInputLength = 0;
     sabemosInput[0] = '\0';
     if (wifiSsid[0]) retrySabemos();
     else {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      startWifiScan();
+#else
       sabemosPhase = SabemosPhase::EnterSsid;
       drawSabemos();
+#endif
     }
   } else {
     drawSabemos();
   }
 }
 
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void openWifiSettings() {
+  wifiSettingsOnly = true;
+  showWifiPassword = false;
+  if (sabemosPhase == SabemosPhase::Fetching) {
+    drawSabemos();
+  } else {
+    startWifiScan();
+  }
+}
+#endif
+
 void updateSabemos() {
 #ifdef ARDUINO
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (wifiScanPending) {
+    const int result = WiFi.scanComplete();
+    if (result != WIFI_SCAN_RUNNING) {
+      wifiScanPending = false;
+      if (sabemosPhase == SabemosPhase::Scanning) {
+        if (result < 0) {
+          sabemosPhase = SabemosPhase::Error;
+          std::snprintf(sabemosError, sizeof(sabemosError), "Falha na pesquisa de redes.");
+        } else {
+          for (int i = 0; i < result && i < 256 && wifiNetworkCount < MAX_WIFI_NETWORKS; ++i) {
+            const String ssid = WiFi.SSID(i);
+            if (!ssid.length() || ssid.length() > WIFI_SSID_CAPACITY) continue;
+            WifiNetwork& network = wifiNetworks[wifiNetworkCount++];
+            std::snprintf(network.ssid, sizeof(network.ssid), "%s", ssid.c_str());
+            network.rssi = WiFi.RSSI(i);
+            network.open = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
+          }
+          sabemosPhase = SabemosPhase::Networks;
+        }
+        if (currentScreen() == Screen::Sabemos) drawSabemos();
+      }
+      WiFi.scanDelete();
+    }
+  }
+#endif
   if (sabemosPhase == SabemosPhase::Connecting) {
     if (WiFi.status() == WL_CONNECTED) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      recordWifiOutcome(WifiDiagnostics::Outcome::Connected, WiFi.status());
+      if (wifiSettingsOnly) {
+        sabemosPhase = SabemosPhase::WifiReady;
+        if (currentScreen() == Screen::Sabemos) drawSabemos();
+        return;
+      }
+#endif
       configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
       sabemosPhase = SabemosPhase::SyncingTime;
       sabemosPhaseStarted = millis();
@@ -380,8 +637,16 @@ void updateSabemos() {
     } else if (static_cast<uint32_t>(millis() - sabemosPhaseStarted) >=
                WIFI_CONNECT_TIMEOUT_MS) {
       sabemosPhase = SabemosPhase::Error;
-      std::snprintf(sabemosError, sizeof(sabemosError),
-                    "Wi-Fi nao ligou. Verifique a rede.");
+      const wl_status_t status = WiFi.status();
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      recordWifiOutcome(WifiDiagnostics::Outcome::Timeout, status);
+#endif
+      const char* message = status == WL_NO_SSID_AVAIL
+        ? "Rede nao encontrada. Use 2.4 GHz."
+        : status == WL_CONNECT_FAILED
+          ? "Falha de autenticacao ou ligacao."
+          : "Wi-Fi nao ligou. Verifique a rede.";
+      std::snprintf(sabemosError, sizeof(sabemosError), "%s", message);
       if (currentScreen() == Screen::Sabemos) drawSabemos();
     }
   } else if (sabemosPhase == SabemosPhase::SyncingTime) {
@@ -406,6 +671,12 @@ void updateSabemos() {
     }
     portEXIT_CRITICAL(&sabemosFetchMux);
     if (finished) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      if (wifiSettingsOnly) {
+        startWifiScan();
+        return;
+      }
+#endif
       if (succeeded) {
         selectedSabemosItem = 0;
         sabemosPhase = SabemosPhase::List;
@@ -427,8 +698,13 @@ void resetSabemosCredentials() {
   sabemosInputLength = 0;
   sabemosInput[0] = '\0';
   sabemosError[0] = '\0';
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  showWifiPassword = false;
+  startWifiScan();
+#else
   sabemosPhase = SabemosPhase::EnterSsid;
   drawSabemos();
+#endif
 }
 
 void confirmSabemosInput() {
@@ -445,6 +721,10 @@ void confirmSabemosInput() {
     sabemosInputLength = 0;
     sabemosInput[0] = '\0';
     sabemosPhase = SabemosPhase::EnterPassword;
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    wifiSsidFromScan = false;
+    showWifiPassword = true;
+#endif
   } else {
     std::memcpy(wifiPassword, sabemosInput, sabemosInputLength);
     wifiPassword[sabemosInputLength] = '\0';
@@ -482,17 +762,38 @@ void handleSabemosBack() {
   } else if (sabemosPhase == SabemosPhase::Connecting ||
              sabemosPhase == SabemosPhase::SyncingTime) {
 #ifdef ARDUINO
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    wifiCaptureReason.store(false);
+#endif
     WiFi.disconnect();
 #endif
     sabemosPhase = SabemosPhase::Idle;
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    returnFromWifi();
+#else
     showMenu();
+#endif
   } else if (sabemosPhase == SabemosPhase::EnterPassword) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    showWifiPassword = false;
+    if (wifiSsidFromScan) {
+      std::memset(sabemosInput, 0, sizeof(sabemosInput));
+      sabemosInputLength = 0;
+      sabemosPhase = SabemosPhase::Networks;
+      drawSabemos();
+      return;
+    }
+#endif
     sabemosPhase = SabemosPhase::EnterSsid;
     sabemosInputLength = std::strlen(wifiSsid);
     std::snprintf(sabemosInput, sizeof(sabemosInput), "%s", wifiSsid);
     drawSabemos();
   } else {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    returnFromWifi();
+#else
     showMenu();
+#endif
   }
 }
 
@@ -501,20 +802,74 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
     if (sabemosPhase == SabemosPhase::Connecting ||
         sabemosPhase == SabemosPhase::SyncingTime) {
 #ifdef ARDUINO
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      wifiCaptureReason.store(false);
+#endif
       WiFi.disconnect();
 #endif
       sabemosPhase = SabemosPhase::Idle;
     }
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    std::memset(sabemosInput, 0, sizeof(sabemosInput));
+    sabemosInputLength = 0;
+    returnFromWifi();
+#else
     showMenu();
+#endif
     return;
   }
   if (sabemosPhase == SabemosPhase::EnterSsid ||
       sabemosPhase == SabemosPhase::EnterPassword) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    if (sabemosPhase == SabemosPhase::EnterPassword && keys.tab) {
+      showWifiPassword = !showWifiPassword;
+      drawSabemos();
+      return;
+    }
+#endif
     for (char character : keys.word) appendSabemosInput(character);
     if (keys.del) eraseSabemosInput();
     if (keys.enter) confirmSabemosInput();
     return;
   }
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (sabemosPhase == SabemosPhase::Networks) {
+    if (keys.del) {
+      handleSabemosBack();
+      return;
+    }
+    if (keys.enter && selectedWifiNetwork < wifiNetworkCount) {
+      std::snprintf(wifiSsid, sizeof(wifiSsid), "%s",
+                    wifiNetworks[selectedWifiNetwork].ssid);
+      std::memset(wifiPassword, 0, sizeof(wifiPassword));
+      std::memset(sabemosInput, 0, sizeof(sabemosInput));
+      sabemosInputLength = 0;
+      wifiSsidFromScan = true;
+      showWifiPassword = true;
+      sabemosPhase = SabemosPhase::EnterPassword;
+      drawSabemos();
+      return;
+    }
+    for (char character : keys.word) {
+      if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
+      if (character == 'w' && selectedWifiNetwork > 0) {
+        --selectedWifiNetwork;
+      } else if (character == 's' && selectedWifiNetwork + 1 < wifiNetworkCount) {
+        ++selectedWifiNetwork;
+      } else if (character == 'm') {
+        sabemosInputLength = 0;
+        sabemosInput[0] = '\0';
+        wifiSsidFromScan = false;
+        sabemosPhase = SabemosPhase::EnterSsid;
+      } else if (character == 'r') {
+        startWifiScan();
+        return;
+      }
+    }
+    drawSabemos();
+    return;
+  }
+#endif
   if (keys.del) {
     handleSabemosBack();
     return;
@@ -554,7 +909,14 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
         drawSabemos();
       }
     } else if (sabemosPhase == SabemosPhase::Error) {
-      if (character == 'r') retrySabemos();
+      if (character == 'r') {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+        if (wifiSettingsOnly) startWifiScan();
+        else retrySabemos();
+#else
+        retrySabemos();
+#endif
+      }
     }
   }
 }

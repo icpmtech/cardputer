@@ -61,11 +61,25 @@ O ADV oferece um conector Grove HY2.0-4P e um conector de expansao EXT de 14 pin
 
 **Atencao:** o microSD interno usa SPI com SCK 40, MISO 39, MOSI 14 e CS 12. O pino CS 12 do cartao nao e o CS 5 apresentado no EXT. G8/G9 tambem servem o barramento I2C interno do teclado e da IMU; G11 e usado como interrupcao do teclado. Antes de partilhar sinais, confirme enderecos, inicializacao e compatibilidade eletrica.
 
+No OS Lite, o microSD usa o controlador SPI3, separado do controlador do ecra;
+o CS 5 do CAP e mantido inativo para nao disputar o MISO. Isto nao inicializa
+nem transmite pelo radio. Se a montagem falhar, confirme a insercao e teste um
+cartao FAT32; nao e necessario apagar ou formatar o cartao para fazer esta
+verificacao. A correcao requer teste no dispositivo.
+
 Os sinais GPIO do ESP32-S3 sao de 3,3 V. Um pino de alimentacao marcado 5V nao torna os sinais tolerantes a 5 V. Nao ligue saidas de 5 V diretamente a GPIOs. Desligue a alimentacao antes de cablar e confirme no manual a tensao, corrente, orientacao do conector e protecao necessaria.
 
 ## 4. Cardputer Mesh Kit, CAP LoRa 1262 e Meshtastic
 
 O Cardputer Mesh Kit combina o Cardputer ADV com o CAP LoRa-1262. Segundo o [guia oficial do Mesh Kit](https://docs.m5stack.com/en/guide/cardputer_mesh_kit/meshtastic), o CAP inclui tambem um recetor GNSS/GPS. Tanto o radio como o GPS pertencem ao CAP externo, nao ao ADV isolado. A app Meshtastic do projeto integra o core upstream `v2.7.26`, fixado no commit `54e0d8d0ab2ff56b3a9ce967e53f79e49af560fb`, e a variante oficial do Cardputer ADV. Essa inicializacao configura o radio SX1262 e o expansor PI4IOE5V6408 do CAP (endereco I2C `0x43`); nao ligue ou inicialize estes sinais por tentativa.
+
+Na variante Lite experimental, a app **GPS** (`9`) recebe NMEA a 115200 baud
+do TX do GPS do CAP no GPIO 15 do ADV, conforme o
+[mapa oficial do CAP LoRa-1262](https://docs.m5stack.com/en/cap/Cap_LoRa-1262).
+Mostra coordenadas apenas com uma posicao recente; sem dados ou sem fix, indica
+o estado em vez de inventar uma posicao. A leitura permanece local, sem gravar
+coordenadas. A rececao pode demorar e requer vista para o ceu. Ainda nao ha
+mapa OSM, rotas ou teste fisico da app.
 
 **Seguranca da antena:** instale a antena adequada antes de ligar ou alimentar o CAP. A M5Stack alerta que transmitir sem antena pode danificar o hardware. Siga o manual do CAP e as regras de radiofrequencia da sua regiao.
 
@@ -96,6 +110,9 @@ O dispositivo sincroniza a hora pela rede antes de validar o HTTPS. O leitor ver
 BLE e usado pelo core Meshtastic para a app mobile configurar regiao, canais e nos. Nao e Bluetooth Classic nem fornece acesso a Internet. Use apenas uma app e um dispositivo autorizados; ao iniciar Wi-Fi para Sabemos, BLE fica desligado ate ao reinicio seguinte.
 
 ### Wi-Fi CSI: experiencia de variacao do sinal
+
+O grafico circular e uma ilustracao da variacao global de CSI: nao e um mapa
+do espaco nem mostra a direcao, distancia ou identidade de objetos ou pessoas.
 
 A variante Lite experimental acrescenta uma app **Wi-Fi CSI**; a versao Lite
 publicada e a versao Meshtastic nao a incluem. O ESP32-S3 pode recolher

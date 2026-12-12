@@ -69,3 +69,47 @@ $csiNavTest = Join-Path $build 'csi_navigation_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao CSI.' }
 & $csiNavTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao CSI.' }
+
+$wifiSetupTest = Join-Path $build 'wifi_setup_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_WIFI_SETUP_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'wifi_setup_test.cpp') -o $wifiSetupTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar configuracao Wi-Fi.' }
+& $wifiSetupTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na configuracao Wi-Fi.' }
+
+$wifiLogTest = Join-Path $build 'wifi_diagnostics_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'wifi_diagnostics_test.cpp') `
+    (Join-Path $root 'CardputerOS\WifiDiagnostics.cpp') -o $wifiLogTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar diagnostico Wi-Fi.' }
+& $wifiLogTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no diagnostico Wi-Fi.' }
+
+$gpsTest = Join-Path $build 'gps_navigation_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_GPS_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'gps_navigation_test.cpp') -o $gpsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao GPS.' }
+& $gpsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao GPS.' }
+
+$gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlus\src'
+if (-not (Test-Path (Join-Path $gpsLibrary 'TinyGPS++.cpp'))) {
+    throw 'Compile primeiro cardputer-os-experimental para instalar TinyGPSPlus.'
+}
+$gpsNmeaTest = Join-Path $build 'gps_nmea_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 `
+    -I (Join-Path $PSScriptRoot 'fakes') -I $gpsLibrary `
+    (Join-Path $PSScriptRoot 'gps_nmea_test.cpp') `
+    (Join-Path $gpsLibrary 'TinyGPS++.cpp') -o $gpsNmeaTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste NMEA.' }
+& $gpsNmeaTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste NMEA.' }
+
+$sdBusTest = Join-Path $build 'sd_bus_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'sd_bus_test.cpp') -o $sdBusTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do barramento microSD.' }
+& $sdBusTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do barramento microSD.' }

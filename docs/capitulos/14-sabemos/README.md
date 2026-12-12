@@ -20,10 +20,29 @@ O Cardputer nao carrega a pagina HTML completa, nao executa JavaScript e nao apr
 
 1. Abra **Sabemos** no launcher com `5` ou as teclas de navegacao.
 2. Escreva o SSID da rede Wi-Fi e prima Enter.
-3. Escreva a palavra-passe. O ecra mostra asteriscos, nao o texto.
+3. Escreva a palavra-passe. No firmware normal o ecra mostra asteriscos.
 4. Aguarde a ligacao e a sincronizacao da hora; depois o leitor carrega o feed.
 
-As credenciais ficam apenas na RAM e desaparecem ao reiniciar. Nao sao escritas no microSD, em ficheiros de configuracao ou na flash. `C` permite configurar outra rede. Ao iniciar o Wi-Fi, o firmware desativa o BLE usado pelo Meshtastic; reinicie o Cardputer para voltar a usar a app mobile Meshtastic. A app mostra este aviso antes de iniciar a ligacao. Use uma rede autorizada e nao partilhe capturas do ecra durante a introducao de dados.
+O firmware agora configura o armazenamento Wi-Fi em RAM antes de ligar. As novas credenciais nao sao escritas no microSD ou na flash. Versoes anteriores podem ter guardado credenciais na flash; esta alteracao nao as apaga automaticamente. `C` permite configurar outra rede. Ao iniciar o Wi-Fi, o firmware com Meshtastic desativa o BLE usado pela app mobile; reinicie o Cardputer para voltar a usa-la. Use uma rede autorizada e nao partilhe capturas do ecra durante a introducao de dados.
+
+Na variante **Lite experimental**, pode tambem abrir **Definicoes** e premir
+`W` para procurar ate dez redes 2,4 GHz. W/S seleciona e Enter confirma; `R`
+repete a pesquisa e `M` permite inserir manualmente uma rede oculta. A
+palavra-passe comeca visivel para verificar a digitacao; `Tab` oculta ou mostra
+o texto. Nao partilhe o ecra enquanto estiver visivel. Uma ligacao feita
+em Definicoes nao depende da sincronizacao da hora ou do feed de noticias, e
+pode ser usada depois pela app Wi-Fi CSI. Esta nova interface ainda requer
+validacao fisica.
+
+No Lite experimental, cada tentativa concluida ou falha ao iniciar acrescenta uma linha a
+`/wifi-diagnostico.txt`, na raiz do microSD. O ecra mostra se o registo foi
+escrito ou se o cartao, a abertura ou a escrita falharam. O ficheiro contem
+apenas o resultado, tempos em milissegundos desde o arranque, estados do Wi-Fi
+e o ultimo codigo de desconexao recebido durante a tentativa: nao contem SSID,
+palavra-passe nem enderecos. `motivo=-1` significa que nao chegou um motivo;
+eventos atrasados podem referir-se a uma tentativa anterior e um codigo
+isolado nao comprova a causa. Pode ler o TXT no explorador microSD. A remocao
+do cartao durante a escrita pode causar perda de dados.
 
 O HTTPS valida o certificado do servidor com uma autoridade raiz configurada para o Sabemos. A hora e sincronizada pela rede antes da verificacao, porque o relogio do ESP32-S3 pode iniciar sem uma data valida. Se o site mudar de autoridade certificadora, a app deve indicar o erro; nao se deve contornar a verificacao TLS.
 

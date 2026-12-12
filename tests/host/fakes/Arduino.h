@@ -1,11 +1,48 @@
 #pragma once
 
 #include <cstdint>
+#include <cmath>
+#include <cstring>
+#include <map>
 #include <string>
 
+using byte = uint8_t;
+constexpr double TWO_PI = 6.283185307179586;
+template <typename T> inline T sq(T value) { return value * value; }
+#ifdef _WIN32
+inline char* stpcpy(char* destination, const char* source) {
+  std::strcpy(destination, source);
+  return destination + std::strlen(destination);
+}
+#endif
 inline uint32_t testMillis = 0;
 inline uint32_t millis() { return testMillis; }
 inline void delay(int) {}
+inline double radians(double value) { return value * 0.017453292519943295; }
+inline double degrees(double value) { return value * 57.29577951308232; }
+constexpr int OUTPUT = 1;
+constexpr int HIGH = 1;
+inline std::map<int, int> testPinModes;
+inline std::map<int, int> testPinValues;
+inline void pinMode(int pin, int mode) { testPinModes[pin] = mode; }
+inline void digitalWrite(int pin, int value) { testPinValues[pin] = value; }
+
+constexpr int SERIAL_8N1 = 0;
+struct TestGpsSerial {
+  std::string input;
+  size_t offset = 0;
+  int baud = 0;
+  int rx = -1;
+  int tx = -1;
+  bool active = false;
+  void begin(int rate, int, int rxPin, int txPin) {
+    baud = rate; rx = rxPin; tx = txPin; active = true;
+  }
+  void end() { active = false; }
+  bool available() const { return offset < input.size(); }
+  int read() { return available() ? input[offset++] : -1; }
+};
+inline TestGpsSerial Serial1;
 
 class String {
  public:
