@@ -107,7 +107,7 @@ O codigo upstream esta coberto pela [GPL-3.0](../../../LICENSE). O firmware inte
 
 A app **Sabemos** usa o Wi-Fi do ESP32-S3 para consultar `https://sabemos.app/rss.xml`. A interface e um leitor compacto de noticias: mostra ate oito titulos e permite abrir o resumo, a categoria e a fonte. Nao e um navegador geral, nao executa JavaScript e nao apresenta os artigos integrais. O feed e publicado pelo proprio site e pode mudar ou ficar indisponivel.
 
-Introduza SSID e palavra-passe com o teclado integrado, no proprio aparelho. A palavra-passe aparece mascarada; as duas credenciais ficam apenas na RAM, nao sao escritas no microSD nem em flash e desaparecem ao reiniciar. A tecla `C` permite reconfigurar a rede. Ao iniciar Wi-Fi, o BLE Meshtastic e desativado ate reiniciar; esta limitacao e indicada na interface. Use apenas uma rede autorizada.
+Introduza SSID e palavra-passe com o teclado integrado, no proprio aparelho. Na versao normal a palavra-passe aparece mascarada; no Lite experimental comeca visivel e `Tab` permite oculta-la. Nao partilhe o ecra enquanto a palavra-passe estiver visivel. As novas credenciais ficam apenas na RAM e desaparecem ao reiniciar; versoes anteriores podem ter guardado credenciais na flash. A tecla `C` permite reconfigurar a rede. Ao iniciar Wi-Fi, o BLE Meshtastic e desativado ate reiniciar; esta limitacao e indicada na interface. Use apenas uma rede autorizada.
 
 O dispositivo sincroniza a hora pela rede antes de validar o HTTPS. O leitor verifica o certificado do servidor com a raiz de confianca configurada para o Sabemos; nao desativa a verificacao TLS. A consulta decorre numa tarefa separada para que o ciclo principal continue a chamar `M5Cardputer.update()` e a ler o teclado. A interface indica a ligacao, a sincronizacao, a carga e os erros; Backspace cancela a tentativa de ligacao e `R` volta a tentar.
 
@@ -126,8 +126,9 @@ informacao de estado do canal (CSI) dos pacotes Wi-Fi recebidos. Alteracoes
 no ambiente podem afetar esse canal, mas interferencia, movimento da placa,
 mudancas na rede e ruido tambem podem alterar a leitura.
 
-1. Ligue-se a uma rede Wi-Fi **autorizada** pela app Sabemos e regresse ao
-   launcher. A app usa apenas amostras do ponto de acesso ligado.
+1. Ligue-se a uma rede Wi-Fi **autorizada** pela app Sabemos ou, no Lite
+   experimental, em **Definicoes** com `W`. Regresse ao launcher. A app CSI usa
+   apenas amostras do ponto de acesso ligado.
 2. Abra **Wi-Fi CSI** com `8`. O ecra mostra o SSID ligado, sinal RSSI em dBm
    e canal, sem guardar estes dados. Mantenha a placa e o espaco quietos durante
    pelo menos 10 segundos; sao necessarias pelo menos dez amostras validas e
@@ -138,11 +139,19 @@ mudancas na rede e ruido tambem podem alterar a leitura.
    alteracao do sinal. `C` recalibra e Backspace desativa a recolha e volta
    ao menu.
 
+O RSSI e a intensidade recebida do sinal Wi-Fi, em dBm; nao e uma medicao de
+distancia nem identifica objetos. Se o nome for longo, `~` indica que foi
+abreviado no ecra. A variacao CSI compara amostras com a calibracao e e uma
+medida diferente do RSSI.
+
 Se nao houver trafego ou nao chegarem amostras compativeis, a calibracao fica
 em espera; gere trafego na rede autorizada. Uma leitura antiga e assinalada
 como tal, e uma mudanca de ponto de acesso ou canal reinicia a calibracao.
-`R` reinicia o CSI ou tenta iniciar novamente se estiver indisponivel. A app nao guarda os dados
-no cartao. **Nao identifica objetos ou pessoas, nao mede distancia nem prova
+Se aparecer **Wi-Fi desligado**, volte a ligar em Definicoes; `R` reinicia o CSI
+ou tenta iniciar novamente se estiver indisponivel. **Dados indisponiveis** ou
+**Aguardar rede** indicam que nao foi possivel consultar a rede ligada; nao
+representam um sinal de zero. A app nao guarda os dados no cartao.
+**Nao identifica objetos ou pessoas, nao mede distancia nem prova
 presenca ou ausencia.** Os falsos alertas e falhas sao possiveis; nao utilize
 para seguranca, vigilancia ou decisoes criticas. O metodo e os limiares ainda
 nao foram validados no ADV fisico e exigem testes em cada ambiente.
