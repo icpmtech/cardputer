@@ -15,6 +15,7 @@ int main() {
   quote.dayLow = 338.17;
   quote.weekHigh52 = 360.83;
   quote.weekLow52 = 243.42;
+  quote.volume = 41328814;
   quote.closeCount = 4;
   quote.closes[0] = 354.88;
   quote.closes[1] = 356.27;
@@ -37,6 +38,7 @@ int main() {
   assert(std::fabs(restored.changePercent + 0.814) < 1e-3);
   assert(std::fabs(restored.dayHigh - 342.353) < 1e-3);
   assert(std::fabs(restored.weekHigh52 - 360.83) < 1e-3);
+  assert(std::fabs(restored.volume - 41328814) < 1.0);
   assert(restored.closeCount == 4);
   assert(std::fabs(restored.closes[0] - 354.88) < 1e-3);
   assert(std::fabs(restored.closes[3] - 338.65) < 1e-3);

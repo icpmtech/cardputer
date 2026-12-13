@@ -198,6 +198,8 @@ Na app **microSD**, `[D]` identifica pastas e `[F]` ficheiros; Enter abre pastas
 
 Compile com `platformio run -e cardputer-adv` ou `platformio run -e cardputer-os`. Os testes no computador usam um compilador C++17 `g++` no PATH: compile primeiro `cardputer-os-experimental` para instalar a dependencia TinyGPSPlus e execute `.\tests\host\run.ps1` no PowerShell. Pode indicar outro caminho para g++ com `-Cxx`. Os testes simulam o hardware, incluindo a navegacao das variantes; nao substituem um teste no ADV, uma ligacao real a Wi-Fi/BLE ou um teste autorizado por RF.
 
+Para rever visualmente os ecras da app Mercado sem hardware, execute `.\tests\host\Snapshot-Ui.ps1`: conduz a app por cenarios reais (pesquisa, resultados, cotacao a subir/descer, noticias, modo ao vivo, sem Wi-Fi, erro de rede) atraves do simulador de rede em `tests/host/market_network_fakes`, grava cada ecra em JSON e usa `scripts/Render-UiSnapshots.py` (requer Python com Pillow, ver `scripts/requirements-ui-snapshots.txt`) para gerar PNG e uma galeria `index.html` em `.pio/ui-snapshots/json/`.
+
 No dispositivo, abra Sensores sem cartao, confirme variacao dos eixos ao inclinar e rodar suavemente, observe a bateria com o interruptor em ON e use Backspace para regressar. Confirme tambem que Biblioteca e Sobre continuam acessiveis. Depois de recompilar, execute novamente o empacotador para atualizar a imagem de gravacao no Chrome.
 
 ## Referencias

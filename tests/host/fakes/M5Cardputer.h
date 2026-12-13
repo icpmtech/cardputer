@@ -1,8 +1,10 @@
 #pragma once
 
 #include <Arduino.h>
+#include <cstdint>
 #include <cstdio>
 #include <map>
+#include <string>
 #include <vector>
 
 constexpr int BLACK = 0;
@@ -18,39 +20,102 @@ struct TestDisplay {
     int radius;
     int color;
   };
+  // Registo estruturado de todas as operacoes de desenho, na ordem em que
+  // aconteceram, para uma ferramenta de captura poder reconstruir o ecra
+  // real (ver tests/host/ui_snapshot_tool.cpp). Nao substitui os campos
+  // acima: e so um registo adicional, nao destrutivo, dos mesmos eventos.
+  struct DrawOp {
+    enum Kind { FillScreen, Rect, RoundRect, Circle, Line, Text } kind;
+    int x = 0;
+    int y = 0;
+    int width = 0;
+    int height = 0;
+    int radius = 0;
+    int x2 = 0;
+    int y2 = 0;
+    uint32_t color = 0;
+    uint32_t bg = 0;
+    int font = 1;
+    int size = 1;
+    std::string text;
+  };
   std::map<int, std::string> lines;
   std::vector<RoundedRect> roundedRects;
   std::vector<RoundedRect> rects;
+  std::vector<DrawOp> ops;
   int circles = 0;
   int linesDrawn = 0;
   int y = 0;
+  int textX = 0;
+  uint32_t textColor = WHITE;
+  uint32_t textBgColor = BLACK;
+  int textFont = 1;
+  int textSize = 1;
   int rotation = 0;
   int brightness = 255;
   int width() const { return (rotation & 1) ? 135 : 240; }
   int height() const { return (rotation & 1) ? 240 : 135; }
-  void fillScreen(int) {
+  void fillScreen(int color) {
     lines.clear(); roundedRects.clear(); rects.clear(); circles = linesDrawn = 0;
+    ops.clear();
+    DrawOp op;
+    op.kind = DrawOp::FillScreen;
+    op.width = width();
+    op.height = height();
+    op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
   }
-  void drawCircle(int, int, int, int) { ++circles; }
-  void drawLine(int, int, int, int, int) { ++linesDrawn; }
+  void drawCircle(int cx, int cy, int radius, int color) {
+    ++circles;
+    DrawOp op;
+    op.kind = DrawOp::Circle;
+    op.x = cx; op.y = cy; op.radius = radius; op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
+  }
+  void drawLine(int x0, int y0, int x1, int y1, int color) {
+    ++linesDrawn;
+    DrawOp op;
+    op.kind = DrawOp::Line;
+    op.x = x0; op.y = y0; op.x2 = x1; op.y2 = y1; op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
+  }
   void fillRect(int x, int top, int width, int height, int color) {
     rects.push_back({x, top, width, height, 0, color});
     auto it = lines.lower_bound(top);
     while (it != lines.end() && it->first < top + height) it = lines.erase(it);
+    DrawOp op;
+    op.kind = DrawOp::Rect;
+    op.x = x; op.y = top; op.width = width; op.height = height;
+    op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
   }
   void fillRoundRect(int x, int top, int width, int height, int radius, int color) {
     roundedRects.push_back({x, top, width, height, radius, color});
+    DrawOp op;
+    op.kind = DrawOp::RoundRect;
+    op.x = x; op.y = top; op.width = width; op.height = height; op.radius = radius;
+    op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
   }
-  void setCursor(int, int row) { y = row; }
-  void setTextColor(int, int) {}
-  void setTextFont(int) {}
-  void setTextSize(int) {}
+  void setCursor(int col, int row) { y = row; textX = col; }
+  void setTextColor(int fg, int bg) { textColor = static_cast<uint32_t>(fg); textBgColor = static_cast<uint32_t>(bg); }
+  void setTextFont(int font) { textFont = font; }
+  void setTextSize(int size) { textSize = size; }
   void setRotation(int value) { rotation = value; }
   void setBrightness(int value) { brightness = value; }
-  void print(const char* text) { lines[y] += text; }
-  void print(char text) { lines[y] += text; }
+  void print(const char* text) {
+    lines[y] += text;
+    if (text && *text) {
+      DrawOp op;
+      op.kind = DrawOp::Text;
+      op.x = textX; op.y = y; op.color = textColor; op.bg = textBgColor;
+      op.font = textFont; op.size = textSize; op.text = text;
+      ops.push_back(op);
+    }
+  }
+  void print(char text) { const char buf[2] = {text, '\0'}; print(buf); }
   void print(const String& text) { print(text.c_str()); }
-  void write(unsigned char c) { lines[y] += static_cast<char>(c); }
+  void write(unsigned char c) { const char buf[2] = {static_cast<char>(c), '\0'}; print(buf); }
   template <class... Args>
   void printf(const char* format, Args... args) {
     char text[256];

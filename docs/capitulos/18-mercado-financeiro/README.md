@@ -78,9 +78,22 @@ desde que o novo modulo continue a preencher os mesmos tipos.
    pesquisa nao encontrar nada, Enter usa diretamente o texto escrito como
    simbolo.
 5. O ecra mostra o preco, a variacao percentual, o intervalo do dia, o
-   intervalo de 52 semanas e um grafico do fecho diario do ultimo mes.
+   intervalo de 52 semanas, o volume negociado (formatado de forma compacta,
+   por exemplo `41.3M`) e um grafico do fecho diario do ultimo mes.
    `N` alterna para ate seis titulos de noticias recentes do simbolo; `R`
-   atualiza a cotacao.
+   atualiza a cotacao; `L` liga ou desliga a atualizacao automatica
+   ("ao vivo").
+
+### Cotacao em tempo real ("ao vivo")
+
+Premir `L` no ecra de cotacao liga um modo de atualizacao automatica: a app
+volta a pedir so o preco (sem noticias) a cada 15 segundos, numa tarefa
+propria que nunca interfere com uma pesquisa ou atualizacao manual em
+curso. Enquanto ligado, aparece um indicador `AUTO Xs` com a contagem
+decrescente ate ao proximo pedido. Atualizar manualmente com `R` no mesmo
+simbolo mantem o modo ligado; escolher outro simbolo ou sair da app
+desliga-o sempre, para nunca ficar a pedir dados de um instrumento que ja
+nao esta visivel.
 
 Simbolos de indices costumam comecar por `^` (por exemplo `^GSPC`); a app
 aceita esse caracter na pesquisa e substitui-o por `_` apenas no nome do
@@ -126,6 +139,7 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
 | Resultados | Backspace | Voltar a pesquisa |
 | Cotacao | `N` | Alternar entre o grafico e as noticias |
 | Cotacao | `R` | Atualizar a cotacao e as noticias |
+| Cotacao | `L` | Ligar ou desligar a atualizacao automatica ("ao vivo") |
 | Cotacao | Backspace | Voltar a pesquisa |
 | Qualquer fase | `Fn`+Backspace | Voltar diretamente ao launcher |
 
@@ -173,7 +187,34 @@ de cobrir erros HTTP reais, respostas maiores do que o limite e a ausencia
 de Wi-Fi. Isto nao substitui o teste no Cardputer real, mas prova o
 comportamento do codigo sem depender dele.
 
-## 8. Exercicios
+## 8. Galeria visual de testes (UI/UX sem hardware)
+
+Para rever como cada ecra realmente fica desenhado sem precisar do
+Cardputer, `tests/host/ui_snapshot_tool.cpp` conduz a app Mercado, atraves
+do mesmo simulador de rede do ponto anterior, por dez cenarios reais:
+pesquisa vazia e com texto, resultados (com e sem correspondencia),
+cotacao a subir e a descer, noticias, modo ao vivo, sem Wi-Fi e um erro de
+rede real (`Falha HTTP: 404`). Cada ecra e gravado como uma lista ordenada
+de comandos de desenho (retangulos, linhas, texto com posicao e cor) num
+ficheiro JSON, sem depender de nenhuma biblioteca grafica.
+
+`scripts/Render-UiSnapshots.py` (usa a biblioteca Pillow, ver
+`scripts/requirements-ui-snapshots.txt`) converte esses JSON em imagens PNG
+ampliadas e numa galeria `index.html` para revisao rapida no browser.
+`tests\host\Snapshot-Ui.ps1` faz os dois passos de uma vez:
+
+```powershell
+.\tests\host\Snapshot-Ui.ps1
+```
+
+Isto gera `.pio\ui-snapshots\json\index.html` com as dez capturas. E a
+mesma tecnica que confirmou visualmente as duas correcoes deste capitulo:
+o preco mostra a cor certa consoante a variacao, o volume aparece
+formatado (`Vol: 52.2M`), o indicador `AUTO Xs` aparece com o modo ao vivo
+ligado, e um erro de rede real mostra o codigo HTTP exato em vez de uma
+mensagem generica.
+
+## 9. Exercicios
 
 **Basico:** explique porque `MarketJson` nao sabe nada sobre acoes ou
 simbolos, e porque isso facilita testa-lo sem uma ligacao a Internet.

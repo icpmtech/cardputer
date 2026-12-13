@@ -14,6 +14,7 @@ const char* CHART_JSON =
   "\"regularMarketPrice\":841420.0,\"regularMarketChangePercent\":-0.395,"
   "\"fiftyTwoWeekHigh\":894950.0,\"fiftyTwoWeekLow\":698000.0,"
   "\"regularMarketDayHigh\":846165.56,\"regularMarketDayLow\":841489.9,"
+  "\"regularMarketVolume\":123,"
   "\"longName\":\"Berkshire Hathaway Inc.\",\"shortName\":\"Berkshire Hathaway Inc.\"},"
   "\"timestamp\":[1,2,3,4,5],\"indicators\":{\"quote\":[{\"open\":[1,2,3,4,5],"
   "\"close\":[865565.0,866780.0,858317.0,844758.0,841420.0],\"volume\":[1,2,3,4,5],"
@@ -45,6 +46,7 @@ int main() {
   assert(std::fabs(quote.changePercent + 0.395) < 1e-9);
   assert(std::fabs(quote.weekHigh52 - 894950.0) < 1e-6);
   assert(std::fabs(quote.weekLow52 - 698000.0) < 1e-6);
+  assert(std::fabs(quote.volume - 123.0) < 1e-6);
   assert(quote.closeCount == 5);
   assert(std::fabs(quote.closes[0] - 865565.0) < 1e-6);
   assert(std::fabs(quote.closes[4] - 841420.0) < 1e-6);

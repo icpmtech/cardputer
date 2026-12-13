@@ -172,3 +172,11 @@ $marketNavTest = Join-Path $build 'market_navigation_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao do Mercado.' }
 & $marketNavTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao do Mercado.' }
+
+$marketLiveTest = Join-Path $build 'market_live_device_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 `
+    -I (Join-Path $PSScriptRoot 'market_network_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'market_live_device_test.cpp') -o $marketLiveTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o simulador do modo ao vivo do Mercado.' }
+& $marketLiveTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no simulador do modo ao vivo do Mercado.' }

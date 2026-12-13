@@ -90,7 +90,7 @@ void marketSearchTask(void*) {
   // poucos KB e dois HTTPS sequenciais (abaixo, na tarefa de detalhe)
   // ja deixam pouca folga.
   static SearchResult localResults[MAX_SEARCH_RESULTS];
-  std::memset(localResults, 0, sizeof(localResults));
+  for (SearchResult& r : localResults) r = SearchResult{};
   size_t localCount = 0;
   char localError[80] = {};
   bool succeeded = false;
@@ -122,7 +122,7 @@ void marketDetailTask(void*) {
   static Quote localQuote;
   static Sabemos::SabemosItem localNews[Sabemos::MAX_SABEMOS_ITEMS];
   localQuote = Quote{};
-  std::memset(localNews, 0, sizeof(localNews));
+  for (Sabemos::SabemosItem& item : localNews) item = Sabemos::SabemosItem{};
   size_t localNewsCount = 0;
   char localError[80] = {};
   bool succeeded = false;
