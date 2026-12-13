@@ -20,7 +20,7 @@ LogResult record(Outcome outcome, uint32_t started, uint32_t elapsed,
     result, static_cast<unsigned long>(started), static_cast<unsigned long>(elapsed),
     beginStatus, finalStatus, disconnectReason);
   if (length <= 0 || static_cast<size_t>(length) >= sizeof(line)) return LogResult::WriteFailed;
-  if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), 25000000) || SD.cardType() == CARD_NONE) {
+  if (!SdBus::mount()) {
     return LogResult::NoCard;
   }
   File log = SD.open("/wifi-diagnostico.txt", FILE_APPEND);

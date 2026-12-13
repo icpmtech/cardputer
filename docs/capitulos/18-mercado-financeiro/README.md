@@ -74,7 +74,7 @@ desde que o novo modulo continue a preencher os mesmos tipos.
 2. Abra **Mercado** com `M` no launcher.
 3. Escreva um nome de empresa ou um simbolo (por exemplo `AAPL`) e prima
    Enter.
-4. Escolha um resultado com `W`/`S` ou `Fn`+setas e prima Enter. Se a
+4. Escolha um resultado com as setas cima/baixo e prima Enter. Se a
    pesquisa nao encontrar nada, Enter usa diretamente o texto escrito como
    simbolo.
 5. O ecra mostra o preco, a variacao percentual, o intervalo do dia, o
@@ -134,7 +134,7 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
 | Pesquisa | Letras e numeros | Escrever o nome ou simbolo |
 | Pesquisa | Enter | Procurar |
 | Pesquisa | Backspace | Apagar um caracter; sem texto, volta ao menu |
-| Resultados | `W`/`S` ou `Fn`+setas | Mover a selecao |
+| Resultados | Setas cima/baixo | Mover a selecao |
 | Resultados | Enter | Abrir a cotacao do resultado selecionado |
 | Resultados | Backspace | Voltar a pesquisa |
 | Cotacao | `N` | Alternar entre o grafico e as noticias |
@@ -229,15 +229,21 @@ Mercado) sem hardware:
 
 ```powershell
 .\tests\host\Build-Emulator.ps1
+node tests\host\emulator_storage_test.js
 node tools\emulador\server.js
 # depois abra http://localhost:4180/
 ```
 
 O Wi-Fi simulado (`tests/host/emulator_fakes/`) liga-se de imediato com
-quaisquer credenciais e responde com dados reais para AAPL, MSFT, GOOGL e
+quaisquer credenciais e responde com dados de demonstracao para AAPL, MSFT, GOOGL e
 BRK-A (e para o feed do Sabemos), para poder percorrer o launcher inteiro,
 ligar-se ao Wi-Fi pela app Sabemos, abrir o Mercado e chegar ao grafico tal
 como ficaria no aparelho.
+
+O microSD simulado existe apenas na memoria do processo: contem `/books`
+com dois textos de exemplo, incluindo um com varias paginas. As alteracoes
+simuladas perdem-se ao reiniciar e nao modificam o microSD fisico nem
+ficheiros do computador.
 
 A imagem do aparelho e uma ilustracao propria (nao uma fotografia oficial),
 conferida com fotografias do produto e com o desenho mecanico oficial
@@ -250,10 +256,10 @@ firmware oficial M5Stack (`keyboard.cpp`): a 1a fila tem `` ` `` e
 Backspace, a 2a `Tab` e `\`, a 3a `Fn`/`Aa` e Enter, a 4a `Ctrl`/`Opt`/`Alt`
 e a barra de espaco. Cada tecla mostra as legendas impressas no aparelho: o
 simbolo com Shift em cima (por exemplo `!` sobre `1`) e o carácter normal
-em baixo. As setas nao tem teclas proprias: com `Fn` ativo, `;` (cima),
-`.` (baixo), `,` (esquerda) e `/` (direita). Todas as teclas sao clicaveis e
-enviam a mesma tecla ao firmware, com destaque visual ao passar o rato ou
-premir.
+em baixo. As setas nao tem teclas proprias: neste OS, `;` (cima),
+`.` (baixo), `,` (esquerda) e `/` (direita) navegam sem Fn. Fora da app
+Teclado, estas teclas e os seus simbolos com Shift nao inserem pontuacao.
+As teclas no ecra enviam as setas diretamente e reagem ao rato.
 
 Os modificadores `Ctrl`, `Opt`, `Aa` (shift), `Alt` e `Fn` funcionam a
 serio e sao de uso unico: clicar liga-os para a proxima tecla e desligam-se
@@ -265,12 +271,10 @@ mas o protocolo do emulador (`Keyboard_Class::KeysState`) nao tem campo
 "esc"; por isso a tecla `` ` `` envia apenas o caractere.
 
 
-Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra simulado
-muito ampliado (ate ecra inteiro do monitor, via API Fullscreen do
-browser, com a imagem do aparelho corretamente alinhada e escalada), para
-uma leitura clara mesmo a distancia; em ecra inteiro, um botao "Sair do
-ecra inteiro" fica sempre visivel no canto, porque o resto da pagina
-deixa de estar acessivel enquanto esse modo estiver ligado.
+**Ecra grande** amplia apenas o ecra simulado; **Ecra inteiro** amplia a
+imagem do aparelho e o teclado, mantendo a proporcao tanto na vertical
+como na horizontal. Ambos podem usar a API Fullscreen do browser. No
+modo de aparelho inteiro, o botao "Sair do ecra inteiro" fica visivel.
 
 ## 9. Exercicios
 

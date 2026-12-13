@@ -53,9 +53,9 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
   box-sizing: border-box;
 }
 .device-wrap:fullscreen .device-frame {
-  width: auto;
-  height: 100%;
-  max-width: 100%;
+  flex: none;
+  width: min(96vw, 144vh);
+  height: auto;
 }
 /* Botao para sair do ecra inteiro: so existe visualmente (e so recebe
    cliques) quando ".device-wrap" esta mesmo em ecra inteiro, ja que o
@@ -174,7 +174,7 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
 
 .panel {
   flex: 1;
-  min-width: 22rem;
+  min-width: min(22rem, 100%);
   max-width: 34rem;
 }
 .status {
@@ -264,4 +264,67 @@ button.danger:hover { background: #3a1e1e; }
   font-size: 0.78rem;
   color: #8f9aa8;
   white-space: pre-wrap;
+}
+
+/* ---- Fonte do ecra e espelho do aparelho real ---- */
+.source-row .source-btn.active { background: var(--accent); color: #1c1d20; border-color: var(--accent); }
+.check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: #c4c8ce; margin: 0.2rem 0; }
+select {
+  background: #22252b; color: #e8e8e8; border: 1px solid #3a3f47; border-radius: 6px;
+  padding: 0.35rem 0.5rem; font: inherit; font-size: 0.85rem;
+}
+.device-section { margin-top: 2.5rem; border-top: 1px solid #2a2d33; padding-top: 1rem; }
+.section-title { font-size: 1.15rem; text-transform: none; letter-spacing: 0; color: #e8e8e8; }
+.section-title small { font-weight: normal; color: #9aa0a8; font-size: 0.8rem; }
+.device-grid { display: grid; grid-template-columns: minmax(0, 46rem) minmax(20rem, 1fr); gap: 2rem; }
+@media (max-width: 1100px) { .device-grid { grid-template-columns: 1fr; } }
+.device-connect select { min-width: 14rem; }
+.mirror-screen {
+  position: relative; background: #000; border: 2px solid #2a2d33; border-radius: 8px;
+  aspect-ratio: 240 / 135; margin: 0.5rem 0; outline: none; cursor: text;
+}
+.mirror-screen:focus { border-color: var(--accent); }
+.mirror-screen.stale { border-color: #7a2d2d; }
+#deviceCanvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; border-radius: 6px; }
+.mirror-placeholder {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  text-align: center; color: #8a9098; font-size: 0.95rem; line-height: 1.5;
+}
+.mirror-placeholder[hidden] { display: none; }
+.device-stats {
+  display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 1rem; margin: 0.8rem 0 0;
+  font-size: 0.85rem; font-variant-numeric: tabular-nums;
+}
+.device-stats dt { color: #9aa0a8; }
+.device-stats dd { margin: 0; }
+.device-stats dd.warn { color: #f0c36a; }
+.device-stats dd.error { color: #ff8f8f; }
+.issues-header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.issues-header h2 { margin-bottom: 0.3rem; }
+.log-filters { margin: 0; align-items: center; }
+.issue-list { list-style: none; margin: 0; padding: 0; max-height: 16rem; overflow: auto; }
+.issue-list li {
+  border-left: 3px solid #f0c36a; background: #1a1c21; padding: 0.4rem 0.6rem; margin-bottom: 0.35rem;
+  border-radius: 0 6px 6px 0; font-size: 0.85rem;
+}
+.issue-list li.error { border-left-color: #ff6b6b; }
+.issue-list li.empty { border-left-color: #3a3f47; color: #8a9098; }
+.issue-meta { color: #9aa0a8; font-size: 0.75rem; }
+.issue-list details pre { white-space: pre-wrap; font-size: 0.75rem; color: #c4c8ce; margin: 0.3rem 0 0; }
+.badge.error { background: #4d1e1e; color: #ff8f8f; }
+.device-log {
+  background: #0b0c0f; border: 1px solid #2a2d33; border-radius: 6px; height: 22rem; overflow: auto;
+  font-family: Consolas, monospace; font-size: 0.78rem; padding: 0.4rem 0.6rem;
+}
+.device-log div { white-space: pre-wrap; word-break: break-word; }
+.device-log .lv-error { color: #ff8f8f; }
+.device-log .lv-warn { color: #f0c36a; }
+.device-log .lv-info { color: #8fd3ff; }
+.device-log .lv-event { color: #b49cff; }
+.device-log .lv-debug, .device-log .lv-raw { color: #6f7780; }
+.device-log .lv-emu { color: #8fe3a3; }
+.device-log .ts { color: #565d66; margin-right: 0.5rem; }
+.debug-panel {
+  background: #0b0c0f; border: 1px dashed #3a3f47; border-radius: 6px; padding: 0.5rem; font-size: 0.75rem;
+  margin-top: 0.5rem; max-height: 12rem; overflow: auto;
 }

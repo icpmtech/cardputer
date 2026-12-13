@@ -26,6 +26,7 @@
 #include "../../CardputerOS/Sabemos.h"
 #include "../../CardputerOS/Sensors.h"
 #include <M5Cardputer.h>
+#include <SD.h>
 #include <WiFi.h>
 
 void setup();
@@ -198,6 +199,16 @@ int main() {
   // ligacao (instantanea, com quaisquer credenciais) atraves da app
   // Sabemos ou de "Mercado" + Enter quando ainda sem rede.
   wifiStatus = WL_DISCONNECTED;
+  SD.present = true;
+  SD.add("/", true);
+  SD.add("/books", true);
+  SD.add("/books/bem-vindo.txt", false,
+         "Bem-vindo ao Cardputer OS.\nEste livro existe apenas no emulador.\n");
+  std::string example;
+  for (int i = 1; i <= 25; ++i) {
+    example += "Linha " + std::to_string(i) + ": exemplo de leitura.\n";
+  }
+  SD.add("/books/exemplo.txt", false, example);
   setup();
   printState();
 

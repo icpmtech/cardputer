@@ -11,7 +11,6 @@ namespace CardputerOS {
 namespace MarketCache {
 namespace {
 constexpr size_t BUFFER_CAPACITY = 900;
-constexpr uint32_t SD_CLOCK_HZ = 25000000;
 }
 
 void buildPath(const char* ticker, char* path, size_t capacity) {
@@ -30,7 +29,7 @@ void buildPath(const char* ticker, char* path, size_t capacity) {
 bool save(const char* ticker, const Market::Quote& quote) {
   char path[32];
   buildPath(ticker, path, sizeof(path));
-  if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), SD_CLOCK_HZ) || SD.cardType() == CARD_NONE) {
+  if (!SdBus::mount()) {
     return false;
   }
   File file = SD.open(path, FILE_WRITE);
@@ -47,9 +46,11 @@ bool save(const char* ticker, const Market::Quote& quote) {
 bool load(const char* ticker, Market::Quote& quote) {
   char path[32];
   buildPath(ticker, path, sizeof(path));
-  if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), SD_CLOCK_HZ) || SD.cardType() == CARD_NONE) {
+  if (!SdBus::mount()) {
     return false;
   }
+  // Sem cache ainda: evita o erro do ESP-IDF ao abrir um ficheiro inexistente.
+  if (!SD.exists(path)) return false;
   File file = SD.open(path, FILE_READ);
   if (!file || file.isDirectory()) return false;
   char buffer[BUFFER_CAPACITY];

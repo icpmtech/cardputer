@@ -8,6 +8,8 @@ int main() {
   using namespace CardputerOS::WifiDiagnostics;
   assert(record(Outcome::Timeout, 100, 20000, 0, 6, 202) == LogResult::NoCard);
   SD.present = true;
+  // Depois de uma falha, o SdBus espera antes de tentar montar de novo.
+  testMillis += 20000;
   SD.failAppendOpen = true;
   assert(record(Outcome::Timeout, 100, 20000, 0, 6, 202) == LogResult::OpenFailed);
   SD.failAppendOpen = false;

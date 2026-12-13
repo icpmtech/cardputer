@@ -26,7 +26,7 @@ O Cardputer nao carrega a pagina HTML completa, nao executa JavaScript e nao apr
 O firmware agora configura o armazenamento Wi-Fi em RAM antes de ligar. As novas credenciais nao sao escritas no microSD ou na flash. Versoes anteriores podem ter guardado credenciais na flash; esta alteracao nao as apaga automaticamente. `C` permite configurar outra rede. Ao iniciar o Wi-Fi, o firmware com Meshtastic desativa o BLE usado pela app mobile; reinicie o Cardputer para voltar a usa-la. Use uma rede autorizada e nao partilhe capturas do ecra durante a introducao de dados.
 
 Na variante **Lite experimental**, pode tambem abrir **Definicoes** e premir
-`W` para procurar ate dez redes 2,4 GHz. W/S seleciona e Enter confirma; `R`
+`W` para procurar ate dez redes 2,4 GHz. As setas cima/baixo selecionam e Enter confirma; `R`
 repete a pesquisa e `M` permite inserir manualmente uma rede oculta. A
 palavra-passe comeca visivel para verificar a digitacao; `Tab` oculta ou mostra
 o texto. Nao partilhe o ecra enquanto estiver visivel. Uma ligacao feita

@@ -9,5 +9,8 @@ struct TestSPI {
   }
 };
 using SPIClass = TestSPI;
+// Numeracao dos controladores do ESP32-S3: FSPI = SPI2, HSPI = SPI3 (o do
+// ecra do Cardputer ADV no M5GFX).
+constexpr int FSPI = 2;
 constexpr int HSPI = 3;
 inline TestSPI SPI;

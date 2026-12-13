@@ -1,5 +1,6 @@
 #pragma once
 #include "MarketTypes.h"
+#include "SabemosFeed.h"
 #include "Navigation.h"
 #include <M5Cardputer.h>
 
@@ -15,5 +16,10 @@ void close();
 void processMarketKeys(const Keyboard_Class::KeysState& keys);
 void handleDirection(Direction direction);
 void update();
+#ifndef ARDUINO
+// Apenas para testes no PC: mostra o detalhe com uma cotacao e noticias dadas.
+void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testNews,
+                       size_t testNewsCount);
+#endif
 }
 }

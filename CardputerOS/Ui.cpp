@@ -1,4 +1,5 @@
 #include "Ui.h"
+#include <cstring>
 #include <M5Cardputer.h>
 
 namespace CardputerOS {
@@ -11,10 +12,17 @@ void frame(const char* title, const char* footer) {
   display.setTextColor(UI_TEXT, UI_SURFACE);
   display.setCursor(3, 3);
   display.print(title);
-  display.fillRoundRect(4, display.height() - 18, display.width() - 8, 15, 7,
-                        UI_TASKBAR);
+  // Barra inferior: o texto (8 px) fica centrado na vertical e na
+  // horizontal dentro da barra arredondada (15 px), sem passar das bordas.
+  const int barX = 4;
+  const int barY = display.height() - 18;
+  const int barWidth = display.width() - 8;
+  const int barHeight = 15;
+  display.fillRoundRect(barX, barY, barWidth, barHeight, 7, UI_TASKBAR);
   display.setTextColor(UI_TEXT, UI_TASKBAR);
-  display.setCursor(3, display.height() - 9);
+  const int textWidth = static_cast<int>(std::strlen(footer)) * 6;
+  const int textX = textWidth < barWidth - 12 ? barX + (barWidth - textWidth) / 2 : barX + 6;
+  display.setCursor(textX, barY + (barHeight - 8) / 2);
   display.print(footer);
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
 }

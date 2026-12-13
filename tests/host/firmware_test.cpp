@@ -341,7 +341,7 @@ void testAppNavigation() {
   assert(rowContains(46, "0.250") && rowContains(46, "2.00"));
   assert(rowContains(84, "3900 mV"));
   assert(rowContains(107, "Microfone MEMS") && rowContains(107, "inativo"));
-  assert(rowContains(126, "BACKSPACE"));
+  assert(rowContains(120, "BACKSPACE"));
   CardputerOS::handleBack();
   testMillis = 5000;
   updateSensors();
@@ -360,7 +360,7 @@ void testSamplingSchedule() {
   testMillis = 300;
   updateSensors();
   assert(M5.Imu.calls == 2 && M5.Power.voltageCalls == 1);
-  assert(rowContains(126, "BACKSPACE"));
+  assert(rowContains(120, "BACKSPACE"));
   testMillis = 1099;
   updateSensors();
   assert(M5.Power.voltageCalls == 1);
@@ -451,7 +451,7 @@ void testReaderRegression() {
 void testExplorerAndSettings() {
   reset();
   CardputerOS::handleKey('7');
-  assert(screen == Screen::Explorer && rowContains(105, "Falha no microSD"));
+  assert(screen == Screen::Explorer && rowContains(105, "microSD nao responde"));
   SD.present = true;
   SD.add("/", true);
   SD.add("/pasta", true);
@@ -503,7 +503,7 @@ void testExplorerLimits() {
   assert(rowContains(105, "primeiros 40"));
   SD.present = false;
   CardputerOS::handleKey('r');
-  assert(explorerCount == 0 && rowContains(105, "Falha no microSD"));
+  assert(explorerCount == 0 && rowContains(105, "microSD nao responde"));
   CardputerOS::handleEnter();
   assert(screen == Screen::Explorer);
 

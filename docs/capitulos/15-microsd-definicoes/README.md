@@ -26,15 +26,15 @@ O firmware abre os ficheiros apenas para leitura: nao escreve, apaga nem formata
 
 ## 2. Escolher uma app e navegar
 
-O launcher tem duas paginas de cartoes, cada um com nome e icone. Na primeira pagina use W/S/A/D; Q ou E troca de pagina. Na segunda pagina, A/D escolhe **microSD** ou **Definicoes**. Tambem pode premir `7` ou `8` diretamente no menu.
+O launcher tem duas paginas de cartoes, cada um com nome e icone. Use as setas para escolher um cartao; Q ou E troca de pagina. Tambem pode usar os atalhos numericos no menu.
 
 | Tecla | Na app microSD |
 | --- | --- |
-| W / S | Escolher um item |
+| Setas cima / baixo | Escolher um item |
 | Enter | Entrar numa pasta ou abrir um TXT |
 | Backspace | Subir uma pasta; na raiz, voltar ao menu |
 | R | Remontar o cartao e atualizar a pasta atual |
-| A / D | Recuar / avancar paginas de um TXT aberto |
+| Setas esquerda / direita | Recuar / avancar paginas de um TXT aberto |
 
 `[D]` marca uma pasta e `[F]` um ficheiro. Depois de ler um TXT, Backspace regressa a pasta em que estava. O ecra abrevia nomes longos, mas o caminho completo e usado para abrir. Cada pasta mostra ate 40 itens na ordem devolvida pelo cartao; se houver mais, surge um aviso. O caminho completo tem limite de 240 bytes.
 
@@ -42,7 +42,7 @@ O leitor partilha os limites da Biblioteca: ate 2048 paginas por abertura e text
 
 ## 3. Definicoes
 
-Abra **Definicoes** com `8` e use A/D para ajustar o brilho entre 25% e 100%, em passos de 25%. Backspace volta ao menu. A escolha permanece enquanto o firmware estiver ligado, mas nao e guardada no cartao nem na flash: ao reiniciar volta a 100%.
+Abra **Definicoes** e use as setas esquerda/direita para ajustar o brilho entre 25% e 100%, em passos de 25%. Backspace volta ao menu. A escolha permanece enquanto o firmware estiver ligado, mas nao e guardada no cartao nem na flash: ao reiniciar volta a 100%.
 
 ## 4. Percurso dos dados
 

@@ -34,6 +34,8 @@ int main() {
   assert(!MarketCache::load("AAPL", missing));
 
   SD.present = true;
+  // Depois de uma falha, o SdBus espera antes de tentar montar de novo.
+  testMillis += 20000;
   assert(MarketCache::save("AAPL", quote));
   Market::Quote loaded;
   assert(MarketCache::load("AAPL", loaded));

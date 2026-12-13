@@ -22,6 +22,12 @@
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
 #include "Market.h"
 #endif
+#ifdef CARDPUTER_DEBUG_MIRROR
+#include "DebugMirror.h"
+#define CPOS_STAGE(n) (cpos_stage = (n))
+#else
+#define CPOS_STAGE(n) ((void)0)
+#endif
 #include "BoardPins.h"
 #include "SdBus.h"
 #include <M5Cardputer.h>
@@ -230,34 +236,64 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 }
 
 void setup() {
+  CPOS_STAGE(1);
   auto config = M5.config();
   config.internal_imu = true;
   config.external_imu = false;
+#ifdef ESP_PLATFORM
+  // Com ARDUINO_USB_MODE=1 (USB-Serial-JTAG) o core nao chama Serial.begin()
+  // e o M5Unified so o faz com serial_baudrate != 0 (por omissao e 0): sem
+  // isto, todos os registos pela USB eram descartados e nada era lido.
+  config.serial_baudrate = 115200;
+#endif
   M5Cardputer.begin(config, true);
+  CPOS_STAGE(2);
   M5Cardputer.Display.setRotation(0);
   M5Cardputer.Display.setBrightness(255);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
+#ifdef CARDPUTER_DEBUG_MIRROR
+  CPOS_STAGE(3);
+  CardputerOS::DebugMirror::begin();
+  CPOS_STAGE(4);
+  Serial.println("[I] arranque: espelho pronto");
+#endif
   CardputerOS::SdBus::begin();
+  CPOS_STAGE(5);
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::begin();
 #endif
   CardputerOS::Launcher::drawMenu();
+  CPOS_STAGE(6);
+#ifdef CARDPUTER_DEBUG_MIRROR
+  Serial.println("[I] arranque: menu desenhado");
+#endif
 }
 
 void loop() {
   using namespace CardputerOS;
+  CPOS_STAGE(10);
+#ifdef CARDPUTER_DEBUG_MIRROR
+  ++cpos_loops;
+#endif
   M5Cardputer.update();
+  CPOS_STAGE(11);
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::update();
 #endif
   if (M5Cardputer.Keyboard.isChange()) {
     const bool pressed = M5Cardputer.Keyboard.isPressed();
     Keyboard_Class::KeysState keys = M5Cardputer.Keyboard.keysState();
+#ifdef CARDPUTER_DEBUG_MIRROR
+    DebugMirror::notifyKeys(keys, pressed);
+#endif
     processKeys(keys, pressed);
   }
+  CPOS_STAGE(12);
   Sensors::updateSensors();
+  CPOS_STAGE(13);
   Sabemos::updateSabemos();
+  CPOS_STAGE(14);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   if (currentScreen() == Screen::WifiCsi) WifiCsi::update();
 #endif
@@ -273,5 +309,10 @@ void loop() {
 #ifndef CARDPUTER_OS_NO_MESH
   MeshUi::update();
 #endif
+#ifdef CARDPUTER_DEBUG_MIRROR
+  CPOS_STAGE(15);
+  DebugMirror::update();
+#endif
+  CPOS_STAGE(16);
   delay(10);
 }

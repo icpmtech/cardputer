@@ -31,6 +31,12 @@
         <span id="wifiBadge" class="badge">Wi-Fi: ?</span>
       </div>
       <div class="controls">
+        <h2>Fonte do ecra</h2>
+        <div class="row source-row" role="radiogroup" aria-label="Fonte do ecra">
+          <button id="sourceEmulatorBtn" class="source-btn active" data-source="emulator">Emulador</button>
+          <button id="sourceDeviceBtn" class="source-btn" data-source="device">Dispositivo real</button>
+        </div>
+        <label class="check"><input type="checkbox" id="keysBothCheck"> Enviar teclas para os dois (comparar)</label>
         <h2>Visualizacao</h2>
         <div class="row">
           <button id="bigScreenBtn">Ecra grande</button>
@@ -79,6 +85,64 @@
       </div>
     </div>
   </div>
+
+  <section class="device-section" aria-labelledby="deviceTitle">
+    <h2 id="deviceTitle" class="section-title">Dispositivo real <small>(espelho por USB, firmware cardputer-os-debug)</small></h2>
+    <div class="device-grid">
+      <div class="device-mirror">
+        <div class="device-connect row">
+          <select id="portSelect" aria-label="Porta serie"><option value="">(sem portas)</option></select>
+          <button id="refreshPortsBtn" title="Procurar portas serie">&#8635;</button>
+          <button id="connectBtn">Ligar</button>
+          <button id="connectResetBtn" title="Abre a porta sem reiniciar (no Windows pode deixar o aparelho no bootloader)">Ligar sem reiniciar</button>
+          <button id="disconnectBtn" class="danger">Desligar</button>
+          <button id="bootloaderBtn" title="Reinicia a aplicacao pelo esptool e volta a ligar (ecra parado, sem registos)">Recuperar</button>
+        </div>
+        <div class="mirror-screen" id="mirrorScreen" tabindex="0" title="Clique e escreva para enviar teclas ao aparelho">
+          <canvas id="deviceCanvas" width="720" height="405"></canvas>
+          <div id="mirrorPlaceholder" class="mirror-placeholder">Sem imagem do aparelho.<br>Ligue a porta USB e faca flash de <code>cardputer-os-debug</code>.</div>
+        </div>
+        <div class="row">
+          <button id="mirrorToggleBtn">Pausar espelho</button>
+          <button id="fullFrameBtn">Imagem completa</button>
+          <button id="snapshotBtn">Guardar PNG</button>
+          <button id="resetDeviceBtn" class="danger">Reiniciar aparelho</button>
+        </div>
+        <dl class="device-stats" id="deviceStats">
+          <dt>Ligacao</dt><dd id="statLink">desligado</dd>
+          <dt>Ecra</dt><dd id="statScreen">-</dd>
+          <dt>Ligado ha</dt><dd id="statUptime">-</dd>
+          <dt>Memoria livre</dt><dd id="statHeap">-</dd>
+          <dt>Minimo / maior bloco</dt><dd id="statMinHeap">-</dd>
+          <dt>Ciclo (medio / max)</dt><dd id="statLoop">-</dd>
+          <dt>Imagens</dt><dd id="statFrames">-</dd>
+          <dt>Arranque</dt><dd id="statBoot">-</dd>
+        </dl>
+      </div>
+      <div class="device-diagnostics">
+        <div class="issues-header">
+          <h2>Erros detetados <span id="issueCount" class="badge">0</span></h2>
+          <button id="clearIssuesBtn">Limpar</button>
+        </div>
+        <ul id="issueList" class="issue-list"><li class="empty">Nenhum erro detetado.</li></ul>
+        <div class="issues-header">
+          <h2>Registos do aparelho</h2>
+          <div class="row log-filters">
+            <label class="check"><input type="checkbox" id="debugModeCheck"> Modo debug</label>
+            <select id="logFilter" aria-label="Filtrar registos">
+              <option value="all">Todos</option>
+              <option value="problems">So erros e avisos</option>
+              <option value="events">Eventos</option>
+            </select>
+            <button id="downloadLogBtn">Exportar</button>
+            <button id="clearLogBtn">Limpar</button>
+          </div>
+        </div>
+        <div id="deviceLog" class="device-log" aria-live="polite"></div>
+        <pre id="debugPanel" class="debug-panel" hidden></pre>
+      </div>
+    </div>
+  </section>
   <div id="bigScreenOverlay" class="big-screen-overlay" tabindex="0" hidden>
     <div class="big-screen-bar">
       <span id="bigScreenName">-</span>
@@ -89,7 +153,7 @@
     <canvas id="bigScreenCanvas" width="960" height="540"></canvas>
     <p class="big-screen-hint">
       Escreva diretamente (teclado fisico) ou use os botoes da pagina por
-      detras. Setas = Fn+setas do Cardputer; Enter/Backspace tal como no
+      detras. Use as setas para navegar; Enter/Backspace tal como no
       aparelho.
     </p>
   </div>

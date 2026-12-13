@@ -4,6 +4,8 @@
 #include "SabemosFeed.h"
 #include "Navigation.h"
 #include "Ui.h"
+#include "DebugLog.h"
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -38,6 +40,15 @@ bool liveMode = false;
 uint32_t lastLiveFetch = 0;
 Sabemos::SabemosItem news[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t newsCount = 0;
+// Noticias como lista navegavel: setas escolhem, ENTER abre o artigo
+// (titulo completo, fonte e resumo com rolagem), BACKSPACE volta atras.
+constexpr size_t NEWS_VISIBLE_ROWS = 7;
+constexpr int NEWS_ARTICLE_ROWS = 6;
+size_t selectedNews = 0;
+size_t newsListTop = 0;
+bool newsArticleOpen = false;
+size_t newsArticleScroll = 0;
+bool newsFailed = false;
 char errorText[80] = {};
 char activeTicker[TICKER_CAPACITY] = {};
 
@@ -53,6 +64,7 @@ size_t pendingResultCount = 0;
 Quote pendingQuote;
 Sabemos::SabemosItem pendingNews[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t pendingNewsCount = 0;
+bool pendingNewsFailed = false;
 
 // Atualizacao automatica: estado proprio, separado do da pesquisa/detalhe
 // manual, para o relogio periodico nunca interferir com um pedido manual
@@ -101,6 +113,7 @@ void marketSearchTask(void*) {
     succeeded = true;
   } else {
     MarketApi::formatMessage(error, httpStatus, localError, sizeof(localError));
+    CPOS_LOGE("mercado", "pesquisa falhou: %s", localError);
   }
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
@@ -124,6 +137,7 @@ void marketDetailTask(void*) {
   localQuote = Quote{};
   for (Sabemos::SabemosItem& item : localNews) item = Sabemos::SabemosItem{};
   size_t localNewsCount = 0;
+  bool localNewsFailed = false;
   char localError[80] = {};
   bool succeeded = false;
   int httpStatus = 0;
@@ -132,16 +146,24 @@ void marketDetailTask(void*) {
     succeeded = true;
     // As noticias sao um extra: uma falha aqui nao invalida a cotacao obtida.
     int newsStatus = 0;
-    MarketApi::fetchNews(taskTicker, localNews, Sabemos::MAX_SABEMOS_ITEMS, localNewsCount,
-                         newsStatus);
+    const MarketApi::Error newsError = MarketApi::fetchNews(
+      taskTicker, localNews, Sabemos::MAX_SABEMOS_ITEMS, localNewsCount, newsStatus);
+    if (newsError != MarketApi::Error::None) {
+      localNewsFailed = true;
+      char newsMessage[80] = {};
+      MarketApi::formatMessage(newsError, newsStatus, newsMessage, sizeof(newsMessage));
+      CPOS_LOGW("mercado", "noticias falharam: %s", newsMessage);
+    }
   } else {
     MarketApi::formatMessage(quoteError, httpStatus, localError, sizeof(localError));
+    CPOS_LOGE("mercado", "cotacao falhou: %s", localError);
   }
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
     pendingQuote = localQuote;
     std::memcpy(pendingNews, localNews, sizeof(localNews));
     pendingNewsCount = localNewsCount;
+    pendingNewsFailed = localNewsFailed;
   }
   std::snprintf(marketFetchError, sizeof(marketFetchError), "%s", localError);
   marketFetchSucceeded = succeeded;
@@ -314,29 +336,119 @@ void drawChart(int x, int y, int width, int height) {
   }
 }
 
+void resetNewsNavigation() {
+  selectedNews = 0;
+  newsListTop = 0;
+  newsArticleOpen = false;
+  newsArticleScroll = 0;
+}
+
+void drawNewsArticle() {
+  frame("MERCADO | NOTICIA", "setas rolar  BACK lista");
+  if (selectedNews >= newsCount) return;
+  auto& display = M5Cardputer.Display;
+  const Sabemos::SabemosItem& item = news[selectedNews];
+  char titleLines[3][40] = {};
+  const int titleCount = Sabemos::wrapSabemosText(item.title, titleLines, 3);
+  int y = 21;
+  display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+  for (int i = 0; i < titleCount; ++i) {
+    display.setCursor(3, y);
+    display.print(titleLines[i]);
+    y += 10;
+  }
+  char metadata[40];
+  std::snprintf(metadata, sizeof(metadata), "%s %u/%u%s%.24s", quote.symbol,
+                static_cast<unsigned>(selectedNews + 1), static_cast<unsigned>(newsCount),
+                item.author[0] ? " | " : "", item.author);
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, y);
+  display.print(metadata);
+  y += 12;
+
+  char summaryLines[8][40] = {};
+  const int summaryCount = Sabemos::wrapSabemosText(item.description, summaryLines, 8);
+  const int rows = std::max(1, std::min(NEWS_ARTICLE_ROWS, (113 - y) / 10));
+  const size_t maxScroll = summaryCount > rows ? static_cast<size_t>(summaryCount - rows) : 0;
+  if (newsArticleScroll > maxScroll) newsArticleScroll = maxScroll;
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
+  if (!summaryCount) {
+    display.setCursor(3, y);
+    display.print("(sem resumo nesta noticia)");
+  }
+  for (int row = 0; row < rows; ++row) {
+    const size_t line = newsArticleScroll + static_cast<size_t>(row);
+    if (line >= static_cast<size_t>(summaryCount)) break;
+    display.setCursor(3, y + row * 10);
+    display.print(summaryLines[line]);
+  }
+  if (maxScroll) {
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+    display.setCursor(228, y);
+    display.print(newsArticleScroll ? "^" : " ");
+    display.setCursor(228, y + (rows - 1) * 10);
+    display.print(newsArticleScroll < maxScroll ? "v" : " ");
+  }
+}
+
+void drawNewsList() {
+  frame("MERCADO | NOTICIAS", newsCount ? "setas ENTER abrir BACK cotacao"
+                                        : "N cotacao  R atualizar  BACK");
+  auto& display = M5Cardputer.Display;
+  char header[40];
+  if (newsCount) {
+    std::snprintf(header, sizeof(header), "%s - noticia %u de %u", quote.symbol,
+                  static_cast<unsigned>(selectedNews + 1),
+                  static_cast<unsigned>(newsCount));
+  } else {
+    std::snprintf(header, sizeof(header), "%s - noticias", quote.symbol);
+  }
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 21);
+  display.print(header);
+  if (!newsCount) {
+    display.setTextColor(UI_TEXT, UI_BACKGROUND);
+    display.setCursor(3, 36);
+    if (quoteFromCache) display.print("Cotacao em cache: sem noticias.");
+    else if (newsFailed) display.print("Nao foi possivel obter noticias.");
+    else display.print("Sem noticias para este simbolo.");
+    display.setCursor(3, 48);
+    display.print("R: tentar de novo");
+    return;
+  }
+  for (size_t row = 0; row < NEWS_VISIBLE_ROWS; ++row) {
+    const size_t index = newsListTop + row;
+    if (index >= newsCount) break;
+    const bool selected = index == selectedNews;
+    char line[40];
+    std::snprintf(line, sizeof(line), "%s%.36s", selected ? "> " : "  ", news[index].title);
+    display.setTextColor(selected ? UI_ACCENT : UI_TEXT, UI_BACKGROUND);
+    display.setCursor(3, 32 + static_cast<int>(row) * 12);
+    display.print(line);
+  }
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  if (newsListTop) {
+    display.setCursor(228, 32);
+    display.print("^");
+  }
+  if (newsListTop + NEWS_VISIBLE_ROWS < newsCount) {
+    display.setCursor(228, 32 + static_cast<int>(NEWS_VISIBLE_ROWS - 1) * 12);
+    display.print("v");
+  }
+}
+
 void drawDetail() {
-  frame("MERCADO | COTACAO", showNews ? "N grafico R atualiz L auto BACK"
-                                      : "N noticias R atualiz L auto BACK");
+  if (showNews) {
+    if (newsArticleOpen) drawNewsArticle();
+    else drawNewsList();
+    return;
+  }
+  frame("MERCADO | COTACAO", "N noticias R atualiz L auto BACK");
   auto& display = M5Cardputer.Display;
   char header[40];
   std::snprintf(header, sizeof(header), "%s - %s", quote.symbol, quote.name);
   display.setCursor(3, 21);
   display.print(displayName(String(header), 37));
-
-  if (showNews) {
-    display.setCursor(3, 33);
-    if (!newsCount) {
-      display.print("Sem noticias disponiveis.");
-    } else {
-      for (size_t i = 0; i < newsCount && i < 6; ++i) {
-        char title[40];
-        std::snprintf(title, sizeof(title), "%.37s", news[i].title);
-        display.setCursor(3, 33 + static_cast<int>(i) * 11);
-        display.print(title);
-      }
-    }
-    return;
-  }
 
   display.setCursor(3, 32);
   display.setTextColor(quote.changePercent >= 0 ? UI_POSITIVE : UI_NEGATIVE, UI_BACKGROUND);
@@ -376,7 +488,8 @@ void drawDetail() {
   display.setCursor(140, 104);
   display.print(quoteFromCache ? "Dados: em cache" : "Dados: ao vivo");
   display.setCursor(3, 115);
-  display.printf("N: noticias (%u)", static_cast<unsigned>(newsCount));
+  if (newsFailed && !newsCount) display.print("N: noticias (falharam)");
+  else display.printf("N: noticias (%u)", static_cast<unsigned>(newsCount));
 }
 
 void draw() {
@@ -451,6 +564,21 @@ void close() {
   liveMode = false;
 }
 
+#ifndef ARDUINO
+void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testNews,
+                       size_t testNewsCount) {
+  quote = testQuote;
+  quoteFromCache = false;
+  newsCount = std::min(testNewsCount, Sabemos::MAX_SABEMOS_ITEMS);
+  for (size_t i = 0; i < newsCount; ++i) news[i] = testNews[i];
+  newsFailed = false;
+  resetNewsNavigation();
+  showNews = false;
+  phase = Phase::Detail;
+  draw();
+}
+#endif
+
 void update() {
 #ifdef ARDUINO
   if (phase == Phase::Detail) updateLiveRefresh();
@@ -471,7 +599,9 @@ void update() {
     } else if (succeeded) {
       quote = pendingQuote;
       newsCount = pendingNewsCount;
+      newsFailed = pendingNewsFailed;
       std::memcpy(news, pendingNews, sizeof(news));
+      resetNewsNavigation();
     }
   }
   portEXIT_CRITICAL(&marketFetchMux);
@@ -498,6 +628,8 @@ void update() {
         quote = cached;
         quoteFromCache = true;
         newsCount = 0;
+        newsFailed = false;
+        resetNewsNavigation();
         showNews = false;
         phase = Phase::Detail;
       } else {
@@ -545,7 +677,14 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
       errorText[0] = '\0';
       draw();
     } else if (phase == Phase::Detail) {
-      phase = Phase::SearchInput;
+      // BACKSPACE recua um nivel: artigo -> lista -> cotacao -> pesquisa.
+      if (showNews && newsArticleOpen) {
+        newsArticleOpen = false;
+      } else if (showNews) {
+        showNews = false;
+      } else {
+        phase = Phase::SearchInput;
+      }
       draw();
     }
     return;
@@ -564,10 +703,17 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
     }
     draw();
   } else if (phase == Phase::Detail) {
+    if (keys.enter && showNews && !newsArticleOpen && selectedNews < newsCount) {
+      newsArticleOpen = true;
+      newsArticleScroll = 0;
+      draw();
+      return;
+    }
     for (char character : keys.word) {
       if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
       if (character == 'n') {
         showNews = !showNews;
+        newsArticleOpen = false;
       } else if (character == 'r') {
         startDetail(activeTicker);
         return;
@@ -593,6 +739,25 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
 
 void handleDirection(Direction direction) {
   if (direction != Direction::Up && direction != Direction::Down) return;
+  if (phase == Phase::Detail && showNews) {
+    const bool up = direction == Direction::Up;
+    if (newsArticleOpen) {
+      // O limite inferior e aplicado ao desenhar (depende das linhas do resumo).
+      if (up && newsArticleScroll == 0) return;
+      newsArticleScroll = up ? newsArticleScroll - 1 : newsArticleScroll + 1;
+    } else {
+      if (!newsCount) return;
+      if (up && selectedNews > 0) --selectedNews;
+      else if (!up && selectedNews + 1 < newsCount) ++selectedNews;
+      else return;
+      if (selectedNews < newsListTop) newsListTop = selectedNews;
+      if (selectedNews >= newsListTop + NEWS_VISIBLE_ROWS) {
+        newsListTop = selectedNews + 1 - NEWS_VISIBLE_ROWS;
+      }
+    }
+    draw();
+    return;
+  }
   if (phase != Phase::Results || !resultCount) return;
   if (direction == Direction::Up && selectedResult > 0) {
     --selectedResult;

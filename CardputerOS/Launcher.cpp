@@ -114,7 +114,9 @@ void drawMenu() {
     const int y = 33 + (position / 3) * 36;
     const uint16_t background = menuItem == i ? UI_ACCENT : UI_TILE;
     display.fillRoundRect(x, y, 76, 32, 7, background);
-    if (menuItem == i) display.fillRect(x + 3, y + 5, 2, 12, UI_BACKGROUND);
+    // Marcador do cartao selecionado: traco claro (antes era da cor do fundo
+    // e parecia um defeito de desenho no espelho do aparelho).
+    if (menuItem == i) display.fillRoundRect(x + 3, y + 5, 3, 12, 1, UI_TEXT);
     drawAppIcon(i, x + 30, y + 2,
                 menuItem == i ? UI_BACKGROUND : UI_ACCENT, background);
     display.setTextColor(menuItem == i ? UI_BACKGROUND : UI_TEXT, background);

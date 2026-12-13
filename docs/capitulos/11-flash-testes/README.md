@@ -33,6 +33,11 @@ platformio run -e cardputer-adv
 
 Espere pelo resultado final. Os binarios ficam em `.pio\build\cardputer-adv`. Se a compilacao falhar, nao continue como se tivesse criado a nova versao: podem existir ficheiros antigos nessa pasta.
 
+No Windows, se a compilacao falhar com `CreateProcess: No such file or
+directory` por causa de caminhos longos, use
+`.\scripts\Build-CardputerAdv.ps1`. O script usa temporariamente um
+caminho curto para os pacotes ja instalados e remove-o no fim.
+
 Para compilar o OS sem Meshtastic, use `platformio run -e cardputer-os`. Os seus binarios ficam em `.pio\build\cardputer-os`; esta versao nao inclui malha LoRa.
 
 Para os exemplos Arduino do livro, use o respetivo sketch no Arduino IDE. O empacotador deste projeto usa caminhos e parametros especificos do Cardputer OS.
@@ -119,7 +124,7 @@ Nao desligue o cabo durante a gravacao. Quando terminar, reinicie e coloque o in
 Execute e registe:
 
 - [ ] Menu e app Sensores apresentados na horizontal.
-- [ ] W/S selecionam e Enter abre.
+- [ ] As setas selecionam e Enter abre.
 - [ ] Backspace permite regressar.
 - [ ] Sobre apresenta o ecra esperado.
 - [ ] Sensores abre sem microSD e mostra aceleracao e giroscopio.

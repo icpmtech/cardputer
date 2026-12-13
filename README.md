@@ -15,11 +15,11 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 
 O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
 
-Use **Fn + ;** (cima), **Fn + .** (baixo), **Fn + ,** (esquerda) e
-**Fn + /** (direita) nos menus, listas, leitor e brilho. Enter abre ou confirma;
-Backspace regressa. Os atalhos existentes W/A/S/D, Q/E e numericos continuam
-disponiveis. Na configuracao Wi-Fi e nas mensagens, as combinacoes com Fn nao
-escrevem pontuacao.
+Use **;** (cima), **.** (baixo), **,** (esquerda) e **/** (direita),
+sem Fn, nos menus, listas, leitor e brilho. Enter abre ou confirma;
+Backspace regressa. Q/E e os atalhos numericos continuam disponiveis.
+Estas teclas e os seus simbolos com Shift sao reservados para navegacao e
+nao escrevem pontuacao, exceto na app Teclado, que testa as teclas.
 
 A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
 
@@ -202,6 +202,12 @@ Para rever visualmente os ecras da app Mercado sem hardware, execute `.\tests\ho
 
 Para testar e validar o OS inteiro de forma interativa, sem hardware, execute `.\tests\host\Build-Emulator.ps1` e depois `node tools\emulador\server.js`, e abra `http://localhost:4180/`: uma pagina mostra uma ilustracao fiel ao Cardputer ADV real (branco, ecra no canto superior esquerdo, teclado de 56 teclas com os acentos de cor certos) com o ecra 240x135 sobreposto na posicao exata, e pilota o mesmo binario compilado do firmware (`CardputerOS.cpp` e todos os modulos, incluindo Mercado e Sabemos) atraves do teclado fisico ou de botoes, com Wi-Fi, HTTPS e microSD simulados (`tests/host/emulator_fakes/`). Liga-se instantaneamente com quaisquer credenciais e responde com dados simulados para alguns simbolos conhecidos (AAPL, MSFT, GOOGL, BRK-A) e para o feed do Sabemos, para poder percorrer o launcher, a pesquisa, o grafico, as noticias e o modo ao vivo tal como ficariam no aparelho real. Os botoes **Ecra grande** e **Ecra inteiro** ampliam o ecra simulado para uma leitura clara (ate ecra inteiro do monitor, via API Fullscreen do browser).
 
+
+### Espelho e depuracao do aparelho real
+
+A variante `cardputer-os-debug` mantem uma copia do ecra em RAM (cerca de 64 KB) e envia-a pela USB, com batimentos de memoria e ciclo, eventos de ecra e tecla, o motivo do ultimo reinicio e os registos `[E]`/`[W]` das apps. Grave com `pio run -e cardputer-os-debug -t upload --upload-port COM7`, corra `node tools\emulador\server.js` e, na seccao **Dispositivo real** da pagina, escolha a porta e prima **Ligar**. A imagem do aparelho aparece ao vivo, e **Fonte do ecra: Dispositivo real** mostra-a dentro da imagem do emulador e envia-lhe as teclas. O painel **Erros detetados** junta panicos (com backtrace descodificado pelo `firmware.elf`), watchdog, falta de memoria, interface bloqueada, reinicios anormais e erros do ESP-IDF e do Arduino. Cada sessao fica gravada em `.pio\device-logs\`.
+
+No Windows, reabrir a porta USB do ESP32-S3 deixa-o no modo de gravacao. Por isso, **Ligar** reinicia primeiro a aplicacao pelo esptool (bootloader e reinicio por watchdog) e mantem depois a porta aberta. Se o ecra parar e deixarem de chegar registos, use **Recuperar**. Pela mesma razao, esta variante termina a gravacao com reinicio por watchdog em vez de RTS.
 
 No dispositivo, abra Sensores sem cartao, confirme variacao dos eixos ao inclinar e rodar suavemente, observe a bateria com o interruptor em ON e use Backspace para regressar. Confirme tambem que Biblioteca e Sobre continuam acessiveis. Depois de recompilar, execute novamente o empacotador para atualizar a imagem de gravacao no Chrome.
 

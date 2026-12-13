@@ -3,6 +3,7 @@
 #include "Ui.h"
 #include "BoardPins.h"
 #include "SdBus.h"
+#include "DebugLog.h"
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
 #include "FirmwareInstall.h"
 #endif
@@ -53,13 +54,16 @@ void loadLibrary() {
   selectedBook = 0;
   listTruncated = false;
   libraryMessage = "";
-  SD.end();
-  if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), 25000000) || SD.cardType() == CARD_NONE) {
-    libraryMessage = "Falha no microSD. Insira e prima R.";
+  if (!SdBus::mount(true)) {
+    libraryMessage = "microSD nao responde. Reinsira, R.";
+    CPOS_LOGE("microsd", "biblioteca: falha ao montar o cartao");
     return;
   }
 
-  File directory = SD.open("/books");
+  // Verificar antes de abrir: SD.open() de um caminho inexistente regista
+  // um erro do ESP-IDF ("does not exist, no permits for creation").
+  File directory;
+  if (SD.exists("/books")) directory = SD.open("/books");
   if (!directory || !directory.isDirectory()) {
     libraryMessage = "Crie a pasta /books no microSD.";
     return;
@@ -112,9 +116,9 @@ void loadExplorer(bool remount) {
   explorerTruncated = false;
   explorerMessage = "";
   if (remount) {
-    SD.end();
-    if (!SD.begin(BoardPins::SD_CS, SdBus::bus(), 25000000) || SD.cardType() == CARD_NONE) {
-      explorerMessage = "Falha no microSD. Prima R.";
+    if (!SdBus::mount(true)) {
+      explorerMessage = "microSD nao responde. Reinsira e R.";
+      CPOS_LOGE("microsd", "explorador: falha ao montar o cartao");
       return;
     }
   }
@@ -187,6 +191,8 @@ void drawPage() {
     uint32_t position = book.position();
     int byteRead = book.read();
     if (byteRead < 0) {
+      CPOS_LOGE("leitor", "falha ao ler o livro na posicao %lu",
+                static_cast<unsigned long>(position));
       readerError("Falha ao ler o microSD.");
       return;
     }
@@ -202,6 +208,7 @@ void drawPage() {
       column = 0;
       if (row == PAGE_ROWS) {
         if (!book.seek(position)) {
+          CPOS_LOGE("leitor", "falha ao posicionar o livro");
           readerError("Falha ao posicionar o livro.");
           return;
         }

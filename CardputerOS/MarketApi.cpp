@@ -99,7 +99,10 @@ namespace {
 
 // Pedido HTTPS simples: devolve o corpo em "body" (ate "capacity"-1 bytes)
 // e o codigo HTTP em "status". Fecha sempre a ligacao antes de sair.
-Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
+// allowPartial: em vez de recusar uma resposta maior do que o buffer, le o
+// que couber (usado no RSS de noticias, onde os itens completos lidos chegam).
+Error httpsGet(const char* url, char* body, size_t capacity, int& status,
+               bool allowPartial = false) {
   if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
   WiFiClientSecure client;
   client.setCACert(MARKET_ROOT_CA);
@@ -116,7 +119,7 @@ Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
     return Error::HttpError;
   }
   const int size = http.getSize();
-  if (size > 0 && static_cast<size_t>(size) >= capacity) {
+  if (size > 0 && static_cast<size_t>(size) >= capacity && !allowPartial) {
     http.end();
     return Error::TooLarge;
   }
@@ -217,9 +220,11 @@ Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, 
                 encoded);
   static char body[16384];
   int status = 0;
-  const Error error = httpsGet(url, body, sizeof(body), status);
+  const Error error = httpsGet(url, body, sizeof(body), status, true);
   httpStatus = status;
   if (error != Error::None) return error;
+  // Um feed cortado no limite do buffer termina num <item> incompleto, que o
+  // parser ignora: ficam as noticias completas lidas ate ai.
   count = Sabemos::parseSabemosRss(body, out, capacity);
   return Error::None;
 #endif

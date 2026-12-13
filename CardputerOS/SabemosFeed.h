@@ -16,5 +16,6 @@ struct SabemosItem {
   char author[SABEMOS_AUTHOR_CAPACITY];
 };
 size_t parseSabemosRss(const char* xml, SabemosItem* items, size_t capacity);
+int wrapSabemosText(const char* text, char lines[][40], int capacity);
 }
 }

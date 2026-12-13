@@ -17,6 +17,10 @@
 
   const SCALE = canvas.width / 240; // canvas interno em multiplo exato de 240x135
   let lastState = null;
+  // Fonte do ecra principal (imagem do aparelho e ecra grande): o
+  // emulador ou o espelho do Cardputer real ligado por USB.
+  let source = 'emulator';
+  let deviceHeartbeat = null;
 
   function rgb565(value) {
     value &= 0xffff;
@@ -87,6 +91,7 @@
 
   function render(state) {
     lastState = state;
+    if (source !== 'emulator') return;
     paint(ctx, SCALE, state);
     paint(bigCtx, bigCanvas.width / 240, state);
     screenNameEl.textContent = state.screen;
@@ -133,19 +138,29 @@
     return result;
   }
 
-  function sendKey(char) { sendAction({ type: 'key', value: char }, 'tecla "' + char + '"'); }
-  function sendSpecial(name) { sendAction({ type: 'special', value: name }, name); }
+  const keysBothCheck = document.getElementById('keysBothCheck');
+  const toEmulator = () => source === 'emulator' || keysBothCheck.checked;
+  const toDevice = () => source === 'device' || keysBothCheck.checked;
+  function sendKey(char) {
+    if (toEmulator()) sendAction({ type: 'key', value: char }, 'tecla "' + char + '"');
+    if (toDevice()) deviceSend({ type: 'key', value: char });
+  }
+  function sendSpecial(name) {
+    if (toEmulator()) sendAction({ type: 'special', value: name }, name);
+    // O aparelho nao recebe modificadores soltos: Fn+Backspace vai como FN_DEL.
+    if (toDevice()) deviceSend({ type: 'special', value: name === 'DEL' && modState.fn ? 'FN_DEL' : name });
+  }
   function sendTick(ms) { sendAction({ type: 'tick', value: ms }, '+' + ms + 'ms'); }
   function sendMod(name, on) { sendAction({ type: 'mod', name, on }, (on ? '+' : '-') + name); }
 
   // Disposicao do teclado do Cardputer ADV, tal como em
   // TCA8418/Keyboard.h da biblioteca oficial M5Cardputer: 4 filas de 14
   // teclas. Fila 4: Ctrl, Opt, Alt, z..m, , . / e Espaco no fim.
-  // Setas: Fn + ';' '.' ',' '/' (no botao de navegacao da pagina).
+  // As teclas com setas enviam direcoes diretamente.
   const modState = { ctrl: false, opt: false, shift: false, alt: false, fn: false };
 
   // Cada tecla: 'key' (sem Shift), 'shifted' (com Shift, legenda de cima)
-  // e 'hint' (seta Fn impressa no aparelho). Setas: Fn + ; . , /.
+  // e 'hint' (seta impressa no aparelho).
   const L = (c) => ({ key: c, shifted: c.toUpperCase() });
   const P = (key, shifted, hint) => ({ key, shifted, hint });
   const HINT_ARROWS = { '▲': 'UP', '◀': 'LEFT', '▼': 'DOWN', '▶': 'RIGHT' };
@@ -199,7 +214,7 @@
     if (descriptor.color) button.classList.add('kb-key-' + descriptor.color);
     button.style.flexGrow = String(descriptor.weight || 1);
     if (descriptor.shifted) {
-      // Legendas do aparelho: Shift por cima, carácter normal em baixo, seta Fn no canto.
+      // Legendas do aparelho: Shift por cima, carácter normal em baixo, seta no canto.
       const top = document.createElement('span');
       top.className = 'kb-legend-shift';
       top.textContent = descriptor.shifted;
@@ -231,12 +246,12 @@
       button.addEventListener('click', () => {
         button.classList.add('kb-key-pressed');
         setTimeout(() => button.classList.remove('kb-key-pressed'), 120);
-        // A legenda de seta (▲◀▼▶) envia a seta, como Fn + tecla no aparelho.
+        // A legenda de seta (▲◀▼▶) envia a seta diretamente.
         const arrow = descriptor.hint && HINT_ARROWS[descriptor.hint];
         if (descriptor.special) {
           sendSpecial(descriptor.special);
         } else if (arrow) {
-         sendSpecial(arrow);
+          sendSpecial(arrow);
         } else {
           // Com Aa (Shift) ativo, envia o carácter com Shift, tal como o firmware real.
           const shifted = modState.shift && descriptor.shifted;
@@ -263,8 +278,7 @@
   buildKeyboard();
 
   // Teclado fisico: funciona com a pagina (ou o ecra grande) focada.
-  // Setas mapeiam diretamente para Fn+setas do dispositivo real, para nao
-  // ser preciso premir Fn no browser.
+  // Setas mapeiam diretamente para as direcoes do firmware.
   function handleDeviceKeydown(event) {
     if (event.key === 'Escape') return; // deixa o Esc fechar o ecra grande
     event.preventDefault();
@@ -326,6 +340,413 @@
   document.getElementById('bigScreenFullscreenBtn').addEventListener('click', () => {
     bigScreenOverlay.requestFullscreen();
   });
+
+  // ------------------------------------------------------------------
+  // Espelho do aparelho real (tools/emulador/device.js + DebugMirror).
+  // ------------------------------------------------------------------
+  const deviceCanvas = document.getElementById('deviceCanvas');
+  const deviceCtx = deviceCanvas.getContext('2d');
+  const mirrorScreen = document.getElementById('mirrorScreen');
+  const mirrorPlaceholder = document.getElementById('mirrorPlaceholder');
+  const portSelect = document.getElementById('portSelect');
+  const deviceLogEl = document.getElementById('deviceLog');
+  const issueListEl = document.getElementById('issueList');
+  const issueCountEl = document.getElementById('issueCount');
+  const debugModeCheck = document.getElementById('debugModeCheck');
+  const debugPanel = document.getElementById('debugPanel');
+  const logFilter = document.getElementById('logFilter');
+  const mirrorToggleBtn = document.getElementById('mirrorToggleBtn');
+
+  const fbCanvas = document.createElement('canvas');
+  const fbCtx = fbCanvas.getContext('2d');
+  let fbImage = null;
+  let hasDeviceFrame = false;
+  let deviceStatus = null;
+  let mirrorOn = true;
+  let lastDeviceDataAt = 0;
+  let changedRows = [];
+  const issues = new Map();
+
+  function ensureFb(w, h) {
+    if (fbImage && fbImage.width === w && fbImage.height === h) return;
+    fbCanvas.width = w;
+    fbCanvas.height = h;
+    fbImage = fbCtx.createImageData(w, h);
+  }
+  function base64ToBytes(text) {
+    const binary = atob(text);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  // Pixeis RGB565 com o byte alto primeiro (tal como no sprite do aparelho).
+  function writeRow(y, bytes) {
+    const data = fbImage.data;
+    const w = fbImage.width;
+    let o = y * w * 4;
+    for (let x = 0; x < w; ++x) {
+      const v = (bytes[x * 2] << 8) | bytes[x * 2 + 1];
+      data[o++] = (((v >> 11) & 0x1f) * 255) / 31;
+      data[o++] = (((v >> 5) & 0x3f) * 255) / 63;
+      data[o++] = ((v & 0x1f) * 255) / 31;
+      data[o++] = 255;
+    }
+  }
+  function drawDeviceTo(targetCtx) {
+    targetCtx.imageSmoothingEnabled = false;
+    targetCtx.drawImage(fbCanvas, 0, 0, targetCtx.canvas.width, targetCtx.canvas.height);
+  }
+  function paintDevice() {
+    if (!fbImage) return;
+    fbCtx.putImageData(fbImage, 0, 0);
+    drawDeviceTo(deviceCtx);
+    if (debugModeCheck.checked && changedRows.length) {
+      // Modo debug: assinala as linhas que mudaram na ultima imagem.
+      const sy = deviceCanvas.height / fbImage.height;
+      deviceCtx.fillStyle = 'rgba(255, 138, 31, 0.28)';
+      for (const y of changedRows) deviceCtx.fillRect(0, y * sy, 6, Math.max(1, sy));
+    }
+    if (source === 'device') {
+      drawDeviceTo(ctx);
+      drawDeviceTo(bigCtx);
+    }
+    mirrorPlaceholder.hidden = hasDeviceFrame;
+  }
+  function applyFullFrame(frame) {
+    ensureFb(frame.w, frame.h);
+    const bytes = base64ToBytes(frame.fb);
+    const rowBytes = frame.w * 2;
+    let nonZero = false;
+    for (let i = 0; i < bytes.length && !nonZero; ++i) nonZero = bytes[i] !== 0;
+    for (let y = 0; y < frame.h; ++y) writeRow(y, bytes.subarray(y * rowBytes, (y + 1) * rowBytes));
+    hasDeviceFrame = nonZero;
+    paintDevice();
+  }
+  function applyFrame(frame) {
+    ensureFb(frame.w, frame.h);
+    changedRows = [];
+    for (const row of frame.rows) {
+      writeRow(row.y, base64ToBytes(row.data));
+      changedRows.push(row.y);
+    }
+    hasDeviceFrame = true;
+    lastDeviceDataAt = Date.now();
+    paintDevice();
+  }
+
+  function setSource(next) {
+    source = next;
+    document.querySelectorAll('.source-btn').forEach((b) => b.classList.toggle('active', b.dataset.source === next));
+    if (next === 'emulator') {
+      if (lastState) render(lastState);
+    } else {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      bigCtx.fillStyle = '#000';
+      bigCtx.fillRect(0, 0, bigCanvas.width, bigCanvas.height);
+      paintDevice();
+      updateDeviceHeader();
+    }
+    log('Fonte do ecra: ' + (next === 'emulator' ? 'emulador' : 'dispositivo real'));
+  }
+  document.querySelectorAll('.source-btn').forEach((b) => b.addEventListener('click', () => setSource(b.dataset.source)));
+
+  function updateDeviceHeader() {
+    if (source !== 'device') return;
+    const name = deviceHeartbeat ? deviceHeartbeat.screen + ' (aparelho)' : 'Aparelho';
+    screenNameEl.textContent = name;
+    bigScreenNameEl.textContent = name;
+    const linked = deviceStatus && deviceStatus.portOpen;
+    const text = 'USB: ' + (linked ? 'ligado' : 'desligado');
+    for (const el of [wifiBadge, bigScreenWifiBadge]) {
+      el.textContent = text;
+      el.className = 'badge ' + (linked ? 'on' : 'off');
+    }
+  }
+
+  async function deviceRequest(url, body) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
+      });
+      const result = await response.json();
+      if (result.error) appendDeviceLog({ t: Date.now(), level: 'error', text: result.error });
+      return result;
+    } catch (error) {
+      appendDeviceLog({ t: Date.now(), level: 'error', text: 'Falha de comunicacao: ' + error });
+      return null;
+    }
+  }
+  function deviceSend(body) {
+    if (!deviceStatus || !deviceStatus.portOpen) {
+      log('Aparelho nao ligado: tecla ignorada');
+      return;
+    }
+    deviceRequest('/device/send', body);
+  }
+
+  // Registos -----------------------------------------------------------
+  const LOG_LIMIT = 1500;
+  function logVisible(entry) {
+    const filter = logFilter.value;
+    if ((entry.level === 'raw' || entry.level === 'debug') && !debugModeCheck.checked) return false;
+    if (filter === 'problems') return entry.level === 'error' || entry.level === 'warn';
+    if (filter === 'events') return entry.level === 'event' || entry.level === 'info';
+    return true;
+  }
+  const allLogEntries = [];
+  function logLineElement(entry) {
+    const div = document.createElement('div');
+    div.className = 'lv-' + entry.level;
+    const ts = document.createElement('span');
+    ts.className = 'ts';
+    ts.textContent = new Date(entry.t).toLocaleTimeString();
+    div.appendChild(ts);
+    div.appendChild(document.createTextNode(entry.text));
+    return div;
+  }
+  function appendDeviceLog(entry) {
+    allLogEntries.push(entry);
+    if (allLogEntries.length > LOG_LIMIT) allLogEntries.shift();
+    if (!logVisible(entry)) return;
+    const atBottom = deviceLogEl.scrollTop + deviceLogEl.clientHeight >= deviceLogEl.scrollHeight - 20;
+    deviceLogEl.appendChild(logLineElement(entry));
+    while (deviceLogEl.childElementCount > LOG_LIMIT) deviceLogEl.firstChild.remove();
+    if (atBottom) deviceLogEl.scrollTop = deviceLogEl.scrollHeight;
+  }
+  function rerenderLog() {
+    deviceLogEl.innerHTML = '';
+    for (const entry of allLogEntries) if (logVisible(entry)) deviceLogEl.appendChild(logLineElement(entry));
+    deviceLogEl.scrollTop = deviceLogEl.scrollHeight;
+  }
+  logFilter.addEventListener('change', rerenderLog);
+  debugModeCheck.addEventListener('change', () => {
+    debugPanel.hidden = !debugModeCheck.checked;
+    rerenderLog();
+    paintDevice();
+    renderDebugPanel();
+  });
+  document.getElementById('clearLogBtn').addEventListener('click', () => {
+    allLogEntries.length = 0;
+    deviceLogEl.innerHTML = '';
+  });
+  document.getElementById('downloadLogBtn').addEventListener('click', () => {
+    window.location.href = '/device/log';
+  });
+
+  // Erros detetados ----------------------------------------------------
+  function renderIssues() {
+    issueListEl.innerHTML = '';
+    const list = Array.from(issues.values()).sort((a, b) => b.last - a.last);
+    const errors = list.filter((i) => i.level === 'error').length;
+    issueCountEl.textContent = String(list.length);
+    issueCountEl.className = 'badge' + (errors ? ' error' : list.length ? '' : ' on');
+    if (!list.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = 'Nenhum erro detetado.';
+      issueListEl.appendChild(li);
+      return;
+    }
+    for (const issue of list) {
+      const li = document.createElement('li');
+      li.className = issue.level;
+      const title = document.createElement('div');
+      title.textContent = (issue.level === 'error' ? 'Erro' : 'Aviso') + ' [' + issue.kind + '] ' + issue.message;
+      li.appendChild(title);
+      const meta = document.createElement('div');
+      meta.className = 'issue-meta';
+      meta.textContent = issue.count + 'x, ultima ' + new Date(issue.last).toLocaleTimeString() +
+        (issue.screen ? ' - ecra ' + issue.screen : '');
+      li.appendChild(meta);
+      if (issue.detail) {
+        const details = document.createElement('details');
+        const summary = document.createElement('summary');
+        summary.textContent = 'Detalhes';
+        const pre = document.createElement('pre');
+        pre.textContent = issue.detail;
+        details.appendChild(summary);
+        details.appendChild(pre);
+        li.appendChild(details);
+      }
+      issueListEl.appendChild(li);
+    }
+  }
+  document.getElementById('clearIssuesBtn').addEventListener('click', () => deviceRequest('/device/clear-issues'));
+
+  // Estado -------------------------------------------------------------
+  function formatUptime(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return (h ? h + 'h ' : '') + m + 'm ' + (s % 60) + 's';
+  }
+  function setStat(id, text, level) {
+    const el = document.getElementById(id);
+    el.textContent = text;
+    el.className = level || '';
+  }
+  function renderStatus() {
+    const st = deviceStatus || {};
+    let link = 'desligado';
+    let linkLevel = '';
+    if (st.connected && st.portOpen) {
+      link = st.port + (st.mirrorProtocol ? ' - espelho ativo' : ' - so registos (firmware sem espelho?)');
+      linkLevel = st.mirrorProtocol ? '' : 'warn';
+    } else if (st.booting) {
+      link = 'a arrancar a aplicacao em ' + st.port + ' (esptool)...';
+      linkLevel = 'warn';
+    } else if (st.connected) {
+      link = 'a aguardar ' + st.port + '...';
+      linkLevel = 'warn';
+    }
+    setStat('statLink', link, linkLevel);
+    const boot = st.boot;
+    setStat('statBoot', boot ? boot.reason + (boot.prevScreen ? ' (antes: ' + boot.prevScreen + ')' : '') : '-',
+      boot && boot.abnormal ? 'error' : '');
+    const fs = st.frameStats;
+    if (fs) setStat('statFrames', fs.frames + ' (' + fs.fps + '/s), ' + fs.errors + ' com falhas', fs.errors ? 'warn' : '');
+    updateDeviceHeader();
+    renderDebugPanel();
+  }
+  function renderHeartbeat(hb) {
+    deviceHeartbeat = hb;
+    lastDeviceDataAt = Date.now();
+    setStat('statScreen', hb.screen);
+    setStat('statUptime', formatUptime(hb.up));
+    setStat('statHeap', (hb.heap / 1024).toFixed(1) + ' KB', hb.heap < 12000 ? 'error' : hb.heap < 25000 ? 'warn' : '');
+    setStat('statMinHeap', (hb.minHeap / 1024).toFixed(1) + ' KB / ' + (hb.maxBlock / 1024).toFixed(1) + ' KB',
+      hb.minHeap < 25000 || hb.maxBlock < 8000 ? 'warn' : '');
+    setStat('statLoop', hb.loopAvg + ' ms / ' + hb.loopMax + ' ms', hb.loopMax > 3000 ? 'error' : hb.loopMax > 700 ? 'warn' : '');
+    mirrorOn = hb.mirror;
+    mirrorToggleBtn.textContent = mirrorOn ? 'Pausar espelho' : 'Retomar espelho';
+    updateDeviceHeader();
+    renderDebugPanel();
+  }
+  function renderDebugPanel() {
+    if (!debugModeCheck.checked) return;
+    debugPanel.textContent = JSON.stringify({ estado: deviceStatus, batimento: deviceHeartbeat }, null, 2);
+  }
+  setInterval(() => {
+    const live = deviceStatus && deviceStatus.portOpen && deviceStatus.mirrorProtocol;
+    mirrorScreen.classList.toggle('stale', Boolean(live && Date.now() - lastDeviceDataAt > 5000));
+  }, 1000);
+
+  // Controlos ----------------------------------------------------------
+  async function refreshPorts() {
+    const response = await fetch('/device/ports');
+    const result = await response.json();
+    const previous = portSelect.value;
+    portSelect.innerHTML = '';
+    if (result.error) appendDeviceLog({ t: Date.now(), level: 'error', text: result.error });
+    const ports = result.ports || [];
+    if (!ports.length) portSelect.appendChild(new Option('(sem portas)', ''));
+    for (const port of ports) {
+      const label = port.device + ' - ' + port.description + (port.espressif ? ' [ESP32]' : '');
+      portSelect.appendChild(new Option(label, port.device));
+    }
+    if (previous && ports.some((p) => p.device === previous)) portSelect.value = previous;
+  }
+  document.getElementById('refreshPortsBtn').addEventListener('click', refreshPorts);
+  function connect(boot) {
+    if (!portSelect.value) {
+      appendDeviceLog({ t: Date.now(), level: 'warn', text: 'Escolha uma porta serie primeiro.' });
+      return;
+    }
+    deviceRequest('/device/connect', { port: portSelect.value, boot });
+  }
+  // "Ligar" arranca a aplicacao pelo esptool antes de abrir a porta (a forma
+  // fiavel no Windows) e apanha o arranque completo nos registos.
+  document.getElementById('connectBtn').addEventListener('click', () => connect(true));
+  document.getElementById('connectResetBtn').addEventListener('click', () => connect(false));
+  document.getElementById('disconnectBtn').addEventListener('click', () => deviceRequest('/device/disconnect'));
+  document.getElementById('bootloaderBtn').addEventListener('click', () =>
+    deviceRequest('/device/leave-bootloader', { port: portSelect.value }));
+  mirrorToggleBtn.addEventListener('click', () => deviceSend({ type: 'mirror', on: !mirrorOn }));
+  document.getElementById('fullFrameBtn').addEventListener('click', () => deviceSend({ type: 'frame' }));
+  document.getElementById('resetDeviceBtn').addEventListener('click', () => {
+    if (window.confirm('Reiniciar o Cardputer ligado por USB?')) deviceSend({ type: 'reset' });
+  });
+  document.getElementById('snapshotBtn').addEventListener('click', () => {
+    if (!hasDeviceFrame) return;
+    const out = document.createElement('canvas');
+    out.width = fbCanvas.width * 4;
+    out.height = fbCanvas.height * 4;
+    drawDeviceTo(out.getContext('2d'));
+    const link = document.createElement('a');
+    link.download = 'cardputer-' + new Date().toISOString().replace(/[:.]/g, '-') + '.png';
+    link.href = out.toDataURL('image/png');
+    link.click();
+  });
+
+  // Teclado fisico sobre o espelho: vai sempre para o aparelho real.
+  mirrorScreen.addEventListener('click', () => mirrorScreen.focus());
+  mirrorScreen.addEventListener('keydown', (event) => {
+    const specials = { Enter: 'ENTER', Backspace: 'DEL', Tab: 'TAB', ArrowUp: 'UP', ArrowDown: 'DOWN',
+      ArrowLeft: 'LEFT', ArrowRight: 'RIGHT' };
+    let body = null;
+    if (specials[event.key]) {
+      const name = event.key === 'Backspace' && (event.ctrlKey || event.altKey) ? 'FN_DEL' : specials[event.key];
+      body = { type: 'special', value: name };
+    } else if (event.key === 'Escape') {
+      body = { type: 'special', value: 'FN_DEL' };
+    } else if (event.key.length === 1) {
+      body = { type: 'key', value: event.key };
+    }
+    if (!body) return;
+    event.preventDefault();
+    deviceSend(body);
+  });
+
+  // Eventos em tempo real ----------------------------------------------
+  function connectEvents() {
+    const events = new EventSource('/events');
+    events.addEventListener('hello', (e) => {
+      const hello = JSON.parse(e.data);
+      const snap = hello.device;
+      deviceStatus = snap.status;
+      allLogEntries.length = 0;
+      for (const entry of snap.logs) allLogEntries.push(entry);
+      rerenderLog();
+      issues.clear();
+      for (const issue of snap.issues) issues.set(issue.key, issue);
+      renderIssues();
+      if (snap.status && snap.status.heartbeat) renderHeartbeat(snap.status.heartbeat);
+      applyFullFrame(snap.frame);
+      renderStatus();
+      if (!hello.emulator) log('Emulador nao compilado: so o espelho do aparelho esta disponivel.');
+    });
+    events.addEventListener('emu-log', (e) => {
+      const entry = JSON.parse(e.data);
+      log('[emulador] ' + entry.text);
+      appendDeviceLog({ t: entry.t, level: 'emu', text: '[emulador] ' + entry.text });
+    });
+    events.addEventListener('device-status', (e) => { deviceStatus = JSON.parse(e.data); renderStatus(); });
+    events.addEventListener('device-log', (e) => appendDeviceLog(JSON.parse(e.data)));
+    events.addEventListener('device-raw', (e) => appendDeviceLog({ t: Date.now(), level: 'raw', text: JSON.parse(e.data) }));
+    events.addEventListener('device-heartbeat', (e) => renderHeartbeat(JSON.parse(e.data)));
+    events.addEventListener('device-frame', (e) => {
+      const frame = JSON.parse(e.data);
+      applyFrame(frame);
+      if (deviceStatus && deviceStatus.frameStats) {
+        deviceStatus.frameStats.frames += 1;
+        setStat('statFrames', deviceStatus.frameStats.frames + ' (seq ' + frame.seq + ')');
+      }
+    });
+    events.addEventListener('device-issue', (e) => {
+      const issue = JSON.parse(e.data);
+      const isNew = !issues.has(issue.key);
+      issues.set(issue.key, issue);
+      renderIssues();
+      if (isNew) log((issue.level === 'error' ? 'ERRO' : 'Aviso') + ' no aparelho: ' + issue.message);
+    });
+    events.addEventListener('device-issues-cleared', () => { issues.clear(); renderIssues(); });
+    events.onerror = () => {
+      // O EventSource volta a ligar sozinho; o "hello" seguinte repoe tudo.
+    };
+  }
+  connectEvents();
+  refreshPorts();
 
   // Estado inicial.
   sendAction({ type: 'state' }, 'Ligado');

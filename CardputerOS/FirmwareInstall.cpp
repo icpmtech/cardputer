@@ -2,6 +2,7 @@
 #include "Navigation.h"
 #include "Storage.h"
 #include "Ui.h"
+#include "DebugLog.h"
 #include "RecoveryFingerprint.generated.h"
 #include <M5Cardputer.h>
 #include <SD.h>
@@ -69,6 +70,7 @@ void fail(const char* message, esp_err_t error = ESP_OK) {
   image.close();
   if (error == ESP_OK) snprintf(errorText, sizeof(errorText), "%s", message);
   else snprintf(errorText, sizeof(errorText), "%s: %s", message, esp_err_to_name(error));
+  CPOS_LOGE("instalador", "%s", errorText);
   phase = Phase::Error;
   draw();
 }

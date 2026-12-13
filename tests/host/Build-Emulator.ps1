@@ -1,4 +1,4 @@
-param([string]$Cxx = 'g++')
+param([string]$Cxx = 'g++', [string]$Output = '')
 
 # Compila o motor interativo do emulador (tests/host/emulator_server.cpp):
 # o mesmo CardputerOS.cpp e todos os modulos (incluindo a app Mercado),
@@ -19,9 +19,9 @@ $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'M
 # Biblioteca NMEA usada pela app GPS (instalada por cardputer-os-experimental).
 $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlus\src\TinyGPS++.cpp'
 
-$executable = Join-Path $build 'emulator_server.exe'
+$executable = if ($Output) { $Output } else { Join-Path $build 'emulator_server.exe' }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 `
-    -DCARDPUTER_MARKET_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 `
+    -DCARDPUTER_MARKET_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 -DCPOS_HAS_SERIAL_LOG=1 `
     -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
     -I (Join-Path $PSScriptRoot 'emulator_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
     -I (Split-Path -Parent $gpsLibrary) `

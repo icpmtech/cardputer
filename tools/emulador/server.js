@@ -9,6 +9,7 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+const { createDevice } = require('./device');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const EXE = path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe');
@@ -22,10 +23,20 @@ const childEnv = Object.assign({}, process.env, {
   PATH: MINGW_BIN + path.delimiter + (process.env.PATH || ''),
 });
 
-if (!fs.existsSync(EXE)) {
+// Eventos em tempo real para a pagina (Server-Sent Events): registos do
+// emulador e tudo o que vem do aparelho real (imagem, registos, erros).
+const sseClients = new Set();
+function broadcast(type, data) {
+  const payload = 'event: ' + type + '\ndata: ' + JSON.stringify(data) + '\n\n';
+  for (const res of sseClients) res.write(payload);
+}
+const device = createDevice(broadcast);
+
+const emulatorAvailable = fs.existsSync(EXE);
+if (!emulatorAvailable) {
   console.error('Nao encontrei ' + EXE);
   console.error('Compile primeiro: tests\\host\\Build-Emulator.ps1');
-  process.exit(1);
+  console.error('O espelho do aparelho real continua disponivel.');
 }
 
 // Cada processo tem o seu proprio estado (buffer de linhas e fila de
@@ -51,7 +62,17 @@ function startChild() {
       if (resolve) resolve(line);
     }
   });
-  proc.stderr.on('data', (chunk) => process.stderr.write(chunk));
+  let stderrBuffer = '';
+  proc.stderr.on('data', (chunk) => {
+    process.stderr.write(chunk);
+    stderrBuffer += chunk.toString('utf8');
+    let index;
+    while ((index = stderrBuffer.indexOf('\n')) !== -1) {
+      const line = stderrBuffer.slice(0, index).replace(/\r$/, '');
+      stderrBuffer = stderrBuffer.slice(index + 1);
+      if (line && current === state) broadcast('emu-log', { t: Date.now(), text: line });
+    }
+  });
   proc.on('exit', (code) => {
     console.error('emulator_server.exe terminou (codigo ' + code + ')');
     if (current === state) current = null;
@@ -105,7 +126,90 @@ function readBody(req) {
   });
 }
 
+function sendJson(res, status, value) {
+  res.writeHead(status, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify(value));
+}
+
+async function handleDevice(req, res, url) {
+  if (req.method === 'GET' && url === '/device/ports') {
+    sendJson(res, 200, await device.listPorts());
+  } else if (req.method === 'POST' && url === '/device/connect') {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    if (!body.port || !/^[\w./\\:-]+$/.test(body.port)) {
+      sendJson(res, 400, { error: 'Porta invalida' });
+      return;
+    }
+    // Por omissao arranca a aplicacao antes de abrir a porta (ver
+    // bootToApp em device.js); boot:false abre a porta tal como esta.
+    device.connect(body.port, body.boot !== false);
+    sendJson(res, 200, device.status());
+  } else if (req.method === 'POST' && url === '/device/disconnect') {
+    device.disconnect();
+    sendJson(res, 200, device.status());
+  } else if (req.method === 'POST' && url === '/device/send') {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    let line = null;
+    if (body.type === 'key' && typeof body.value === 'string' && body.value.length === 1) line = '@@KEY ' + body.value;
+    else if (body.type === 'special' && /^[A-Z_]+$/.test(body.value || '')) line = '@@SPECIAL ' + body.value;
+    else if (body.type === 'mirror') line = '@@MIRROR ' + (body.on ? '1' : '0');
+    else if (body.type === 'frame') line = '@@FRAME';
+    else if (body.type === 'reset') line = '@@REBOOT';
+    else if (body.type === 'sddiag') line = '@@SDDIAG';
+    if (!line) {
+      sendJson(res, 400, { error: 'Comando invalido' });
+      return;
+    }
+    sendJson(res, 200, { sent: device.send(line) });
+  } else if (req.method === 'POST' && url === '/device/leave-bootloader') {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    if (body.port && !/^[\w./\\:-]+$/.test(body.port)) {
+      sendJson(res, 400, { error: 'Porta invalida' });
+      return;
+    }
+    sendJson(res, 200, await device.leaveBootloader(body.port));
+  } else if (req.method === 'POST' && url === '/device/clear-issues') {
+    device.clearIssues();
+    sendJson(res, 200, {});
+  } else if (req.method === 'GET' && url === '/device/log') {
+    const file = device.status().logFile;
+    if (!file || !fs.existsSync(file)) {
+      res.writeHead(404);
+      res.end('Sem registo nesta sessao');
+      return;
+    }
+    res.writeHead(200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="' + path.basename(file) + '"',
+    });
+    fs.createReadStream(file).pipe(res);
+  } else {
+    res.writeHead(404);
+    res.end('Nao encontrado');
+  }
+}
+
 const server = http.createServer(async (req, res) => {
+  const url = req.url.split('?')[0];
+  if (req.method === 'GET' && url === '/events') {
+    res.writeHead(200, {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    });
+    res.write('event: hello\ndata: ' + JSON.stringify({ emulator: emulatorAvailable, device: device.snapshot() }) + '\n\n');
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
+    return;
+  }
+  if (url.startsWith('/device/')) {
+    try {
+      await handleDevice(req, res, url);
+    } catch (error) {
+      sendJson(res, 500, { error: String((error && error.message) || error) });
+    }
+    return;
+  }
   if (req.method === 'POST' && req.url === '/action') {
     try {
       const body = JSON.parse((await readBody(req)) || '{}');
@@ -124,6 +228,10 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (req.method === 'POST' && req.url === '/restart') {
+    if (!emulatorAvailable) {
+      sendJson(res, 500, { error: 'emulador nao compilado' });
+      return;
+    }
     if (current) current.proc.kill();
     startChild();
     const result = await sendCommand('STATE');
@@ -134,7 +242,9 @@ const server = http.createServer(async (req, res) => {
   serveStatic(req, res);
 });
 
-startChild();
+if (emulatorAvailable) startChild();
+// Mantem as ligacoes SSE vivas atraves de proxies e deteta clientes mortos.
+setInterval(() => broadcast('ping', {}), 15000);
 server.listen(PORT, () => {
   console.log('Emulador Cardputer OS em http://localhost:' + PORT + '/');
 });

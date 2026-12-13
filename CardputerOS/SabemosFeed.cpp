@@ -173,6 +173,49 @@ bool extractFeedTag(const char* start, const char* end, const char* tag,
   return true;
 }
 }
+// Quebra o texto por palavras em linhas de ate 39 caracteres (ecra de 240 px
+// com letra de 6 px). Devolve o numero de linhas usadas (no maximo capacity).
+int wrapSabemosText(const char* text, char lines[][40], int capacity) {
+  if (!text || !text[0] || capacity <= 0) return 0;
+  int lineCount = 1;
+  int column = 0;
+  lines[0][0] = '\0';
+  const char* cursor = text;
+  while (*cursor && lineCount <= capacity) {
+    while (*cursor == ' ') ++cursor;
+    if (!*cursor) break;
+    const char* word = cursor;
+    while (*cursor && *cursor != ' ') ++cursor;
+    const int wordLength = static_cast<int>(cursor - word);
+    if (wordLength > 39) {
+      for (int i = 0; i < wordLength; ++i) {
+        if (column == 39) {
+          ++lineCount;
+          if (lineCount > capacity) return capacity;
+          column = 0;
+          lines[lineCount - 1][0] = '\0';
+        }
+        lines[lineCount - 1][column++] = word[i];
+        lines[lineCount - 1][column] = '\0';
+      }
+      continue;
+    }
+    const int required = wordLength + (column ? 1 : 0);
+    if (column && column + required > 39) {
+      ++lineCount;
+      if (lineCount > capacity) return capacity;
+      column = 0;
+      lines[lineCount - 1][0] = '\0';
+    }
+    if (column) lines[lineCount - 1][column++] = ' ';
+    for (int i = 0; i < wordLength; ++i) {
+      lines[lineCount - 1][column++] = word[i];
+    }
+    lines[lineCount - 1][column] = '\0';
+  }
+  return lineCount > capacity ? capacity : lineCount;
+}
+
 size_t parseSabemosRss(const char* xml, SabemosItem* items, size_t capacity) {
   if (!xml || !items || capacity == 0) return 0;
   size_t count = 0;
