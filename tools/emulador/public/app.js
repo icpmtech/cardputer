@@ -148,27 +148,24 @@
 
   const KEY_ROWS = [
     [
-      { noop: true, label: 'Esc', color: 'orange', weight: 1.3 },
-      '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=',
+      '`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=',
       { special: 'DEL', label: '⌫', color: 'orange', weight: 1.3 },
     ],
     [
       { special: 'TAB', label: 'Tab', weight: 1.3 },
-      'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']',
-      { special: 'ENTER', label: '⏎', color: 'orange', weight: 1.3 },
+      'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', '\\',
     ],
     [
       { mod: 'fn', label: 'Fn', color: 'orange', weight: 1.3 },
       { mod: 'shift', label: 'Aa', color: 'blue', weight: 1.3 },
       'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'",
-      { special: 'UP', label: '▲', color: 'orange', weight: 1.3 },
+      { special: 'ENTER', label: '⏎', color: 'orange', weight: 1.3 },
     ],
     [
       { mod: 'ctrl', label: 'Ctrl', weight: 1.3 },
       { mod: 'opt', label: 'Opt', color: 'teal', weight: 1.3 },
       { mod: 'alt', label: 'Alt', weight: 1.3 },
       'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/',
-      { special: 'DOWN', label: '▼', color: 'orange', weight: 1.3 },
     ],
   ];
   // Barra de espaco: uma 5a "fila" curta, por baixo da ultima, tal como no
@@ -196,9 +193,7 @@
       button.addEventListener('click', () => {
         button.classList.add('kb-key-pressed');
         setTimeout(() => button.classList.remove('kb-key-pressed'), 120);
-        if (descriptor.noop) {
-          log('Tecla "' + descriptor.label + '" ainda nao tem acao no emulador.');
-        } else if (descriptor.special) {
+        if (descriptor.special) {
           sendSpecial(descriptor.special);
         } else {
           sendKey(descriptor.key);

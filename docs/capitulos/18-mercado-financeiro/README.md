@@ -245,10 +245,12 @@ conferida com fotografias do produto e com o desenho mecanico oficial
 [capitulo 1](../01-conhecer-cardputer/README.md). O corpo (branco, grelha
 do altifalante, ecra, painel decorativo) vem da imagem; o **teclado e
 desenhado em CSS** (nao faz parte da imagem), com a disposicao real de 4
-filas de 14 teclas do Cardputer ADV confirmada por fotografias oficiais:
-`Esc` e Backspace na 1a fila, `Tab` e Enter na 2a, `Fn`/`Aa` e a seta
-Cima na 3a, `Ctrl`/`Opt`/`Alt` e a seta Baixo na 4a, mais a barra de
-espaco. Todas as teclas sao clicaveis e enviam a mesma tecla ao firmware,
+filas de 14 teclas do Cardputer ADV, confirmada pelo mapa de teclas do
+firmware oficial M5Stack (`keyboard.cpp`): a 1a fila tem `` ` `` e
+Backspace, a 2a `Tab` e `\`, a 3a `Fn`/`Aa` e Enter, a 4a `Ctrl`/`Opt`/`Alt`
+e a barra de espaco. As setas nao tem teclas proprias: `Fn` + `;` (cima),
+`Fn` + `.` (baixo), `Fn` + `,` (esquerda) e `Fn` + `/` (direita). Todas as
+teclas sao clicaveis e enviam a mesma tecla ao firmware,
 com destaque visual ao passar o rato ou premir.
 
 Os modificadores `Ctrl`, `Opt`, `Aa` (shift), `Alt` e `Fn` funcionam a
@@ -256,10 +258,10 @@ serio: clicar liga/desliga-os (ficam "premidos" ate ao proximo clique,
 tal como manter uma tecla no aparelho real) e aplicam-se a proxima tecla
 enviada — visivel de imediato no ecra **Teclado** (`KeyboardTest`), que
 mostra o estado de cada um (`SHIFT:+ CTRL:- ...`) exatamente como o
-firmware real o reporta. `Esc` nao tem uma tecla correspondente no
-protocolo do teclado (`Keyboard_Class::KeysState` nao tem campo "esc") e
-por isso so mostra uma mensagem no registo, em vez de fingir uma
-funcionalidade que nao existe.
+firmware real o reporta. `Esc` no aparelho e `Fn` + `` ` ``, mas o protocolo
+do emulador (`Keyboard_Class::KeysState`) nao tem campo "esc"; por isso a
+tecla `` ` `` envia apenas o caractere.
+
 
 Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra simulado
 muito ampliado (ate ecra inteiro do monitor, via API Fullscreen do
