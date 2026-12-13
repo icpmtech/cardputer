@@ -243,9 +243,18 @@ A imagem do aparelho e uma ilustracao propria fiel ao Cardputer ADV real
 (corpo branco, ecra no canto superior esquerdo, teclado de 56 teclas com
 os acentos de cor certos — ver a Figura 1b do
 [capitulo 1](../01-conhecer-cardputer/README.md)), nao uma fotografia
-oficial. Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra
-simulado muito ampliado (ate ecra inteiro do monitor, via API Fullscreen
-do browser), para uma leitura clara mesmo a distancia.
+oficial. As 56 teclas desenhadas sao clicaveis: cada uma tem uma zona
+sobreposta na posicao exata (calculada em percentagem, por isso acompanha
+o ecra pequeno, o ecra grande e o ecra inteiro) que envia a mesma tecla ao
+firmware, com destaque visual ao passar o rato ou premir. As teclas
+modificadoras (`Ctrl`, `Opt`, `Aa`, `Alt`, `Fn`) ainda nao tem uma unica
+acao no protocolo do emulador (precisariam de ficar "premidas" enquanto
+outra tecla e escrita) e por isso mostram apenas uma mensagem no registo
+em vez de fingir uma funcionalidade que nao existe. Os botoes **Ecra
+grande** e **Ecra inteiro** mostram so o ecra simulado muito ampliado (ate
+ecra inteiro do monitor, via API Fullscreen do browser, agora tambem com a
+imagem do aparelho corretamente alinhada e escalada), para uma leitura
+clara mesmo a distancia.
 
 ## 9. Exercicios
 

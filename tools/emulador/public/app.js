@@ -132,6 +132,84 @@
   function sendSpecial(name) { sendAction({ type: 'special', value: name }, name); }
   function sendTick(ms) { sendAction({ type: 'tick', value: ms }, '+' + ms + 'ms'); }
 
+  // Posicao (em percentagem de ".device-frame") de cada tecla desenhada em
+  // device.png: 4 filas QWERTY de largura igual, mais a fila de baixo com
+  // larguras proporcionais (o espaco e 4x mais largo que uma tecla normal).
+  // As teclas modificadoras (Ctrl/Opt/Aa/Alt/Fn) nao tem uma acao unica no
+  // protocolo do emulador (haveria que manter um modificador premido), por
+  // isso ficam assinaladas como "is-noop": reagem ao clique mas nao enviam
+  // nada, em vez de fingir uma funcionalidade que nao existe.
+  const KEY_AREA = { left: 18.88, right: 81.05, top: 44.9, bottom: 82.5 };
+  const KEY_ROWS = [
+    ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='],
+    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']'],
+    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"],
+    ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/', { special: 'UP', label: '↑' }],
+  ];
+  const BOTTOM_ROW = [
+    { noop: true, label: 'Ctrl' },
+    { noop: true, label: 'Opt' },
+    { noop: true, label: 'Aa' },
+    { noop: true, label: 'Alt' },
+    { key: ' ', label: 'Espaco', weight: 4 },
+    { noop: true, label: 'Fn' },
+    { special: 'LEFT', label: '←' },
+    { special: 'DOWN', label: '↓' },
+    { special: 'RIGHT', label: '→' },
+  ];
+
+  function buildKeyHotspots() {
+    const container = document.getElementById('keyHotspots');
+    const rowCount = KEY_ROWS.length + 1;
+    const rowHeight = (KEY_AREA.bottom - KEY_AREA.top) / rowCount;
+    const areaWidth = KEY_AREA.right - KEY_AREA.left;
+
+    function addHotspot(left, top, width, height, cell) {
+      const button = document.createElement('button');
+      button.className = 'key-hotspot' + (cell.noop ? ' is-noop' : '');
+      button.style.left = left + '%';
+      button.style.top = top + '%';
+      button.style.width = width + '%';
+      button.style.height = height + '%';
+      const label = cell.label || cell.key || (typeof cell === 'string' ? cell : '?');
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.addEventListener('click', () => {
+        button.classList.add('is-pressed');
+        setTimeout(() => button.classList.remove('is-pressed'), 120);
+        if (cell.noop) {
+          log('Tecla "' + label + '" ainda nao tem acao no emulador.');
+        } else if (cell.special) {
+          sendSpecial(cell.special);
+        } else {
+          sendKey(cell.key !== undefined ? cell.key : cell);
+        }
+        button.blur();
+        deviceWrap.focus();
+      });
+      container.appendChild(button);
+    }
+
+    KEY_ROWS.forEach((row, rowIndex) => {
+      const top = KEY_AREA.top + rowIndex * rowHeight;
+      const keyWidth = areaWidth / row.length;
+      row.forEach((entry, columnIndex) => {
+        const cell = typeof entry === 'string' ? { key: entry, label: entry.toUpperCase() } : entry;
+        addHotspot(KEY_AREA.left + columnIndex * keyWidth, top, keyWidth, rowHeight, cell);
+      });
+    });
+
+    const bottomTop = KEY_AREA.top + KEY_ROWS.length * rowHeight;
+    const totalWeight = BOTTOM_ROW.reduce((sum, cell) => sum + (cell.weight || 1), 0);
+    let cursor = KEY_AREA.left;
+    BOTTOM_ROW.forEach((cell) => {
+      const width = (areaWidth * (cell.weight || 1)) / totalWeight;
+      addHotspot(cursor, bottomTop, width, rowHeight, cell);
+      cursor += width;
+    });
+  }
+  buildKeyHotspots();
+
   // Teclado fisico: funciona com a pagina (ou o ecra grande) focada.
   // Setas mapeiam diretamente para Fn+setas do dispositivo real, para nao
   // ser preciso premir Fn no browser.

@@ -16,19 +16,46 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
 
 .device-wrap {
   position: relative;
-  display: inline-block;
   outline: none;
   cursor: text;
-  max-width: 30rem;
+  width: min(30rem, 100%);
 }
-.device-wrap:focus .device-image { filter: drop-shadow(0 0 14px var(--accent)); }
+.device-wrap:focus .device-frame { filter: drop-shadow(0 0 14px var(--accent)); }
+/* ".device-frame" mantem sempre a proporcao real da imagem do aparelho
+   (1536x1024), em modo normal ou em ecra inteiro: a "screen-box" usa
+   percentagens relativas a esta moldura, por isso fica sempre alinhada
+   com o bezel do ecra, nunca com o retangulo do ecra inteiro do monitor
+   (que normalmente tem outra proporcao). */
+.device-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1536 / 1024;
+}
 .device-image {
   display: block;
   width: 100%;
-  max-width: 30rem;
-  height: auto;
+  height: 100%;
   user-select: none;
   -webkit-user-drag: none;
+}
+/* Em ecra inteiro, o browser expande ".device-wrap" para ocupar o ecra do
+   monitor; centramos a moldura (ja com a proporcao certa) dentro desse
+   espaco, em vez de a deixar esticar e desalinhar a "screen-box". */
+.device-wrap:fullscreen {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  background: #000;
+  padding: 2vh 2vw;
+  box-sizing: border-box;
+}
+.device-wrap:fullscreen .device-frame {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
 }
 /* Posicao da moldura do ecra dentro da imagem do aparelho, em percentagem
    (calculada a partir dos pixeis reais da imagem gerada), para continuar
@@ -52,6 +79,32 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
   image-rendering: pixelated;
   display: block;
 }
+
+/* Zonas clicaveis sobrepostas as teclas desenhadas na imagem do aparelho
+   (ver app.js, KEY_LAYOUT): escalam sempre com ".device-frame", por isso
+   acompanham o ecra pequeno, o ecra grande e o ecra inteiro. */
+.key-hotspots {
+  position: absolute;
+  inset: 0;
+}
+.key-hotspot {
+  position: absolute;
+  border: none;
+  margin: 1%;
+  padding: 0;
+  background: rgba(255, 138, 31, 0);
+  border-radius: 22%;
+  cursor: pointer;
+  transition: background 0.08s ease, transform 0.08s ease;
+}
+.key-hotspot:hover { background: rgba(255, 138, 31, 0.28); }
+.key-hotspot:active,
+.key-hotspot.is-pressed {
+  background: rgba(255, 138, 31, 0.6);
+  transform: scale(0.94);
+}
+.key-hotspot.is-noop { cursor: not-allowed; }
+.key-hotspot.is-noop:hover { background: rgba(255, 255, 255, 0.12); }
 
 .panel {
   flex: 1;

@@ -11,14 +11,17 @@
   <p class="subtitle">
     ESP32-S3, ecra 240x135, sem PSRAM — o mesmo binario compilado do
     firmware, so com o ecra, o teclado, o Wi-Fi e o microSD simulados.
-    Clique na imagem para focar o teclado e escrever diretamente, ou use os
-    botoes abaixo.
+    Clique diretamente nas teclas desenhadas no aparelho (ou use o teclado
+    fisico depois de clicar na imagem, ou os botoes abaixo).
   </p>
   <div class="layout">
     <div class="device-wrap" id="deviceWrap" tabindex="0">
-      <img src="/device.png" alt="Cardputer" class="device-image">
-      <div class="screen-box">
-        <canvas id="screen" width="960" height="540"></canvas>
+      <div class="device-frame">
+        <img src="/device.png" alt="Cardputer" class="device-image">
+        <div class="screen-box">
+          <canvas id="screen" width="960" height="540"></canvas>
+        </div>
+        <div class="key-hotspots" id="keyHotspots"></div>
       </div>
     </div>
     <div class="panel">
@@ -57,7 +60,7 @@
           <button data-tick="5000">+5s</button>
           <button data-tick="15000">+15s (ao vivo)</button>
         </div>
-        <h2>Teclado</h2>
+        <h2>Teclado (alternativa)</h2>
         <div class="keyboard" id="keyboard"></div>
         <div class="row">
           <button id="restartBtn" class="danger">Reiniciar emulador</button>
