@@ -8,6 +8,7 @@
 
 constexpr int CARD_NONE = 0;
 constexpr const char* FILE_READ = "r";
+constexpr const char* FILE_WRITE = "w";
 constexpr const char* FILE_APPEND = "a";
 struct TestFileNode {
   std::string name;
@@ -70,6 +71,7 @@ class File {
 struct TestSD {
   bool present = false;
   bool failAppendOpen = false;
+  bool failWriteOpen = false;
   std::map<std::string, std::shared_ptr<TestFileNode>> files;
   void end() {}
   template <class SPIType>
@@ -85,6 +87,13 @@ struct TestSD {
         node->name = path;
         it = files.emplace(path, node).first;
       }
+    } else if (std::string(mode) == FILE_WRITE) {
+      if (failWriteOpen) return {};
+      // "w" mode truncates an existing file or creates a new, empty one.
+      auto node = std::make_shared<TestFileNode>();
+      node->name = path;
+      it = files.emplace(path, node).first;
+      it->second = node;
     }
     return it != files.end() ? File(it->second) : File();
   }

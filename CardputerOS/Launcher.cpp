@@ -30,6 +30,9 @@ constexpr AppEntry APPS[] = {
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
   {"GPS", Screen::Gps, '9'},
 #endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  {"Mercado", Screen::Market, 'm'},
+#endif
 #endif
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
@@ -86,6 +89,10 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawCircle(x + 8, y + 7, 6, color);
     display.fillRect(x + 7, y + 1, 2, 13, color);
     display.fillRect(x + 2, y + 6, 12, 2, color);
+  } else if (APPS[appIndex].screen == Screen::Market) {
+    display.fillRect(x + 2, y + 9, 3, 5, color);
+    display.fillRect(x + 7, y + 5, 3, 9, color);
+    display.fillRect(x + 12, y + 1, 3, 13, color);
   } else {
     display.fillRect(x + 2, y + 3, 12, 2, color);
     display.fillRect(x + 2, y + 8, 12, 2, color);
@@ -118,7 +125,9 @@ void drawMenu() {
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 104);
-#if defined(CARDPUTER_GPS_EXPERIMENTAL)
+#if defined(CARDPUTER_MARKET_EXPERIMENTAL)
+  display.print("1-9, M: acesso rapido");
+#elif defined(CARDPUTER_GPS_EXPERIMENTAL)
   display.print("1-9: acesso rapido");
 #elif defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
   display.print("1-8: acesso rapido");

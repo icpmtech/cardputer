@@ -1,6 +1,6 @@
 # Capitulo 17 - Aplicacoes do microSD no Lite experimental
 
-[Anterior](../16-mesh-kit/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../16-mesh-kit/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../18-mercado-financeiro/README.md)
 
 ## Objetivo
 
@@ -64,4 +64,4 @@ desligue a alimentacao durante a gravacao.
 Inspiracao: [Launcher de bmorcelli](https://github.com/bmorcelli/Launcher)
 e [documentacao do bootloader ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/v4.4.7/esp32s3/api-guides/bootloader.html).
 
-[Anterior](../16-mesh-kit/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../16-mesh-kit/README.md) | [Seguinte](../18-mercado-financeiro/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)

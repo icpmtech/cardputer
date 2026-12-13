@@ -122,3 +122,43 @@ $sdBusTest = Join-Path $build 'sd_bus_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do barramento microSD.' }
 & $sdBusTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do barramento microSD.' }
+
+$marketJsonTest = Join-Path $build 'market_json_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'market_json_test.cpp') -o $marketJsonTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste JSON do Mercado.' }
+& $marketJsonTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste JSON do Mercado.' }
+
+$marketParserTest = Join-Path $build 'market_parser_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'market_parser_test.cpp') -o $marketParserTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do parser do Mercado.' }
+& $marketParserTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do parser do Mercado.' }
+
+$marketFormatTest = Join-Path $build 'market_format_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'market_format_test.cpp') -o $marketFormatTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do formato de cache do Mercado.' }
+& $marketFormatTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do formato de cache do Mercado.' }
+
+$marketCacheTest = Join-Path $build 'market_cache_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'market_cache_test.cpp') -o $marketCacheTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste da cache do Mercado.' }
+& $marketCacheTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da cache do Mercado.' }
+
+$marketApiTest = Join-Path $build 'market_api_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'market_api_test.cpp') -o $marketApiTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste da API do Mercado.' }
+& $marketApiTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da API do Mercado.' }
+
+$marketNavTest = Join-Path $build 'market_navigation_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_MARKET_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'market_navigation_test.cpp') -o $marketNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao do Mercado.' }
+& $marketNavTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao do Mercado.' }

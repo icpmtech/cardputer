@@ -1,0 +1,178 @@
+# Capitulo 18 - Mercado financeiro (experimental)
+
+[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+
+## Objetivo
+
+Compreender a app **Mercado**: como pesquisa um instrumento financeiro,
+mostra a cotacao e um grafico simples, guarda a ultima cotacao no microSD e
+como o codigo esta dividido em modulos com uma responsabilidade cada.
+
+![Mercado: pesquisa, cotacao e cache no microSD](../../imagens/18-mercado-financeiro.svg)
+
+**Experimental:** esta app esta disponivel apenas na variante **Lite
+experimental** (tecla `M` no launcher) e ainda nao foi testada num Cardputer
+ADV fisico. A compilacao e os testes automatizados passaram; a rede, o ecra
+e o microSD continuam por validar no aparelho.
+
+## 1. O que a app faz e o que nao faz
+
+A app **Mercado** pesquisa um simbolo ou nome de empresa, mostra a sua
+cotacao mais recente, um grafico do fecho diario do ultimo mes e, se
+pedido, algumas noticias recentes. Os dados vem dos enderecos publicos (nao
+oficiais) `query1.finance.yahoo.com` e `feeds.finance.yahoo.com`, pela mesma
+rede Wi-Fi ja usada pela app Sabemos ou configurada em Definicoes.
+
+**O que NAO e:** nao e uma plataforma de compra e venda, nao coloca ordens,
+nao garante que o preco mostrado e o preco de mercado nesse instante e nao
+constitui aconselhamento financeiro. A Yahoo Finance pode atrasar, limitar
+ou bloquear estes enderecos sem aviso, por serem publicos mas nao oficiais;
+a app mostra um erro em vez de inventar um preco quando isso acontece.
+
+## 2. Arquitetura em modulos
+
+O pedido original foi para dividir o codigo em modulos, cada um com uma
+responsabilidade clara. Num firmware sem classes abstratas nem heranca,
+isto traduz-se em separar ficheiros por aquilo que cada um conhece:
+
+| Modulo | Conhece | Nao conhece |
+| --- | --- | --- |
+| `MarketTypes.h` | A forma de uma cotacao e de um resultado de pesquisa | Rede, JSON ou microSD |
+| `MarketJson` | Como ler um numero, texto ou array por chave num JSON | O significado das chaves da Yahoo Finance |
+| `MarketParser` | As chaves concretas da Yahoo Finance (`regularMarketPrice`, `quotes`, ...) | HTTP, tempos limite ou o microSD |
+| `MarketFormat` | Como transformar uma cotacao em texto e vice-versa | Ficheiros ou o cartao |
+| `MarketCache` | Onde e como gravar e ler esse texto no microSD | O significado dos campos |
+| `MarketApi` | Pedidos HTTPS, cabecalhos e tempos limite | O ecra ou o teclado |
+| `Market` | O ecra, o teclado e quando pedir dados novos ou em cache | Nao faz pedidos de rede nem conhece o formato do JSON diretamente |
+
+Cada modulo testa-se sozinho: `MarketJson` e `MarketParser` com texto JSON
+gravado em teste (sem rede nem hardware); `MarketFormat` e `MarketCache` com
+um microSD simulado; `Market` com um teclado simulado. So o transporte HTTPS
+dentro de `MarketApi` exige o Cardputer real, pela mesma razao que a app
+Sabemos tambem so testa esse troco no aparelho.
+
+```mermaid
+flowchart LR
+    UI[Market: ecra e teclado] --> Api[MarketApi: pedidos HTTPS]
+    Api --> Parser[MarketParser: le o JSON]
+    Parser --> Json[MarketJson: utilitario generico]
+    UI --> Cache[MarketCache: grava e le]
+    Cache --> Format[MarketFormat: texto <-> cotacao]
+    Api -->|Wi-Fi| Yahoo[(Yahoo Finance)]
+    Cache -->|microSD| Ficheiro[/mercado-SIMBOLO.txt/]
+```
+
+**Leitura do diagrama:** o ecra nunca fala diretamente com a rede nem com o
+formato do ficheiro; passa sempre por `MarketApi` ou por `MarketCache`. Isto
+permite, por exemplo, trocar a fonte de dados no futuro sem alterar o ecra,
+desde que o novo modulo continue a preencher os mesmos tipos.
+
+## 3. Como pesquisar e ler uma cotacao
+
+1. Ligue-se a uma rede Wi-Fi autorizada pela app Sabemos ou em
+   **Definicoes** (tecla `W`, variante Lite experimental).
+2. Abra **Mercado** com `M` no launcher.
+3. Escreva um nome de empresa ou um simbolo (por exemplo `AAPL`) e prima
+   Enter.
+4. Escolha um resultado com `W`/`S` ou `Fn`+setas e prima Enter. Se a
+   pesquisa nao encontrar nada, Enter usa diretamente o texto escrito como
+   simbolo.
+5. O ecra mostra o preco, a variacao percentual, o intervalo do dia, o
+   intervalo de 52 semanas e um grafico do fecho diario do ultimo mes.
+   `N` alterna para ate seis titulos de noticias recentes do simbolo; `R`
+   atualiza a cotacao.
+
+Simbolos de indices costumam comecar por `^` (por exemplo `^GSPC`); a app
+aceita esse caracter na pesquisa e substitui-o por `_` apenas no nome do
+ficheiro de cache, nunca no pedido feito a Yahoo Finance.
+
+## 4. Cache no microSD
+
+Depois de obter uma cotacao com sucesso, a app grava-a em
+`/mercado-<SIMBOLO>.txt` na raiz do cartao, substituindo qualquer versao
+anterior desse mesmo simbolo. O ficheiro e texto simples, uma linha por
+campo:
+
+```
+schema=1
+symbol=AAPL
+name=Apple Inc.
+currency=USD
+price=338.6500
+changePercent=-0.8140
+dayHigh=342.3530
+dayLow=338.1700
+weekHigh52=360.8300
+weekLow52=243.4200
+closes=354.8800,356.2700,352.7800,...
+```
+
+Se o pedido de cotacao falhar (por exemplo, sem Wi-Fi ou com a Yahoo
+Finance indisponivel), a app tenta carregar esta cache antes de mostrar um
+erro, e assinala claramente **"Dados: em cache"** em vez de **"Dados: ao
+vivo"**. As noticias nao ficam em cache: sem rede, a app mostra o grafico e
+a cotacao antiga, mas nao noticias antigas como se fossem novas. O ficheiro
+pode ser lido no explorador **microSD**, como qualquer outro TXT.
+
+## 5. Controlos
+
+| Fase | Tecla | Acao |
+| --- | --- | --- |
+| Pesquisa | Letras e numeros | Escrever o nome ou simbolo |
+| Pesquisa | Enter | Procurar |
+| Pesquisa | Backspace | Apagar um caracter; sem texto, volta ao menu |
+| Resultados | `W`/`S` ou `Fn`+setas | Mover a selecao |
+| Resultados | Enter | Abrir a cotacao do resultado selecionado |
+| Resultados | Backspace | Voltar a pesquisa |
+| Cotacao | `N` | Alternar entre o grafico e as noticias |
+| Cotacao | `R` | Atualizar a cotacao e as noticias |
+| Cotacao | Backspace | Voltar a pesquisa |
+| Qualquer fase | `Fn`+Backspace | Voltar diretamente ao launcher |
+
+## 6. Erros e limites conhecidos
+
+- **Sem Wi-Fi:** a app indica isso de imediato e nao tenta a rede; tente
+  outra vez depois de se ligar em Definicoes ou no Sabemos.
+- **Yahoo Finance indisponivel ou a bloquear:** mostra o erro HTTP e tenta
+  a cache antes de desistir.
+- **Resposta maior do que o esperado:** a app limita o tamanho lido (ate
+  24 KB para a cotacao e 16 KB para as noticias) e assinala o excesso em
+  vez de o truncar silenciosamente.
+- **Nao cancela um pedido em curso:** ao sair com `Fn`+Backspace durante
+  "A pesquisar..." ou "A carregar...", o pedido em segundo plano continua
+  e so atualiza o ecra se a app Mercado ainda estiver aberta quando
+  terminar.
+- **Grafico so com o ultimo mes:** o historico mostrado e sempre o fecho
+  diario dos ultimos ~30 dias; a app nao oferece ainda outros periodos.
+- **Nomes muito longos ou com acentos** sao abreviados ou simplificados
+  para caberem no ecra pequeno, tal como acontece no leitor Sabemos.
+
+## 7. Exercicios
+
+**Basico:** explique porque `MarketJson` nao sabe nada sobre acoes ou
+simbolos, e porque isso facilita testa-lo sem uma ligacao a Internet.
+
+**Intermedio:** desenhe a sequencia de modulos chamados entre premir Enter
+na pesquisa e o ecra mostrar o primeiro resultado. Identifique o unico
+modulo que precisa do Cardputer real para ser testado.
+
+**Projeto:** proponha como guardar mais do que um simbolo "favorito" no
+microSD e como a app decidiria qual mostrar primeiro ao abrir. Nao
+implemente; descreva apenas a ideia e os ficheiros que mudariam.
+
+**Checkpoint:** explique porque a app mostra "Dados: em cache" em vez de
+fingir uma cotacao ao vivo quando a rede falha, e porque isso e importante
+para quem usa dados financeiros.
+
+## Fontes para continuar
+
+- [Wi-Fi no ESP32-S3](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-guides/wifi.html).
+- [Verificacao de certificados HTTPS no ESP-IDF](https://docs.espressif.com/projects/esp-idf/en/stable/esp32/api-reference/protocols/esp_crt_bundle.html).
+- [Capitulo 13: perifericos, teclado e conectividade](../13-perifericos-externos/README.md).
+- [Capitulo 14: noticias no Sabemos](../14-sabemos/README.md), cujo leitor RSS e reaproveitado pelas noticias do Mercado.
+
+Os enderecos da Yahoo Finance usados aqui sao publicos mas nao oficiais;
+podem mudar, atrasar ou deixar de responder sem aviso. Nao sao um servico
+documentado nem garantido para uso continuo.
+
+[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)

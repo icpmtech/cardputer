@@ -3,7 +3,7 @@
 namespace CardputerOS {
 enum class Screen {
   Menu, Library, Reader, Sensors, About, KeyboardTest, Sabemos, Meshtastic,
-  Explorer, Settings, FirmwareInstall, WifiCsi, Gps
+  Explorer, Settings, FirmwareInstall, WifiCsi, Gps, Market
 };
 enum class Direction { Up, Down, Left, Right };
 

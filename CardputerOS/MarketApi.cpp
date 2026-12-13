@@ -1,0 +1,198 @@
+#include "MarketApi.h"
+#include "MarketParser.h"
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+
+#ifdef ARDUINO
+#include <HTTPClient.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#endif
+
+namespace CardputerOS {
+namespace MarketApi {
+namespace {
+constexpr size_t MAX_BODY_BYTES = 24576;
+constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
+constexpr const char* USER_AGENT = "Mozilla/5.0 (CardputerOS Mercado)";
+
+// Raiz publica "DigiCert Global Root G2", valida para query1.finance.yahoo.com
+// e feeds.finance.yahoo.com (confirmado na cadeia de certificados dos dois
+// servidores). Obtida diretamente do servidor, nao copiada de outro projeto.
+#ifdef ARDUINO
+const char MARKET_ROOT_CA[] =
+  "-----BEGIN CERTIFICATE-----\n"
+  "MIIDjjCCAnagAwIBAgIQAzrx5qcRqaC7KGSxHQn65TANBgkqhkiG9w0BAQsFADBh\n"
+  "MQswCQYDVQQGEwJVUzEVMBMGA1UEChMMRGlnaUNlcnQgSW5jMRkwFwYDVQQLExB3\n"
+  "d3cuZGlnaWNlcnQuY29tMSAwHgYDVQQDExdEaWdpQ2VydCBHbG9iYWwgUm9vdCBH\n"
+  "MjAeFw0xMzA4MDExMjAwMDBaFw0zODAxMTUxMjAwMDBaMGExCzAJBgNVBAYTAlVT\n"
+  "MRUwEwYDVQQKEwxEaWdpQ2VydCBJbmMxGTAXBgNVBAsTEHd3dy5kaWdpY2VydC5j\n"
+  "b20xIDAeBgNVBAMTF0RpZ2lDZXJ0IEdsb2JhbCBSb290IEcyMIIBIjANBgkqhkiG\n"
+  "9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuzfNNNx7a8myaJCtSnX/RrohCgiN9RlUyfuI\n"
+  "2/Ou8jqJkTx65qsGGmvPrC3oXgkkRLpimn7Wo6h+4FR1IAWsULecYxpsMNzaHxmx\n"
+  "1x7e/dfgy5SDN67sH0NO3Xss0r0upS/kqbitOtSZpLYl6ZtrAGCSYP9PIUkY92eQ\n"
+  "q2EGnI/yuum06ZIya7XzV+hdG82MHauVBJVJ8zUtluNJbd134/tJS7SsVQepj5Wz\n"
+  "tCO7TG1F8PapspUwtP1MVYwnSlcUfIKdzXOS0xZKBgyMUNGPHgm+F6HmIcr9g+UQ\n"
+  "vIOlCsRnKPZzFBQ9RnbDhxSJITRNrw9FDKZJobq7nMWxM4MphQIDAQABo0IwQDAP\n"
+  "BgNVHRMBAf8EBTADAQH/MA4GA1UdDwEB/wQEAwIBhjAdBgNVHQ4EFgQUTiJUIBiV\n"
+  "5uNu5g/6+rkS7QYXjzkwDQYJKoZIhvcNAQELBQADggEBAGBnKJRvDkhj6zHd6mcY\n"
+  "1Yl9PMWLSn/pvtsrF9+wX3N3KjITOYFnQoQj8kVnNeyIv/iPsGEMNKSuIEyExtv4\n"
+  "NeF22d+mQrvHRAiGfzZ0JFrabA0UWTW98kndth/Jsw1HKj2ZL7tcu7XUIOGZX1NG\n"
+  "Fdtom/DzMNU+MeKNhJ7jitralj41E6Vf8PlwUHBHQRFXGU7Aj64GxJUTFy8bJZ91\n"
+  "8rGOmaFvE7FBcf6IKshPECBV1/MUReXgRPTqh5Uykw7+U0b6LJ3/iyK5S9kJRaTe\n"
+  "pLiaWN0bfVKfjllDiIGknibVb63dDcY3fe0Dkhvld1927jyNxF1WW6LZZm6zNTfl\n"
+  "MrY=\n"
+  "-----END CERTIFICATE-----\n";
+#endif
+}
+
+const char* message(Error error) {
+  switch (error) {
+    case Error::None: return "";
+    case Error::NoWifi: return "Sem Wi-Fi ligado.";
+    case Error::RequestFailed: return "Nao foi possivel iniciar HTTPS.";
+    case Error::HttpError: return "Falha HTTP.";
+    case Error::TooLarge: return "Resposta maior do que o limite.";
+    case Error::ParseFailed: return "Resposta invalida ou inesperada.";
+  }
+  return "Erro desconhecido.";
+}
+
+size_t encodeQueryParam(const char* input, char* out, size_t capacity) {
+  if (!out || capacity == 0) return 0;
+  size_t written = 0;
+  for (size_t i = 0; input && input[i] && written + 1 < capacity; ++i) {
+    const unsigned char c = static_cast<unsigned char>(input[i]);
+    const bool unreserved = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                            (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' || c == '~';
+    if (unreserved) {
+      out[written++] = static_cast<char>(c);
+    } else if (c == ' ') {
+      out[written++] = '+';
+    } else if (written + 3 < capacity) {
+      written += static_cast<size_t>(
+        std::snprintf(out + written, capacity - written, "%%%02X", c));
+    } else {
+      break;
+    }
+  }
+  out[written] = '\0';
+  return written;
+}
+
+#ifdef ARDUINO
+namespace {
+
+// Pedido HTTPS simples: devolve o corpo em "body" (ate "capacity"-1 bytes)
+// e o codigo HTTP em "status". Fecha sempre a ligacao antes de sair.
+Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
+  if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
+  WiFiClientSecure client;
+  client.setCACert(MARKET_ROOT_CA);
+  client.setHandshakeTimeout(8);
+  HTTPClient http;
+  if (!http.begin(client, url)) return Error::RequestFailed;
+  http.addHeader("User-Agent", USER_AGENT);
+  http.setTimeout(HTTP_TIMEOUT_MS);
+  status = http.GET();
+  if (status != HTTP_CODE_OK) {
+    http.end();
+    return Error::HttpError;
+  }
+  const int size = http.getSize();
+  if (size > 0 && static_cast<size_t>(size) >= capacity) {
+    http.end();
+    return Error::TooLarge;
+  }
+  WiFiClient* stream = http.getStreamPtr();
+  size_t written = 0;
+  const uint32_t deadline = millis() + HTTP_TIMEOUT_MS;
+  while (http.connected() && written + 1 < capacity) {
+    const size_t available = stream->available();
+    if (available) {
+      const size_t toRead = std::min(available, capacity - 1 - written);
+      const int got = stream->readBytes(body + written, toRead);
+      if (got > 0) written += static_cast<size_t>(got);
+    } else if (!http.connected()) {
+      break;
+    } else if (static_cast<int32_t>(millis() - deadline) > 0) {
+      http.end();
+      return Error::HttpError;
+    } else {
+      delay(5);
+    }
+  }
+  body[written] = '\0';
+  http.end();
+  return Error::None;
+}
+
+}
+#endif
+
+Error search(const char* query, Market::SearchResult* out, size_t capacity, size_t& count) {
+  count = 0;
+#ifndef ARDUINO
+  (void)query; (void)out; (void)capacity;
+  return Error::RequestFailed;
+#else
+  char encoded[96];
+  encodeQueryParam(query, encoded, sizeof(encoded));
+  char url[192];
+  std::snprintf(url, sizeof(url),
+                "https://query1.finance.yahoo.com/v1/finance/search?q=%s&quotesCount=%u&newsCount=0",
+                encoded, static_cast<unsigned>(Market::MAX_SEARCH_RESULTS));
+  static char body[8192];
+  int status = 0;
+  const Error error = httpsGet(url, body, sizeof(body), status);
+  if (error != Error::None) return error;
+  count = MarketParser::parseSearchResults(body, out, capacity);
+  return Error::None;
+#endif
+}
+
+Error fetchQuote(const char* ticker, Market::Quote& out) {
+  out = Market::Quote{};
+#ifndef ARDUINO
+  (void)ticker;
+  return Error::RequestFailed;
+#else
+  char encoded[32];
+  encodeQueryParam(ticker, encoded, sizeof(encoded));
+  char url[192];
+  std::snprintf(url, sizeof(url),
+                "https://query1.finance.yahoo.com/v8/finance/chart/%s?range=1mo&interval=1d",
+                encoded);
+  static char body[MAX_BODY_BYTES];
+  int status = 0;
+  const Error error = httpsGet(url, body, sizeof(body), status);
+  if (error != Error::None) return error;
+  if (!MarketParser::parseChartQuote(body, out)) return Error::ParseFailed;
+  return Error::None;
+#endif
+}
+
+Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, size_t& count) {
+  count = 0;
+#ifndef ARDUINO
+  (void)ticker; (void)out; (void)capacity;
+  return Error::RequestFailed;
+#else
+  char encoded[32];
+  encodeQueryParam(ticker, encoded, sizeof(encoded));
+  char url[160];
+  std::snprintf(url, sizeof(url),
+                "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%s&region=US&lang=en-US",
+                encoded);
+  static char body[16384];
+  int status = 0;
+  const Error error = httpsGet(url, body, sizeof(body), status);
+  if (error != Error::None) return error;
+  count = Sabemos::parseSabemosRss(body, out, capacity);
+  return Error::None;
+#endif
+}
+
+}
+}

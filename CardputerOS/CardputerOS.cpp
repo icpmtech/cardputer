@@ -19,6 +19,9 @@
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
 #include "Gps.h"
 #endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+#include "Market.h"
+#endif
 #include "BoardPins.h"
 #include "SdBus.h"
 #include <M5Cardputer.h>
@@ -79,6 +82,10 @@ void handleEnter() {
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
     } else if (screen == Screen::Gps) {
       Gps::open();
+#endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+    } else if (screen == Screen::Market) {
+      Market::open();
 #endif
     } else {
       drawAbout();
@@ -164,6 +171,10 @@ void handleDirection(Direction direction) {
   } else if (screen == Screen::Meshtastic) {
     MeshUi::handleDirection(direction);
 #endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  } else if (screen == Screen::Market) {
+    Market::handleDirection(direction);
+#endif
   }
 }
 
@@ -210,6 +221,10 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   } else if (screen == Screen::Meshtastic) {
     if (pressed) MeshUi::processMeshtasticKeys(filtered);
 #endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  } else if (screen == Screen::Market) {
+    Market::processMarketKeys(filtered);
+#endif
   } else if (pressed && filtered.del) {
     handleBack();
   } else if (pressed && filtered.enter) {
@@ -254,6 +269,9 @@ void loop() {
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
   if (currentScreen() == Screen::Gps) Gps::update();
+#endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  if (currentScreen() == Screen::Market) Market::update();
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   FirmwareInstall::update();

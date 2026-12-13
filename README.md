@@ -48,6 +48,19 @@ uma antena LoRa instalada antes de o alimentar e boas condicoes de rececao GNSS.
 Nao envia nem guarda a posicao. Ainda nao inclui mapa OSM, calculo de rotas ou
 indicacoes e nao foi testada no dispositivo fisico.
 
+A app experimental **Mercado** (tecla `M` no launcher) pesquisa um simbolo ou
+nome de empresa, mostra a cotacao, a variacao, o intervalo do dia e de 52
+semanas, um grafico do fecho diario do ultimo mes e, com `N`, ate seis titulos
+de noticias. Usa a mesma rede Wi-Fi ja ligada pelo Sabemos ou por Definicoes,
+pelos enderecos publicos (nao oficiais) `query1.finance.yahoo.com` e
+`feeds.finance.yahoo.com`. A ultima cotacao de cada simbolo fica gravada em
+`/mercado-<SIMBOLO>.txt` no microSD e e usada como reserva, assinalada como
+"Dados: em cache", quando a rede falha. Nao e aconselhamento financeiro nem
+garante precos em tempo real; a codificacao esta dividida em modulos
+(`MarketJson`, `MarketParser`, `MarketFormat`, `MarketCache`, `MarketApi`) com
+testes proprios, descritos no [capitulo do Mercado](docs/capitulos/18-mercado-financeiro/README.md).
+Ainda nao foi validada no Cardputer fisico.
+
 Nesta variante experimental, em **Definicoes**, `W` procura redes Wi-Fi
 de 2,4 GHz sem depender do feed Sabemos. Escolha com W/S e Enter; `M` permite
 introduzir uma rede oculta. A palavra-passe comeca visivel para facilitar o
@@ -95,6 +108,7 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [15](docs/capitulos/15-microsd-definicoes/README.md) | Explorador microSD e definicoes | Navegar em pastas, abrir TXT e ajustar o brilho |
 | [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
 | [17](docs/capitulos/17-instalar-apps-microsd/README.md) | Instalacao experimental no Lite | Firmware de aplicacao e recuperacao |
+| [18](docs/capitulos/18-mercado-financeiro/README.md) | Mercado financeiro (experimental) | Pesquisar cotacoes, ler o grafico e a cache no microSD |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 
