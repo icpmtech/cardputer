@@ -239,25 +239,34 @@ BRK-A (e para o feed do Sabemos), para poder percorrer o launcher inteiro,
 ligar-se ao Wi-Fi pela app Sabemos, abrir o Mercado e chegar ao grafico tal
 como ficaria no aparelho.
 
-A imagem do aparelho e uma ilustracao propria fiel ao Cardputer ADV real,
-conferida tanto com fotografias do produto como com o desenho mecanico
-oficial (84 x 54 x 19.6 mm): corpo branco, grelha do altifalante e ecra no
-canto superior esquerdo, teclado de 56 teclas com os acentos de cor certos
-— ver a Figura 1b do [capitulo 1](../01-conhecer-cardputer/README.md)), nao
-uma fotografia oficial. As 56 teclas desenhadas sao clicaveis: cada uma tem
-uma zona sobreposta na posicao exata (calculada em percentagem, por isso
-acompanha o ecra pequeno, o ecra grande e o ecra inteiro) que envia a mesma
-tecla ao firmware, com destaque visual ao passar o rato ou premir. As
-teclas modificadoras (`Ctrl`, `Opt`, `Aa`, `Alt`, `Fn`) ainda nao tem uma
-unica acao no protocolo do emulador (precisariam de ficar "premidas"
-enquanto outra tecla e escrita) e por isso mostram apenas uma mensagem no
-registo em vez de fingir uma funcionalidade que nao existe. Os botoes
-**Ecra grande** e **Ecra inteiro** mostram so o ecra simulado muito
-ampliado (ate ecra inteiro do monitor, via API Fullscreen do browser, com a
-imagem do aparelho corretamente alinhada e escalada), para uma leitura
-clara mesmo a distancia; em ecra inteiro, um botao "Sair do ecra inteiro"
-fica sempre visivel no canto, porque o resto da pagina deixa de estar
-acessivel enquanto esse modo estiver ligado.
+A imagem do aparelho e uma ilustracao propria (nao uma fotografia oficial),
+conferida com fotografias do produto e com o desenho mecanico oficial
+(84 x 54 x 19.6 mm) — ver a Figura 1b do
+[capitulo 1](../01-conhecer-cardputer/README.md). O corpo (branco, grelha
+do altifalante, ecra, painel decorativo) vem da imagem; o **teclado e
+desenhado em CSS** (nao faz parte da imagem), com a disposicao real de 4
+filas de 14 teclas do Cardputer ADV confirmada por fotografias oficiais:
+`Esc` e Backspace na 1a fila, `Tab` e Enter na 2a, `Fn`/`Aa` e a seta
+Cima na 3a, `Ctrl`/`Opt`/`Alt` e a seta Baixo na 4a, mais a barra de
+espaco. Todas as teclas sao clicaveis e enviam a mesma tecla ao firmware,
+com destaque visual ao passar o rato ou premir.
+
+Os modificadores `Ctrl`, `Opt`, `Aa` (shift), `Alt` e `Fn` funcionam a
+serio: clicar liga/desliga-os (ficam "premidos" ate ao proximo clique,
+tal como manter uma tecla no aparelho real) e aplicam-se a proxima tecla
+enviada — visivel de imediato no ecra **Teclado** (`KeyboardTest`), que
+mostra o estado de cada um (`SHIFT:+ CTRL:- ...`) exatamente como o
+firmware real o reporta. `Esc` nao tem uma tecla correspondente no
+protocolo do teclado (`Keyboard_Class::KeysState` nao tem campo "esc") e
+por isso so mostra uma mensagem no registo, em vez de fingir uma
+funcionalidade que nao existe.
+
+Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra simulado
+muito ampliado (ate ecra inteiro do monitor, via API Fullscreen do
+browser, com a imagem do aparelho corretamente alinhada e escalada), para
+uma leitura clara mesmo a distancia; em ecra inteiro, um botao "Sair do
+ecra inteiro" fica sempre visivel no canto, porque o resto da pagina
+deixa de estar acessivel enquanto esse modo estiver ligado.
 
 ## 9. Exercicios
 

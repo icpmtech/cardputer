@@ -87,10 +87,10 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
    canvas mantem a proporcao certa (via aspect-ratio) e fica centrado. */
 .screen-box {
   position: absolute;
-  left: 25.0%;
-  top: 18.95%;
-  width: 36.33%;
-  height: 15.43%;
+  left: 34.96%;
+  top: 18.26%;
+  width: 29.62%;
+  height: 15.33%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -103,31 +103,53 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
   display: block;
 }
 
-/* Zonas clicaveis sobrepostas as teclas desenhadas na imagem do aparelho
-   (ver app.js, KEY_LAYOUT): escalam sempre com ".device-frame", por isso
-   acompanham o ecra pequeno, o ecra grande e o ecra inteiro. */
-.key-hotspots {
+/* Teclado desenhado em CSS (nao faz parte da imagem do aparelho): a
+   posicao da area (em percentagem de ".device-frame") foi medida na
+   imagem gerada, e a disposicao das teclas (4 filas de 14 + barra de
+   espaco) foi conferida com fotografias oficiais do Cardputer ADV. */
+.keyboard-overlay {
   position: absolute;
-  inset: 0;
+  left: 18.42%;
+  top: 38.09%;
+  width: 63.16%;
+  height: 45.41%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6%;
 }
-.key-hotspot {
-  position: absolute;
-  border: none;
-  margin: 1%;
-  padding: 0;
-  background: rgba(255, 138, 31, 0);
-  border-radius: 22%;
+.kb-row {
+  flex: 1;
+  display: flex;
+  gap: 0.6%;
+  min-height: 0;
+}
+.kb-row-space { flex: 0.8; }
+.kb-key {
+  flex: 1;
+  min-width: 0;
+  background: #1c1d20;
+  color: #f0f0f0;
+  border: 1px solid #000;
+  border-radius: 18%;
+  font-size: clamp(6px, 1.6vw, 13px);
+  font-family: "Segoe UI", sans-serif;
   cursor: pointer;
+  padding: 0;
   transition: background 0.08s ease, transform 0.08s ease;
 }
-.key-hotspot:hover { background: rgba(255, 138, 31, 0.28); }
-.key-hotspot:active,
-.key-hotspot.is-pressed {
-  background: rgba(255, 138, 31, 0.6);
-  transform: scale(0.94);
+.kb-key:hover { background: #2a2b2f; }
+.kb-key-pressed, .kb-key:active { background: var(--accent); color: #1c1d20; transform: scale(0.94); }
+.kb-key-orange { background: #7a3a12; }
+.kb-key-orange:hover { background: #9a4a18; }
+.kb-key-teal { background: #0f4a44; }
+.kb-key-teal:hover { background: #156058; }
+.kb-key-blue { background: #15316b; }
+.kb-key-blue:hover { background: #1c3f8a; }
+.kb-key-toggle.kb-key-active {
+  background: var(--accent);
+  color: #1c1d20;
+  box-shadow: 0 0 0 2px rgba(255, 138, 31, 0.6) inset;
 }
-.key-hotspot.is-noop { cursor: not-allowed; }
-.key-hotspot.is-noop:hover { background: rgba(255, 255, 255, 0.12); }
 
 .panel {
   flex: 1;
@@ -165,14 +187,6 @@ button {
 button:hover { background: #2d3138; border-color: var(--accent); }
 button.danger { border-color: #7a2d2d; }
 button.danger:hover { background: #3a1e1e; }
-
-.keyboard {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 0.25rem;
-  max-width: 28rem;
-}
-.keyboard button { padding: 0.35rem 0; font-size: 0.85rem; }
 
 .big-screen-overlay {
   position: fixed;

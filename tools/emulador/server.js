@@ -113,6 +113,7 @@ const server = http.createServer(async (req, res) => {
       if (body.type === 'key') line = 'KEY ' + body.value;
       else if (body.type === 'special') line = 'SPECIAL ' + body.value;
       else if (body.type === 'tick') line = 'TICK ' + (body.value || 1000);
+      else if (body.type === 'mod') line = 'MOD ' + body.name + ' ' + (body.on ? 'on' : 'off');
       const result = await sendCommand(line);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(result);

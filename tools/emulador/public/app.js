@@ -136,84 +136,95 @@
   function sendKey(char) { sendAction({ type: 'key', value: char }, 'tecla "' + char + '"'); }
   function sendSpecial(name) { sendAction({ type: 'special', value: name }, name); }
   function sendTick(ms) { sendAction({ type: 'tick', value: ms }, '+' + ms + 'ms'); }
+  function sendMod(name, on) { sendAction({ type: 'mod', name, on }, (on ? '+' : '-') + name); }
 
-  // Posicao (em percentagem de ".device-frame") de cada tecla desenhada em
-  // device.png: 4 filas QWERTY de largura igual, mais a fila de baixo com
-  // larguras proporcionais (o espaco e 4x mais largo que uma tecla normal).
-  // As teclas modificadoras (Ctrl/Opt/Aa/Alt/Fn) nao tem uma acao unica no
-  // protocolo do emulador (haveria que manter um modificador premido), por
-  // isso ficam assinaladas como "is-noop": reagem ao clique mas nao enviam
-  // nada, em vez de fingir uma funcionalidade que nao existe.
-  const KEY_AREA = { left: 11.13, right: 88.67, top: 38.77, bottom: 83.5 };
+  // Disposicao real do teclado do Cardputer ADV (4 filas de 14 teclas,
+  // confirmada a partir de fotografias oficiais do produto): Esc/Tab/Fn/Aa
+  // na fila de cima e do meio, Ctrl/Opt/Alt na fila de baixo, Enter no fim
+  // da 2a fila, Backspace no fim da 1a, setas Cima/Baixo no fim da 3a/4a.
+  // Esquerda/Direita continuam disponiveis pelos botoes de navegacao (Fn
+  // mantido + ';'/'.' tambem funciona, tal como no firmware real).
+  const modState = { ctrl: false, opt: false, shift: false, alt: false, fn: false };
+
   const KEY_ROWS = [
-    ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='],
-    ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']'],
-    ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'"],
-    ['z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/', { special: 'UP', label: '↑' }],
+    [
+      { noop: true, label: 'Esc', color: 'orange', weight: 1.3 },
+      '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=',
+      { special: 'DEL', label: '⌫', color: 'orange', weight: 1.3 },
+    ],
+    [
+      { special: 'TAB', label: 'Tab', weight: 1.3 },
+      'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']',
+      { special: 'ENTER', label: '⏎', color: 'orange', weight: 1.3 },
+    ],
+    [
+      { mod: 'fn', label: 'Fn', color: 'orange', weight: 1.3 },
+      { mod: 'shift', label: 'Aa', color: 'blue', weight: 1.3 },
+      'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'",
+      { special: 'UP', label: '▲', color: 'orange', weight: 1.3 },
+    ],
+    [
+      { mod: 'ctrl', label: 'Ctrl', weight: 1.3 },
+      { mod: 'opt', label: 'Opt', color: 'teal', weight: 1.3 },
+      { mod: 'alt', label: 'Alt', weight: 1.3 },
+      'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/',
+      { special: 'DOWN', label: '▼', color: 'orange', weight: 1.3 },
+    ],
   ];
-  const BOTTOM_ROW = [
-    { noop: true, label: 'Ctrl' },
-    { noop: true, label: 'Opt' },
-    { noop: true, label: 'Aa' },
-    { noop: true, label: 'Alt' },
-    { key: ' ', label: 'Espaco', weight: 4 },
-    { noop: true, label: 'Fn' },
-    { special: 'LEFT', label: '←' },
-    { special: 'DOWN', label: '↓' },
-    { special: 'RIGHT', label: '→' },
-  ];
+  // Barra de espaco: uma 5a "fila" curta, por baixo da ultima, tal como no
+  // aparelho real (nao faz parte das 4 filas de 14 teclas).
+  const SPACE_ROW = [{ key: ' ', label: 'Espaco', weight: 8 }];
 
-  function buildKeyHotspots() {
-    const container = document.getElementById('keyHotspots');
-    const rowCount = KEY_ROWS.length + 1;
-    const rowHeight = (KEY_AREA.bottom - KEY_AREA.top) / rowCount;
-    const areaWidth = KEY_AREA.right - KEY_AREA.left;
-
-    function addHotspot(left, top, width, height, cell) {
-      const button = document.createElement('button');
-      button.className = 'key-hotspot' + (cell.noop ? ' is-noop' : '');
-      button.style.left = left + '%';
-      button.style.top = top + '%';
-      button.style.width = width + '%';
-      button.style.height = height + '%';
-      const label = cell.label || cell.key || (typeof cell === 'string' ? cell : '?');
-      button.setAttribute('aria-label', label);
-      button.title = label;
+  function keyboardCellElement(cell) {
+    const descriptor =
+      typeof cell === 'string' ? { key: cell, label: cell.toUpperCase() } : cell;
+    const button = document.createElement('button');
+    button.className = 'kb-key';
+    if (descriptor.color) button.classList.add('kb-key-' + descriptor.color);
+    button.style.flexGrow = String(descriptor.weight || 1);
+    button.textContent = descriptor.label || descriptor.key;
+    button.setAttribute('aria-label', descriptor.label || descriptor.key);
+    if (descriptor.mod) {
+      button.classList.add('kb-key-toggle');
       button.addEventListener('click', () => {
-        button.classList.add('is-pressed');
-        setTimeout(() => button.classList.remove('is-pressed'), 120);
-        if (cell.noop) {
-          log('Tecla "' + label + '" ainda nao tem acao no emulador.');
-        } else if (cell.special) {
-          sendSpecial(cell.special);
+        modState[descriptor.mod] = !modState[descriptor.mod];
+        button.classList.toggle('kb-key-active', modState[descriptor.mod]);
+        sendMod(descriptor.mod, modState[descriptor.mod]);
+        deviceWrap.focus();
+      });
+    } else {
+      button.addEventListener('click', () => {
+        button.classList.add('kb-key-pressed');
+        setTimeout(() => button.classList.remove('kb-key-pressed'), 120);
+        if (descriptor.noop) {
+          log('Tecla "' + descriptor.label + '" ainda nao tem acao no emulador.');
+        } else if (descriptor.special) {
+          sendSpecial(descriptor.special);
         } else {
-          sendKey(cell.key !== undefined ? cell.key : cell);
+          sendKey(descriptor.key);
         }
         button.blur();
         deviceWrap.focus();
       });
-      container.appendChild(button);
     }
-
-    KEY_ROWS.forEach((row, rowIndex) => {
-      const top = KEY_AREA.top + rowIndex * rowHeight;
-      const keyWidth = areaWidth / row.length;
-      row.forEach((entry, columnIndex) => {
-        const cell = typeof entry === 'string' ? { key: entry, label: entry.toUpperCase() } : entry;
-        addHotspot(KEY_AREA.left + columnIndex * keyWidth, top, keyWidth, rowHeight, cell);
-      });
-    });
-
-    const bottomTop = KEY_AREA.top + KEY_ROWS.length * rowHeight;
-    const totalWeight = BOTTOM_ROW.reduce((sum, cell) => sum + (cell.weight || 1), 0);
-    let cursor = KEY_AREA.left;
-    BOTTOM_ROW.forEach((cell) => {
-      const width = (areaWidth * (cell.weight || 1)) / totalWeight;
-      addHotspot(cursor, bottomTop, width, rowHeight, cell);
-      cursor += width;
-    });
+    return button;
   }
-  buildKeyHotspots();
+
+  function buildKeyboard() {
+    const container = document.getElementById('keyboardOverlay');
+    container.innerHTML = '';
+    for (const row of KEY_ROWS) {
+      const rowEl = document.createElement('div');
+      rowEl.className = 'kb-row';
+      for (const cell of row) rowEl.appendChild(keyboardCellElement(cell));
+      container.appendChild(rowEl);
+    }
+    const spaceRowEl = document.createElement('div');
+    spaceRowEl.className = 'kb-row kb-row-space';
+    for (const cell of SPACE_ROW) spaceRowEl.appendChild(keyboardCellElement(cell));
+    container.appendChild(spaceRowEl);
+  }
+  buildKeyboard();
 
   // Teclado fisico: funciona com a pagina (ou o ecra grande) focada.
   // Setas mapeiam diretamente para Fn+setas do dispositivo real, para nao
@@ -279,23 +290,6 @@
   document.getElementById('bigScreenFullscreenBtn').addEventListener('click', () => {
     bigScreenOverlay.requestFullscreen();
   });
-
-  // Teclado em ecra: um layout QWERTY simples para clicar com o rato.
-  const ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
-  const keyboardEl = document.getElementById('keyboard');
-  ROWS.forEach((row) => {
-    for (const char of row) {
-      const button = document.createElement('button');
-      button.textContent = char;
-      button.addEventListener('click', () => sendKey(char));
-      keyboardEl.appendChild(button);
-    }
-  });
-  const spaceButton = document.createElement('button');
-  spaceButton.textContent = 'Espaco';
-  spaceButton.style.gridColumn = 'span 4';
-  spaceButton.addEventListener('click', () => sendKey(' '));
-  keyboardEl.appendChild(spaceButton);
 
   // Estado inicial.
   sendAction({ type: 'state' }, 'Ligado');

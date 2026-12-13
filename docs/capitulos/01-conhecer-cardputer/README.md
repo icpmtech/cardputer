@@ -14,11 +14,15 @@ Reconhecer os componentes do ADV, distinguir hardware de firmware e compreender 
 
 *Figura 1b: ilustracao propria (nao e uma fotografia oficial), feita a partir
 da aparencia real do Cardputer ADV e conferida com o desenho mecanico
-oficial (84 x 54 x 19.6 mm, proporcao 1.56:1) — corpo branco/cinza-claro,
-grelha do altifalante no canto superior esquerdo, ecra IPS de 1.14"
-(240x135), painel decorativo e roda no canto superior direito, teclado
-QWERTY de 56 teclas com alguns acentos coloridos. Usamos a mesma imagem no
-[emulador interativo](../18-mercado-financeiro/README.md#emulador-interativo-o-os-inteiro-num-browser).*
+oficial (84 x 54 x 19.6 mm, proporcao 1.56:1) e com fotografias do produto
+— corpo branco/cinza-claro, grelha do altifalante no canto superior
+esquerdo, ecra IPS de 1.14" (240x135), painel decorativo e roda no canto
+superior direito, teclado de 56 teclas em 4 filas de 14 (Esc/Backspace na
+1a, Tab/Enter na 2a, Fn/Aa/seta Cima na 3a, Ctrl/Opt/Alt/seta Baixo na 4a,
+mais a barra de espaco), com os acentos coloridos certos. O
+[emulador interativo](../18-mercado-financeiro/README.md#emulador-interativo-o-os-inteiro-num-browser)
+usa o mesmo corpo, mas desenha o teclado em CSS (nao faz parte da imagem),
+para poder reagir aos cliques.*
 
 ## 1. Um computador que cabe na mao
 

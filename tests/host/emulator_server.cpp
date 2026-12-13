@@ -8,7 +8,11 @@
 //
 // Protocolo (uma linha de comando -> uma linha de JSON de resposta):
 //   KEY <char>     prime e solta uma tecla de caracter (ex: KEY m)
-//   SPECIAL <nome> ENTER | DEL | FN_DEL | UP | DOWN | LEFT | RIGHT
+//   SPECIAL <nome> ENTER | DEL | TAB | FN_DEL | UP | DOWN | LEFT | RIGHT
+//   MOD <nome> <on|off>  liga/desliga um modificador (ctrl, alt, opt,
+//                        shift, fn, tab) ate ao proximo MOD do mesmo nome;
+//                        aplica-se a todos os KEY/SPECIAL seguintes, tal
+//                        como premir e manter uma tecla no aparelho real
 //   TICK <ms>      avanca o relogio simulado e atualiza o ecra atual
 //   STATE          so devolve o estado atual, sem alterar nada
 //   QUIT           termina o processo
@@ -81,6 +85,27 @@ const char* screenName(CardputerOS::Screen screen) {
   return "Unknown";
 }
 
+// Modificadores "mantidos premidos" ate ao proximo MOD do mesmo nome (ver
+// comando MOD no protocolo acima). Aplicam-se a todos os KEY/SPECIAL
+// seguintes, tal como premir e manter uma tecla no teclado real.
+bool modCtrl = false;
+bool modAlt = false;
+bool modOpt = false;
+bool modShift = false;
+bool modFn = false;
+bool modTab = false;
+
+Keyboard_Class::KeysState baseKeys() {
+  Keyboard_Class::KeysState keys;
+  keys.ctrl = modCtrl;
+  keys.alt = modAlt;
+  keys.opt = modOpt;
+  keys.shift = modShift;
+  keys.fn = modFn;
+  keys.tab = modTab;
+  return keys;
+}
+
 // Escreve uma linha de JSON com o nome do ecra atual e todas as operacoes
 // de desenho registadas desde o ultimo fillScreen (ver TestDisplay::DrawOp
 // em tests/host/fakes/M5Cardputer.h).
@@ -89,7 +114,12 @@ void printState() {
   std::ostringstream out;
   out << "{\"screen\": \"" << jsonEscape(screenName(CardputerOS::currentScreen()))
       << "\", \"width\": " << display.width() << ", \"height\": " << display.height()
-      << ", \"wifi\": " << (wifiStatus == WL_CONNECTED ? "true" : "false") << ", \"ops\": [";
+      << ", \"wifi\": " << (wifiStatus == WL_CONNECTED ? "true" : "false")
+      << ", \"mods\": {\"ctrl\": " << (modCtrl ? "true" : "false")
+      << ", \"alt\": " << (modAlt ? "true" : "false")
+      << ", \"opt\": " << (modOpt ? "true" : "false")
+      << ", \"shift\": " << (modShift ? "true" : "false")
+      << ", \"fn\": " << (modFn ? "true" : "false") << "}, \"ops\": [";
   for (size_t i = 0; i < display.ops.size(); ++i) {
     const auto& op = display.ops[i];
     out << "{\"kind\": \"" << opKindName(op.kind) << "\""
@@ -118,20 +148,22 @@ void tick(uint32_t ms) {
 }
 
 void sendKey(char character) {
-  Keyboard_Class::KeysState keys;
+  Keyboard_Class::KeysState keys = baseKeys();
   keys.word = {character};
   CardputerOS::processKeys(keys, true);
-  keys = {};
+  keys = baseKeys();
   CardputerOS::processKeys(keys, false);
   tick(0);
 }
 
 void sendSpecial(const std::string& name) {
-  Keyboard_Class::KeysState keys;
+  Keyboard_Class::KeysState keys = baseKeys();
   if (name == "ENTER") {
     keys.enter = true;
   } else if (name == "DEL") {
     keys.del = true;
+  } else if (name == "TAB") {
+    keys.tab = true;
   } else if (name == "FN_DEL") {
     keys.fn = true;
     keys.del = true;
@@ -149,9 +181,18 @@ void sendSpecial(const std::string& name) {
     keys.word = {'/'};
   }
   CardputerOS::processKeys(keys, true);
-  keys = {};
+  keys = baseKeys();
   CardputerOS::processKeys(keys, false);
   tick(0);
+}
+
+void setMod(const std::string& name, bool on) {
+  if (name == "ctrl") modCtrl = on;
+  else if (name == "alt") modAlt = on;
+  else if (name == "opt") modOpt = on;
+  else if (name == "shift") modShift = on;
+  else if (name == "fn") modFn = on;
+  else if (name == "tab") modTab = on;
 }
 
 }  // namespace
@@ -177,6 +218,18 @@ int main() {
       std::string name;
       iss >> name;
       sendSpecial(name);
+    } else if (command == "MOD") {
+      std::string name;
+      std::string state;
+      iss >> name >> state;
+      setMod(name, state == "on");
+      // Da feedback visual imediato no ecra "Teclado", que mostra o
+      // estado de cada modificador em tempo real; nos outros ecras, so
+      // o proximo KEY/SPECIAL reflete o modificador (tal como no
+      // aparelho real, que so atualiza ao haver um evento de tecla).
+      if (CardputerOS::currentScreen() == CardputerOS::Screen::KeyboardTest) {
+        CardputerOS::processKeys(baseKeys(), false);
+      }
     } else if (command == "TICK") {
       uint32_t ms = 1000;
       iss >> ms;
