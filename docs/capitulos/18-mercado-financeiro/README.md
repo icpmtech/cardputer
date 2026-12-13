@@ -214,6 +214,31 @@ formatado (`Vol: 52.2M`), o indicador `AUTO Xs` aparece com o modo ao vivo
 ligado, e um erro de rede real mostra o codigo HTTP exato em vez de uma
 mensagem generica.
 
+### Emulador interativo (o OS inteiro, num browser)
+
+As capturas acima sao uteis para rever estados fixos, mas nao deixam
+premir teclas. `tests/host/emulator_server.cpp` vai mais longe: compila o
+`CardputerOS.cpp` completo (launcher, Sabemos, Mercado, Sensores, etc.)
+exatamente como no firmware real, e mantem-no vivo a ler comandos (uma
+tecla, uma seta, um avanco do relogio) de uma linha de cada vez, devolvendo
+o ecra atual em JSON apos cada um. `tools/emulador/server.js` (sem
+dependencias externas) pilota esse processo e serve uma pagina com a
+imagem do Cardputer, o ecra sobreposto na posicao certa e um teclado em
+ecra, para testar e validar qualquer funcionalidade do OS (nao so o
+Mercado) sem hardware:
+
+```powershell
+.\tests\host\Build-Emulator.ps1
+node tools\emulador\server.js
+# depois abra http://localhost:4180/
+```
+
+O Wi-Fi simulado (`tests/host/emulator_fakes/`) liga-se de imediato com
+quaisquer credenciais e responde com dados reais para AAPL, MSFT, GOOGL e
+BRK-A (e para o feed do Sabemos), para poder percorrer o launcher inteiro,
+ligar-se ao Wi-Fi pela app Sabemos, abrir o Mercado e chegar ao grafico tal
+como ficaria no aparelho.
+
 ## 9. Exercicios
 
 **Basico:** explique porque `MarketJson` nao sabe nada sobre acoes ou

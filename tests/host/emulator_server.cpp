@@ -1,0 +1,191 @@
+// Motor interativo do emulador: pilota o firmware real (CardputerOS.cpp e
+// todos os modulos, compilados exatamente como no dispositivo, so com
+// hardware simulado) a partir de comandos lidos linha a linha do stdin, e
+// escreve o estado do ecra atual em JSON no stdout apos cada comando. E a
+// mesma tecnica de tests/host/linkage_test.cpp e tests/host/ui_snapshot_tool.cpp,
+// mas mantem o processo vivo para um backend (tools/emulador/server.js)
+// poder pilotar a app a partir de um browser.
+//
+// Protocolo (uma linha de comando -> uma linha de JSON de resposta):
+//   KEY <char>     prime e solta uma tecla de caracter (ex: KEY m)
+//   SPECIAL <nome> ENTER | DEL | FN_DEL | UP | DOWN | LEFT | RIGHT
+//   TICK <ms>      avanca o relogio simulado e atualiza o ecra atual
+//   STATE          so devolve o estado atual, sem alterar nada
+//   QUIT           termina o processo
+#include <cstdint>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+#include "../../CardputerOS/Market.h"
+#include "../../CardputerOS/Navigation.h"
+#include "../../CardputerOS/Sabemos.h"
+#include "../../CardputerOS/Sensors.h"
+#include <M5Cardputer.h>
+#include <WiFi.h>
+
+void setup();
+namespace CardputerOS {
+void processKeys(const Keyboard_Class::KeysState& keys, bool pressed);
+}
+
+namespace {
+
+std::string jsonEscape(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  for (char c : text) {
+    switch (c) {
+      case '"': out += "\\\""; break;
+      case '\\': out += "\\\\"; break;
+      case '\n': out += "\\n"; break;
+      default:
+        if (static_cast<unsigned char>(c) < 0x20) continue;
+        out += c;
+    }
+  }
+  return out;
+}
+
+const char* opKindName(TestDisplay::DrawOp::Kind kind) {
+  using Kind = TestDisplay::DrawOp::Kind;
+  switch (kind) {
+    case Kind::FillScreen: return "fillScreen";
+    case Kind::Rect: return "rect";
+    case Kind::RoundRect: return "roundRect";
+    case Kind::Circle: return "circle";
+    case Kind::Line: return "line";
+    case Kind::Text: return "text";
+  }
+  return "unknown";
+}
+
+const char* screenName(CardputerOS::Screen screen) {
+  using Screen = CardputerOS::Screen;
+  switch (screen) {
+    case Screen::Menu: return "Menu";
+    case Screen::Library: return "Library";
+    case Screen::Reader: return "Reader";
+    case Screen::Sensors: return "Sensors";
+    case Screen::About: return "About";
+    case Screen::KeyboardTest: return "KeyboardTest";
+    case Screen::Sabemos: return "Sabemos";
+    case Screen::Meshtastic: return "Meshtastic";
+    case Screen::Explorer: return "Explorer";
+    case Screen::Settings: return "Settings";
+    case Screen::FirmwareInstall: return "FirmwareInstall";
+    case Screen::WifiCsi: return "WifiCsi";
+    case Screen::Gps: return "Gps";
+    case Screen::Market: return "Market";
+  }
+  return "Unknown";
+}
+
+// Escreve uma linha de JSON com o nome do ecra atual e todas as operacoes
+// de desenho registadas desde o ultimo fillScreen (ver TestDisplay::DrawOp
+// em tests/host/fakes/M5Cardputer.h).
+void printState() {
+  auto& display = M5Cardputer.Display;
+  std::ostringstream out;
+  out << "{\"screen\": \"" << jsonEscape(screenName(CardputerOS::currentScreen()))
+      << "\", \"width\": " << display.width() << ", \"height\": " << display.height()
+      << ", \"wifi\": " << (wifiStatus == WL_CONNECTED ? "true" : "false") << ", \"ops\": [";
+  for (size_t i = 0; i < display.ops.size(); ++i) {
+    const auto& op = display.ops[i];
+    out << "{\"kind\": \"" << opKindName(op.kind) << "\""
+        << ", \"x\": " << op.x << ", \"y\": " << op.y
+        << ", \"w\": " << op.width << ", \"h\": " << op.height
+        << ", \"radius\": " << op.radius
+        << ", \"x2\": " << op.x2 << ", \"y2\": " << op.y2
+        << ", \"color\": " << op.color << ", \"bg\": " << op.bg
+        << ", \"font\": " << op.font << ", \"size\": " << op.size
+        << ", \"text\": \"" << jsonEscape(op.text) << "\"}";
+    if (i + 1 < display.ops.size()) out << ",";
+  }
+  out << "]}";
+  std::cout << out.str() << std::endl;  // newline + flush: uma resposta por comando
+}
+
+// Chama o mesmo conjunto de atualizacoes periodicas que o loop() real faz
+// (ver CardputerOS::loop), restrito ao que o ecra atual precisa.
+void tick(uint32_t ms) {
+  testMillis += ms;
+  CardputerOS::Sensors::updateSensors();
+  CardputerOS::Sabemos::updateSabemos();
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::Market) {
+    CardputerOS::Market::update();
+  }
+}
+
+void sendKey(char character) {
+  Keyboard_Class::KeysState keys;
+  keys.word = {character};
+  CardputerOS::processKeys(keys, true);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  tick(0);
+}
+
+void sendSpecial(const std::string& name) {
+  Keyboard_Class::KeysState keys;
+  if (name == "ENTER") {
+    keys.enter = true;
+  } else if (name == "DEL") {
+    keys.del = true;
+  } else if (name == "FN_DEL") {
+    keys.fn = true;
+    keys.del = true;
+  } else if (name == "UP") {
+    keys.fn = true;
+    keys.word = {';'};
+  } else if (name == "DOWN") {
+    keys.fn = true;
+    keys.word = {'.'};
+  } else if (name == "LEFT") {
+    keys.fn = true;
+    keys.word = {','};
+  } else if (name == "RIGHT") {
+    keys.fn = true;
+    keys.word = {'/'};
+  }
+  CardputerOS::processKeys(keys, true);
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  tick(0);
+}
+
+}  // namespace
+
+int main() {
+  // O aparelho real comeca sem Wi-Fi ligado; o emulador simula a mesma
+  // ligacao (instantanea, com quaisquer credenciais) atraves da app
+  // Sabemos ou de "Mercado" + Enter quando ainda sem rede.
+  wifiStatus = WL_DISCONNECTED;
+  setup();
+  printState();
+
+  std::string line;
+  while (std::getline(std::cin, line)) {
+    std::istringstream iss(line);
+    std::string command;
+    iss >> command;
+    if (command == "KEY") {
+      std::string value;
+      iss >> value;
+      if (!value.empty()) sendKey(value[0]);
+    } else if (command == "SPECIAL") {
+      std::string name;
+      iss >> name;
+      sendSpecial(name);
+    } else if (command == "TICK") {
+      uint32_t ms = 1000;
+      iss >> ms;
+      tick(ms);
+    } else if (command == "QUIT") {
+      break;
+    }
+    // "STATE" e qualquer comando desconhecido so devolvem o estado atual.
+    printState();
+  }
+  return 0;
+}

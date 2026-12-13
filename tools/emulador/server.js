@@ -1,0 +1,125 @@
+// Servidor do emulador do Cardputer OS: pilota o binario interativo real do
+// firmware (tests/host/emulator_server.cpp, compilado para o PC com hardware
+// simulado) e serve uma pagina web que mostra o aparelho e deixa interagir
+// com ele a partir do teclado ou do rato. Sem dependencias externas (so
+// modulos nativos do Node).
+'use strict';
+
+const http = require('http');
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const EXE = path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe');
+const PORT = process.env.EMULATOR_PORT ? Number(process.env.EMULATOR_PORT) : 4180;
+
+// As DLL do MSYS2/UCRT64 (libstdc++, libgcc, libwinpthread) sao precisas
+// para correr o executavel, mesmo que quem lancou este servidor nao as
+// tenha no PATH.
+const MINGW_BIN = 'C:\\msys64\\ucrt64\\bin';
+const childEnv = Object.assign({}, process.env, {
+  PATH: MINGW_BIN + path.delimiter + (process.env.PATH || ''),
+});
+
+if (!fs.existsSync(EXE)) {
+  console.error('Nao encontrei ' + EXE);
+  console.error('Compile primeiro: tests\\host\\Build-Emulator.ps1');
+  process.exit(1);
+}
+
+let child = null;
+let buffer = '';
+let pendingResolvers = [];
+
+function startChild() {
+  child = spawn(EXE, [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+  buffer = '';
+  child.stdout.on('data', (chunk) => {
+    buffer += chunk.toString('utf8');
+    let newlineIndex;
+    while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+      const line = buffer.slice(0, newlineIndex).trim();
+      buffer = buffer.slice(newlineIndex + 1);
+      if (!line) continue;
+      const resolve = pendingResolvers.shift();
+      if (resolve) resolve(line);
+    }
+  });
+  child.stderr.on('data', (chunk) => process.stderr.write(chunk));
+  child.on('exit', (code) => {
+    console.error('emulator_server.exe terminou (codigo ' + code + ')');
+    child = null;
+  });
+}
+
+// Uma linha de comando -> uma linha de resposta JSON: filas simples, sem
+// concorrencia (um unico emulador partilhado, como um dispositivo fisico).
+function sendCommand(line) {
+  return new Promise((resolve, reject) => {
+    if (!child) {
+      reject(new Error('emulador nao esta a correr'));
+      return;
+    }
+    pendingResolvers.push(resolve);
+    child.stdin.write(line + '\n');
+  });
+}
+
+const STATIC_DIR = path.join(__dirname, 'public');
+const MIME = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+function serveStatic(req, res) {
+  let reqPath = decodeURIComponent(req.url.split('?')[0]);
+  if (reqPath === '/') reqPath = '/index.html';
+  const filePath = path.join(STATIC_DIR, reqPath);
+  if (!filePath.startsWith(STATIC_DIR)) { res.writeHead(403); res.end('Proibido'); return; }
+  fs.readFile(filePath, (err, data) => {
+    if (err) { res.writeHead(404); res.end('Nao encontrado'); return; }
+    const ext = path.extname(filePath);
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+    res.end(data);
+  });
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = '';
+    req.on('data', (chunk) => { data += chunk; });
+    req.on('end', () => resolve(data));
+    req.on('error', reject);
+  });
+}
+
+const server = http.createServer(async (req, res) => {
+  if (req.method === 'POST' && req.url === '/action') {
+    try {
+      const body = JSON.parse((await readBody(req)) || '{}');
+      let line = 'STATE';
+      if (body.type === 'key') line = 'KEY ' + body.value;
+      else if (body.type === 'special') line = 'SPECIAL ' + body.value;
+      else if (body.type === 'tick') line = 'TICK ' + (body.value || 1000);
+      const result = await sendCommand(line);
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(result);
+    } catch (error) {
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: String(error && error.message || error) }));
+    }
+    return;
+  }
+  if (req.method === 'POST' && req.url === '/restart') {
+    if (child) child.kill();
+    startChild();
+    const result = await sendCommand('STATE');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(result);
+    return;
+  }
+  serveStatic(req, res);
+});
+
+startChild();
+server.listen(PORT, () => {
+  console.log('Emulador Cardputer OS em http://localhost:' + PORT + '/');
+});

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emulador Cardputer OS</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1>Emulador Cardputer OS <small>(firmware real, hardware simulado)</small></h1>
+  <p class="subtitle">
+    ESP32-S3, ecra 240x135, sem PSRAM — o mesmo binario compilado do
+    firmware, so com o ecra, o teclado, o Wi-Fi e o microSD simulados.
+    Clique na imagem para focar o teclado e escrever diretamente, ou use os
+    botoes abaixo.
+  </p>
+  <div class="layout">
+    <div class="device-wrap" id="deviceWrap" tabindex="0">
+      <img src="/device.png" alt="Cardputer" class="device-image">
+      <div class="screen-box">
+        <canvas id="screen" width="480" height="270"></canvas>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="status">
+        <span id="screenName">-</span>
+        <span id="wifiBadge" class="badge">Wi-Fi: ?</span>
+      </div>
+      <div class="controls">
+        <h2>Navegacao</h2>
+        <div class="row">
+          <button data-special="FN_DEL">&#8678; Menu (Fn+Backspace)</button>
+          <button data-special="DEL">Backspace</button>
+          <button data-special="ENTER">Enter</button>
+        </div>
+        <div class="row arrows">
+          <button data-special="UP">&#9650;</button>
+          <button data-special="LEFT">&#9664;</button>
+          <button data-special="DOWN">&#9660;</button>
+          <button data-special="RIGHT">&#9654;</button>
+        </div>
+        <h2>Atalhos do launcher</h2>
+        <div class="row">
+          <button data-key="m">M Mercado</button>
+          <button data-key="5">5 Sabemos</button>
+          <button data-key="2">2 Sensores</button>
+          <button data-key="4">4 Teclado</button>
+        </div>
+        <h2>Tempo simulado</h2>
+        <div class="row">
+          <button data-tick="1000">+1s</button>
+          <button data-tick="5000">+5s</button>
+          <button data-tick="15000">+15s (ao vivo)</button>
+        </div>
+        <h2>Teclado</h2>
+        <div class="keyboard" id="keyboard"></div>
+        <div class="row">
+          <button id="restartBtn" class="danger">Reiniciar emulador</button>
+        </div>
+      </div>
+      <div class="log">
+        <h2>Registo</h2>
+        <pre id="log"></pre>
+      </div>
+    </div>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
