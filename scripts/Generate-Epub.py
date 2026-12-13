@@ -79,6 +79,15 @@ def raster_svg(page, path):
     return svg.screenshot(animations="disabled")
 
 
+def load_image(page, path):
+    # Ilustracoes vetoriais (SVG) sao rasterizadas via browser; imagens
+    # ja rasterizadas (PNG/JPEG, por exemplo fotografias ou ilustracoes
+    # geradas) sao incluidas tal como estao.
+    if path.suffix.lower() in (".png", ".jpg", ".jpeg"):
+        return path.read_bytes()
+    return raster_svg(page, path)
+
+
 def render_mermaid(page, source, number):
     page.evaluate(
         """async ({source, number}) => {
@@ -134,7 +143,7 @@ def convert(path, chapters, image_page, diagram_page, assets, diagram_number):
                     raise ValueError(f"Imagem nao encontrada: {original}")
                 filename = original.stem + ".png"
                 if filename not in assets:
-                    assets[filename] = raster_svg(image_page, original)
+                    assets[filename] = load_image(image_page, original)
                 element.set("src", "images/" + filename)
             elif element.tag == "a" and element.get("href"):
                 element.set("href", rewrite_link(element.get("href"), path, chapters))

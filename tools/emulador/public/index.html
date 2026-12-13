@@ -18,7 +18,7 @@
     <div class="device-wrap" id="deviceWrap" tabindex="0">
       <img src="/device.png" alt="Cardputer" class="device-image">
       <div class="screen-box">
-        <canvas id="screen" width="480" height="270"></canvas>
+        <canvas id="screen" width="960" height="540"></canvas>
       </div>
     </div>
     <div class="panel">
@@ -27,6 +27,11 @@
         <span id="wifiBadge" class="badge">Wi-Fi: ?</span>
       </div>
       <div class="controls">
+        <h2>Visualizacao</h2>
+        <div class="row">
+          <button id="bigScreenBtn">Ecra grande</button>
+          <button id="fullscreenBtn">Ecra inteiro</button>
+        </div>
         <h2>Navegacao</h2>
         <div class="row">
           <button data-special="FN_DEL">&#8678; Menu (Fn+Backspace)</button>
@@ -63,6 +68,20 @@
         <pre id="log"></pre>
       </div>
     </div>
+  </div>
+  <div id="bigScreenOverlay" class="big-screen-overlay" tabindex="0" hidden>
+    <div class="big-screen-bar">
+      <span id="bigScreenName">-</span>
+      <span id="bigScreenWifiBadge" class="badge">Wi-Fi: ?</span>
+      <button id="bigScreenFullscreenBtn">Ecra inteiro</button>
+      <button id="closeBigScreenBtn">Fechar (Esc)</button>
+    </div>
+    <canvas id="bigScreenCanvas" width="960" height="540"></canvas>
+    <p class="big-screen-hint">
+      Escreva diretamente (teclado fisico) ou use os botoes da pagina por
+      detras. Setas = Fn+setas do Cardputer; Enter/Backspace tal como no
+      aparelho.
+    </p>
   </div>
   <script src="/app.js"></script>
 </body>

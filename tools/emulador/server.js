@@ -35,6 +35,7 @@ let pendingResolvers = [];
 function startChild() {
   child = spawn(EXE, [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
   buffer = '';
+  pendingResolvers = [];
   child.stdout.on('data', (chunk) => {
     buffer += chunk.toString('utf8');
     let newlineIndex;
@@ -53,17 +54,26 @@ function startChild() {
   });
 }
 
-// Uma linha de comando -> uma linha de resposta JSON: filas simples, sem
-// concorrencia (um unico emulador partilhado, como um dispositivo fisico).
+// Uma linha de comando -> uma linha de resposta JSON. As chamadas podem
+// chegar sobrepostas (por exemplo, ao recarregar a pagina); encadeamos
+// numa fila para nunca escrever um comando novo antes de ler a resposta
+// do anterior, o que trocaria as respostas entre pedidos concorrentes.
+let commandQueue = Promise.resolve();
 function sendCommand(line) {
-  return new Promise((resolve, reject) => {
-    if (!child) {
-      reject(new Error('emulador nao esta a correr'));
-      return;
-    }
-    pendingResolvers.push(resolve);
-    child.stdin.write(line + '\n');
-  });
+  const run = () =>
+    new Promise((resolve, reject) => {
+      if (!child) {
+        reject(new Error('emulador nao esta a correr'));
+        return;
+      }
+      pendingResolvers.push(resolve);
+      child.stdin.write(line + '\n');
+    });
+  // Encadeia sempre, mesmo que o comando anterior tenha falhado, para uma
+  // falha isolada nunca bloquear os pedidos seguintes.
+  const result = commandQueue.then(run, run);
+  commandQueue = result.catch(() => {});
+  return result;
 }
 
 const STATIC_DIR = path.join(__dirname, 'public');

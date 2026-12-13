@@ -19,29 +19,36 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
   display: inline-block;
   outline: none;
   cursor: text;
-  max-height: 80vh;
+  max-width: 30rem;
 }
 .device-wrap:focus .device-image { filter: drop-shadow(0 0 14px var(--accent)); }
 .device-image {
   display: block;
-  max-height: 80vh;
-  width: auto;
+  width: 100%;
+  max-width: 30rem;
+  height: auto;
   user-select: none;
   -webkit-user-drag: none;
 }
 /* Posicao da moldura do ecra dentro da imagem do aparelho, em percentagem
    (calculada a partir dos pixeis reais da imagem gerada), para continuar
-   alinhada independentemente do tamanho final a que a imagem e mostrada. */
+   alinhada independentemente do tamanho final a que a imagem e mostrada.
+   A moldura real do desenho e mais larga do que a proporcao 240x135; o
+   canvas mantem a proporcao certa (via aspect-ratio) e fica centrado. */
 .screen-box {
   position: absolute;
-  left: 25.0%;
-  top: 18.68%;
-  width: 49.90%;
-  height: 18.29%;
+  left: 22.01%;
+  top: 19.82%;
+  width: 36.59%;
+  height: 19.14%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 #screen {
-  width: 100%;
+  width: auto;
   height: 100%;
+  aspect-ratio: 240 / 135;
   image-rendering: pixelated;
   display: block;
 }
@@ -90,6 +97,48 @@ button.danger:hover { background: #3a1e1e; }
   max-width: 28rem;
 }
 .keyboard button { padding: 0.35rem 0; font-size: 0.85rem; }
+
+.big-screen-overlay {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  z-index: 1000;
+  outline: none;
+}
+.big-screen-overlay[hidden] { display: none; }
+.big-screen-bar {
+  position: absolute;
+  top: 0.75rem;
+  left: 1rem;
+  right: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.1rem;
+}
+.big-screen-bar button { margin-left: auto; }
+.big-screen-bar button + button { margin-left: 0.5rem; }
+#bigScreenCanvas {
+  width: min(96vw, calc(96vh * 240 / 135));
+  max-width: 100%;
+  aspect-ratio: 240 / 135;
+  image-rendering: pixelated;
+  background: #000;
+  box-shadow: 0 0 40px rgba(255, 138, 31, 0.25);
+}
+.big-screen-hint {
+  position: absolute;
+  bottom: 0.75rem;
+  color: #8f9aa8;
+  font-size: 0.8rem;
+  max-width: 90vw;
+  text-align: center;
+}
 
 .log {
   margin-top: 1.5rem;

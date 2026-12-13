@@ -5,12 +5,18 @@
 (function () {
   const canvas = document.getElementById('screen');
   const ctx = canvas.getContext('2d');
+  const bigCanvas = document.getElementById('bigScreenCanvas');
+  const bigCtx = bigCanvas.getContext('2d');
   const screenNameEl = document.getElementById('screenName');
   const wifiBadge = document.getElementById('wifiBadge');
+  const bigScreenNameEl = document.getElementById('bigScreenName');
+  const bigScreenWifiBadge = document.getElementById('bigScreenWifiBadge');
   const logEl = document.getElementById('log');
   const deviceWrap = document.getElementById('deviceWrap');
+  const bigScreenOverlay = document.getElementById('bigScreenOverlay');
 
   const SCALE = canvas.width / 240; // canvas interno em multiplo exato de 240x135
+  let lastState = null;
 
   function rgb565(value) {
     value &= 0xffff;
@@ -24,57 +30,73 @@
     return 'rgb(' + r + ',' + g + ',' + b + ')';
   }
 
-  function render(state) {
-    const charW = 6 * SCALE;
-    const charH = 8 * SCALE;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  // Desenha o mesmo estado num contexto 2D qualquer (usado tanto para o
+  // ecra pequeno, encaixado na imagem do aparelho, como para o ecra
+  // grande/ecra inteiro): a logica de desenho e identica, so muda o alvo.
+  function paint(targetCtx, scale, state) {
+    const charW = 6 * scale;
+    const charH = 8 * scale;
+    const width = targetCtx.canvas.width;
+    const height = targetCtx.canvas.height;
+    targetCtx.clearRect(0, 0, width, height);
     for (const op of state.ops) {
       if (op.kind === 'fillScreen') {
-        ctx.fillStyle = cssColor(op.color);
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        targetCtx.fillStyle = cssColor(op.color);
+        targetCtx.fillRect(0, 0, width, height);
       } else if (op.kind === 'rect') {
-        ctx.fillStyle = cssColor(op.color);
-        ctx.fillRect(op.x * SCALE, op.y * SCALE, op.w * SCALE, op.h * SCALE);
+        targetCtx.fillStyle = cssColor(op.color);
+        targetCtx.fillRect(op.x * scale, op.y * scale, op.w * scale, op.h * scale);
       } else if (op.kind === 'roundRect') {
-        ctx.fillStyle = cssColor(op.color);
-        const x = op.x * SCALE, y = op.y * SCALE, w = op.w * SCALE, h = op.h * SCALE;
-        const r = Math.max(1, op.radius * SCALE);
-        ctx.beginPath();
-        ctx.moveTo(x + r, y);
-        ctx.arcTo(x + w, y, x + w, y + h, r);
-        ctx.arcTo(x + w, y + h, x, y + h, r);
-        ctx.arcTo(x, y + h, x, y, r);
-        ctx.arcTo(x, y, x + w, y, r);
-        ctx.closePath();
-        ctx.fill();
+        targetCtx.fillStyle = cssColor(op.color);
+        const x = op.x * scale, y = op.y * scale, w = op.w * scale, h = op.h * scale;
+        const r = Math.max(1, op.radius * scale);
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + r, y);
+        targetCtx.arcTo(x + w, y, x + w, y + h, r);
+        targetCtx.arcTo(x + w, y + h, x, y + h, r);
+        targetCtx.arcTo(x, y + h, x, y, r);
+        targetCtx.arcTo(x, y, x + w, y, r);
+        targetCtx.closePath();
+        targetCtx.fill();
       } else if (op.kind === 'circle') {
-        ctx.strokeStyle = cssColor(op.color);
-        ctx.lineWidth = Math.max(1, SCALE / 2);
-        ctx.beginPath();
-        ctx.arc(op.x * SCALE, op.y * SCALE, op.radius * SCALE, 0, Math.PI * 2);
-        ctx.stroke();
+        targetCtx.strokeStyle = cssColor(op.color);
+        targetCtx.lineWidth = Math.max(1, scale / 2);
+        targetCtx.beginPath();
+        targetCtx.arc(op.x * scale, op.y * scale, op.radius * scale, 0, Math.PI * 2);
+        targetCtx.stroke();
       } else if (op.kind === 'line') {
-        ctx.strokeStyle = cssColor(op.color);
-        ctx.lineWidth = Math.max(1, SCALE / 2);
-        ctx.beginPath();
-        ctx.moveTo(op.x * SCALE, op.y * SCALE);
-        ctx.lineTo(op.x2 * SCALE, op.y2 * SCALE);
-        ctx.stroke();
+        targetCtx.strokeStyle = cssColor(op.color);
+        targetCtx.lineWidth = Math.max(1, scale / 2);
+        targetCtx.beginPath();
+        targetCtx.moveTo(op.x * scale, op.y * scale);
+        targetCtx.lineTo(op.x2 * scale, op.y2 * scale);
+        targetCtx.stroke();
       } else if (op.kind === 'text') {
         const size = Math.max(1, op.size || 1);
         const w = op.text.length * charW * size;
         const h = charH * size;
-        ctx.fillStyle = cssColor(op.bg);
-        ctx.fillRect(op.x * SCALE, op.y * SCALE, w, h);
-        ctx.fillStyle = cssColor(op.color);
-        ctx.font = (charH * size * 0.95) + 'px monospace';
-        ctx.textBaseline = 'top';
-        ctx.fillText(op.text, op.x * SCALE, op.y * SCALE);
+        targetCtx.fillStyle = cssColor(op.bg);
+        targetCtx.fillRect(op.x * scale, op.y * scale, w, h);
+        targetCtx.fillStyle = cssColor(op.color);
+        targetCtx.font = 'bold ' + (charH * size * 0.95) + 'px monospace';
+        targetCtx.textBaseline = 'top';
+        targetCtx.fillText(op.text, op.x * scale, op.y * scale);
       }
     }
+  }
+
+  function render(state) {
+    lastState = state;
+    paint(ctx, SCALE, state);
+    paint(bigCtx, bigCanvas.width / 240, state);
     screenNameEl.textContent = state.screen;
-    wifiBadge.textContent = 'Wi-Fi: ' + (state.wifi ? 'ligado' : 'desligado');
-    wifiBadge.className = 'badge ' + (state.wifi ? 'on' : 'off');
+    bigScreenNameEl.textContent = state.screen;
+    const wifiText = 'Wi-Fi: ' + (state.wifi ? 'ligado' : 'desligado');
+    const wifiClass = 'badge ' + (state.wifi ? 'on' : 'off');
+    wifiBadge.textContent = wifiText;
+    wifiBadge.className = wifiClass;
+    bigScreenWifiBadge.textContent = wifiText;
+    bigScreenWifiBadge.className = wifiClass;
   }
 
   function log(message) {
@@ -110,10 +132,11 @@
   function sendSpecial(name) { sendAction({ type: 'special', value: name }, name); }
   function sendTick(ms) { sendAction({ type: 'tick', value: ms }, '+' + ms + 'ms'); }
 
-  // Teclado fisico: funciona com a pagina focada (clique na imagem do
-  // aparelho primeiro). Setas mapeiam diretamente para Fn+setas do
-  // dispositivo real, para nao ser preciso premir Fn no browser.
-  deviceWrap.addEventListener('keydown', (event) => {
+  // Teclado fisico: funciona com a pagina (ou o ecra grande) focada.
+  // Setas mapeiam diretamente para Fn+setas do dispositivo real, para nao
+  // ser preciso premir Fn no browser.
+  function handleDeviceKeydown(event) {
+    if (event.key === 'Escape') return; // deixa o Esc fechar o ecra grande
     event.preventDefault();
     if (event.key === 'Enter') { sendSpecial('ENTER'); return; }
     if (event.key === 'Backspace') { sendSpecial('DEL'); return; }
@@ -122,8 +145,10 @@
     if (event.key === 'ArrowLeft') { sendSpecial('LEFT'); return; }
     if (event.key === 'ArrowRight') { sendSpecial('RIGHT'); return; }
     if (event.key.length === 1) sendKey(event.key);
-  });
+  }
+  deviceWrap.addEventListener('keydown', handleDeviceKeydown);
   deviceWrap.addEventListener('click', () => deviceWrap.focus());
+  bigScreenOverlay.addEventListener('keydown', handleDeviceKeydown);
 
   // Botoes de navegacao e atalhos.
   document.querySelectorAll('button[data-special]').forEach((button) => {
@@ -141,6 +166,32 @@
     const state = await response.json();
     render(state);
     log('Reiniciado -> ' + state.screen);
+  });
+
+  // "Ecra grande": mostra so o ecra simulado, muito ampliado, por cima de
+  // tudo. "Ecra inteiro" usa a API Fullscreen do browser sobre essa mesma
+  // sobreposicao (ou sobre a imagem do aparelho, se o ecra grande nao
+  // estiver aberto), para uma leitura clara em qualquer ecra.
+  function openBigScreen() {
+    bigScreenOverlay.hidden = false;
+    if (lastState) paint(bigCtx, bigCanvas.width / 240, lastState);
+    bigScreenOverlay.focus();
+  }
+  function closeBigScreen() {
+    if (document.fullscreenElement === bigScreenOverlay) document.exitFullscreen();
+    bigScreenOverlay.hidden = true;
+    deviceWrap.focus();
+  }
+  document.getElementById('bigScreenBtn').addEventListener('click', openBigScreen);
+  document.getElementById('closeBigScreenBtn').addEventListener('click', closeBigScreen);
+  bigScreenOverlay.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closeBigScreen();
+  });
+  document.getElementById('fullscreenBtn').addEventListener('click', () => {
+    (deviceWrap.requestFullscreen ? deviceWrap : document.documentElement).requestFullscreen();
+  });
+  document.getElementById('bigScreenFullscreenBtn').addEventListener('click', () => {
+    bigScreenOverlay.requestFullscreen();
   });
 
   // Teclado em ecra: um layout QWERTY simples para clicar com o rato.

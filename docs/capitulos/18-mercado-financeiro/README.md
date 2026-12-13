@@ -239,6 +239,14 @@ BRK-A (e para o feed do Sabemos), para poder percorrer o launcher inteiro,
 ligar-se ao Wi-Fi pela app Sabemos, abrir o Mercado e chegar ao grafico tal
 como ficaria no aparelho.
 
+A imagem do aparelho e uma ilustracao propria fiel ao Cardputer ADV real
+(corpo branco, ecra no canto superior esquerdo, teclado de 56 teclas com
+os acentos de cor certos — ver a Figura 1b do
+[capitulo 1](../01-conhecer-cardputer/README.md)), nao uma fotografia
+oficial. Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra
+simulado muito ampliado (ate ecra inteiro do monitor, via API Fullscreen
+do browser), para uma leitura clara mesmo a distancia.
+
 ## 9. Exercicios
 
 **Basico:** explique porque `MarketJson` nao sabe nada sobre acoes ou
