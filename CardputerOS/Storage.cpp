@@ -85,7 +85,7 @@ void loadLibrary() {
 }
 
 void drawLibrary() {
-  frame("BIBLIOTECA", "FN+setas mover ENTER ler R atualizar");
+  frame("BIBLIOTECA", "setas mover ENTER ler R atualizar");
   auto& display = M5Cardputer.Display;
   if (libraryMessage.length()) {
     display.setCursor(3, 28);
@@ -145,9 +145,9 @@ void loadExplorer(bool remount) {
 
 void drawExplorer() {
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  frame("MICROSD", "FN+setas ENTER abrir I app R atualizar");
+  frame("MICROSD", "setas ENTER abrir I app R atualizar");
 #else
-  frame("MICROSD", "FN+setas mover ENTER abrir R atualizar");
+  frame("MICROSD", "setas mover ENTER abrir R atualizar");
 #endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 21);
@@ -174,7 +174,7 @@ void readerError(const char* message) {
 void drawPage() {
   char title[40];
   snprintf(title, sizeof(title), "LIVRO %u", static_cast<unsigned>(pageIndex + 1));
-  frame(title, "FN+setas pagina  BACKSPACE voltar");
+  frame(title, "setas pagina  BACKSPACE voltar");
   if (!book || !book.seek(pageOffsets[pageIndex])) {
     readerError("Nao foi possivel aceder ao livro.");
     return;
@@ -295,12 +295,6 @@ void handleKey(char key) {
     if (key == 'r') {
       loadLibrary();
       drawLibrary();
-    } else if (bookCount && !libraryMessage.length() && key == 'w' && selectedBook > 0) {
-      --selectedBook;
-      drawLibrary();
-    } else if (bookCount && !libraryMessage.length() && key == 's' && selectedBook + 1 < bookCount) {
-      ++selectedBook;
-      drawLibrary();
     }
   } else if (currentScreen() == Screen::Explorer) {
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
@@ -311,10 +305,26 @@ void handleKey(char key) {
 #endif
     if (key == 'r') {
       loadExplorer(true);
-    } else if (key == 'w' && selectedExplorerEntry > 0) {
+      drawExplorer();
+    }
+  }
+}
+
+void handleDirection(Direction direction) {
+  if (currentScreen() == Screen::Library) {
+    if (direction == Direction::Up && bookCount && !libraryMessage.length() && selectedBook > 0) {
+      --selectedBook;
+      drawLibrary();
+    } else if (direction == Direction::Down && bookCount && !libraryMessage.length() &&
+               selectedBook + 1 < bookCount) {
+      ++selectedBook;
+      drawLibrary();
+    }
+  } else if (currentScreen() == Screen::Explorer) {
+    if (direction == Direction::Up && selectedExplorerEntry > 0) {
       --selectedExplorerEntry;
       explorerMessage = "";
-    } else if (key == 's' && selectedExplorerEntry + 1 < explorerCount) {
+    } else if (direction == Direction::Down && selectedExplorerEntry + 1 < explorerCount) {
       ++selectedExplorerEntry;
       explorerMessage = "";
     } else {
@@ -322,14 +332,15 @@ void handleKey(char key) {
     }
     drawExplorer();
   } else if (currentScreen() == Screen::Reader) {
-    if (key == 'a' && pageIndex > 0) {
+    if (direction == Direction::Left && pageIndex > 0) {
       --pageIndex;
       drawPage();
-    } else if (key == 'd') {
+    } else if (direction == Direction::Right) {
       nextPage();
     }
   }
 }
+
 
 void handleEnter() {
   if (currentScreen() == Screen::Library && bookCount && !libraryMessage.length()) {

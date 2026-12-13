@@ -14,9 +14,9 @@ int brightnessPercent = 100;
 }
 void drawSettings() {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
-  frame("DEFINICOES", "FN+setas brilho W Wi-Fi BACK menu");
+  frame("DEFINICOES", "setas brilho W Wi-Fi BACK menu");
 #else
-  frame("DEFINICOES", "FN+setas brilho BACKSPACE menu");
+  frame("DEFINICOES", "setas brilho BACKSPACE menu");
 #endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 30);
@@ -29,6 +29,14 @@ void drawSettings() {
 #endif
 }
 
+void handleDirection(Direction direction) {
+  if (direction == Direction::Left && brightnessPercent > 25) brightnessPercent -= 25;
+  else if (direction == Direction::Right && brightnessPercent < 100) brightnessPercent += 25;
+  else return;
+  M5Cardputer.Display.setBrightness(brightnessPercent * 255 / 100);
+  drawSettings();
+}
+
 void handleKey(char key) {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   if (key == 'w') {
@@ -36,12 +44,9 @@ void handleKey(char key) {
     Sabemos::openWifiSettings();
     return;
   }
+#else
+  (void)key;
 #endif
-  if (key == 'a' && brightnessPercent > 25) brightnessPercent -= 25;
-  else if (key == 'd' && brightnessPercent < 100) brightnessPercent += 25;
-  else return;
-  M5Cardputer.Display.setBrightness(brightnessPercent * 255 / 100);
-  drawSettings();
 }
 
 }

@@ -40,7 +40,7 @@ void drawMeshtastic() {
     return;
   }
 
-  frame("MESHTASTIC", "FN+setas nos T mensagem BACK menu");
+  frame("MESHTASTIC", "setas nos T mensagem BACK menu");
   auto& display = M5Cardputer.Display;
   MeshtasticApp::Status status = {};
   if (!MeshtasticApp::getStatus(status)) {
@@ -153,16 +153,6 @@ void handleMeshtasticKey(char key) {
     meshtasticText[0] = '\0';
     meshtasticUiMode = MeshtasticUiMode::Compose;
     drawMeshtastic();
-  } else if (key == 'w' && meshtasticSelectedNode > 0) {
-    --meshtasticSelectedNode;
-    drawMeshtastic();
-  } else if (key == 's') {
-    MeshtasticApp::Status status = {};
-    if (MeshtasticApp::getStatus(status) &&
-        meshtasticSelectedNode + 1 < status.nodeCount) {
-      ++meshtasticSelectedNode;
-      drawMeshtastic();
-    }
   } else if (key == 'r') {
     drawMeshtastic();
   }
@@ -170,8 +160,17 @@ void handleMeshtasticKey(char key) {
 
 void handleDirection(Direction direction) {
   if (meshtasticUiMode != MeshtasticUiMode::Overview) return;
-  if (direction == Direction::Up) handleMeshtasticKey('w');
-  if (direction == Direction::Down) handleMeshtasticKey('s');
+  if (direction == Direction::Up && meshtasticSelectedNode > 0) {
+    --meshtasticSelectedNode;
+    drawMeshtastic();
+  } else if (direction == Direction::Down) {
+    MeshtasticApp::Status status = {};
+    if (MeshtasticApp::getStatus(status) &&
+        meshtasticSelectedNode + 1 < status.nodeCount) {
+      ++meshtasticSelectedNode;
+      drawMeshtastic();
+    }
+  }
 }
 
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {

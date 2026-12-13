@@ -46,11 +46,11 @@ int main() {
   assert(currentScreen() == Screen::FirmwareInstall);
   assert(FirmwareInstall::selectedPath == "/app.BIN");
   handleBack();
-  handleKey('s');
+  CardputerOS::handleDirection(CardputerOS::Direction::Down);
   handleEnter();
   assert(currentScreen() == Screen::Reader);
   handleBack();
-  handleKey('s');
+  CardputerOS::handleDirection(CardputerOS::Direction::Down);
   handleEnter();
   assert(currentScreen() == Screen::Explorer);
   assert(M5Cardputer.Display.lines[105].find("Formato nao suportado") != std::string::npos);

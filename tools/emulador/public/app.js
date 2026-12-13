@@ -231,7 +231,8 @@
       button.addEventListener('click', () => {
         button.classList.add('kb-key-pressed');
         setTimeout(() => button.classList.remove('kb-key-pressed'), 120);
-        const arrow = modState.fn && descriptor.hint && HINT_ARROWS[descriptor.hint];
+        // A legenda de seta (▲◀▼▶) envia a seta, como Fn + tecla no aparelho.
+        const arrow = descriptor.hint && HINT_ARROWS[descriptor.hint];
         if (descriptor.special) {
           sendSpecial(descriptor.special);
         } else if (arrow) {

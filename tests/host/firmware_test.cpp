@@ -53,7 +53,7 @@ void reset() {
 }
 
 void openSensors() {
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   CardputerOS::handleEnter();
   assert(screen == Screen::Sensors);
 }
@@ -100,25 +100,25 @@ void testLauncherKeyboardShortcuts() {
   assert(rowContains(54, "Sobre"));
   assert(rowContains(90, "Teclado") && rowContains(90, "Sabemos"));
   assert(rowContains(90, "Meshtastic"));
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   assert(menuItem == 1 && screen == Screen::Menu);
-  CardputerOS::handleKey('a');
+  CardputerOS::handleDirection(Direction::Left);
   assert(menuItem == 0 && screen == Screen::Menu);
-  CardputerOS::handleKey('s');
+  CardputerOS::handleDirection(Direction::Down);
   assert(menuItem == 3);
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   assert(menuItem == 4);
-  CardputerOS::handleKey('w');
+  CardputerOS::handleDirection(Direction::Up);
   assert(menuItem == 1);
-  CardputerOS::handleKey('a');
+  CardputerOS::handleDirection(Direction::Left);
   assert(menuItem == 0);
-  CardputerOS::handleKey('d');
-  CardputerOS::handleKey('s');
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
+  CardputerOS::handleDirection(Direction::Down);
+  CardputerOS::handleDirection(Direction::Right);
   assert(menuItem == 5);
-  CardputerOS::handleKey('w');
+  CardputerOS::handleDirection(Direction::Up);
   assert(menuItem == 2);
-  CardputerOS::handleKey('s');
+  CardputerOS::handleDirection(Direction::Down);
   assert(menuItem == 5);
   CardputerOS::handleKey('3');
   assert(screen == Screen::About && menuItem == 2);
@@ -173,7 +173,13 @@ void testArrowNavigation() {
   CardputerOS::processKeys(keys, false);
   keys.word = {'/'};
   CardputerOS::processKeys(keys, true);
-  assert(std::strcmp(sabemosInput, "/") == 0);
+  assert(sabemosInputLength == 0);
+
+  keys = {};
+  CardputerOS::processKeys(keys, false);
+  keys.word = {'a'};
+  CardputerOS::processKeys(keys, true);
+  assert(std::strcmp(sabemosInput, "a") == 0);
 
   keys = {};
   CardputerOS::processKeys(keys, false);
@@ -432,11 +438,11 @@ void testReaderRegression() {
   pageIndex = 0;
   drawPage();
   assert(hasNextPage && nextOffset == PAGE_COLUMNS * PAGE_ROWS);
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   assert(pageIndex == 1 && rowContains(TEXT_Y, "y") && !hasNextPage);
-  CardputerOS::handleKey('a');
+  CardputerOS::handleDirection(Direction::Left);
   assert(pageIndex == 0 && hasNextPage);
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   assert(pageOffsets.size() == 2);
   CardputerOS::handleBack();
   assert(screen == Screen::Library && !book);
@@ -453,10 +459,10 @@ void testExplorerAndSettings() {
   SD.add("/imagem.png", false, "nao e texto");
   CardputerOS::handleKey('r');
   assert(explorerCount == 2 && rowContains(32, "[D] pasta"));
-  CardputerOS::handleKey('s');
+  CardputerOS::handleDirection(Direction::Down);
   CardputerOS::handleEnter();
   assert(screen == Screen::Explorer && rowContains(105, "apenas TXT"));
-  CardputerOS::handleKey('w');
+  CardputerOS::handleDirection(Direction::Up);
   CardputerOS::handleEnter();
   assert(explorerPath == "/pasta" && explorerCount == 1);
   CardputerOS::handleEnter();
@@ -471,14 +477,14 @@ void testExplorerAndSettings() {
   assert(hasRoundedRect(36, 37, 12, 12));
   assert(hasRect(41, 38, 1, 3, UI_ACCENT));
   assert(rowContains(54, "microSD") && rowContains(54, "Definicoes"));
-  CardputerOS::handleKey('d');
+  CardputerOS::handleDirection(Direction::Right);
   assert(menuItem == 7);
   assert(hasRect(41, 38, 1, 3, UI_TILE));
   CardputerOS::handleEnter();
   assert(screen == Screen::Settings && rowContains(30, "100%"));
-  for (int i = 0; i < 5; ++i) CardputerOS::handleKey('a');
+  for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Left);
   assert(brightnessPercent == 25 && M5Cardputer.Display.brightness == 63);
-  for (int i = 0; i < 5; ++i) CardputerOS::handleKey('d');
+  for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Right);
   assert(brightnessPercent == 100 && M5Cardputer.Display.brightness == 255);
   CardputerOS::handleBack();
   CardputerOS::handleKey('q');

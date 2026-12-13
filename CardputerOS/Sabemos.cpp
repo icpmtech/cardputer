@@ -196,7 +196,7 @@ void drawSabemosSetup() {
 
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void drawWifiNetworks() {
-  frame("WI-FI | REDES 2.4 GHZ", "FN+setas ENTER M manual R procurar");
+  frame("WI-FI | REDES 2.4 GHZ", "setas ENTER M manual R procurar");
   auto& display = M5Cardputer.Display;
   if (!wifiNetworkCount) {
     display.setCursor(3, 30);
@@ -214,7 +214,7 @@ void drawWifiNetworks() {
 #endif
 
 void drawSabemosList() {
-  frame("SABEMOS | NOTICIAS", "FN+setas ENTER R atualizar C Wi-Fi");
+  frame("SABEMOS | NOTICIAS", "setas ENTER R atualizar C Wi-Fi");
   auto& display = M5Cardputer.Display;
   if (!sabemosItemCount) {
     display.setCursor(3, 34);
@@ -234,7 +234,7 @@ void drawSabemosList() {
 }
 
 void drawSabemosArticle() {
-  frame("SABEMOS | NOTICIA", "FN+setas rolar C Wi-Fi BACK voltar");
+  frame("SABEMOS | NOTICIA", "setas rolar C Wi-Fi BACK voltar");
   if (selectedSabemosItem >= sabemosItemCount) return;
   auto& display = M5Cardputer.Display;
   char titleLines[4][40] = {};
@@ -797,6 +797,37 @@ void handleSabemosBack() {
   }
 }
 
+void moveSabemosSelection(int delta) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (sabemosPhase == SabemosPhase::Networks) {
+    if (delta < 0 && selectedWifiNetwork > 0) {
+      --selectedWifiNetwork;
+    } else if (delta > 0 && selectedWifiNetwork + 1 < wifiNetworkCount) {
+      ++selectedWifiNetwork;
+    }
+    drawSabemos();
+    return;
+  }
+#endif
+  if (sabemosPhase == SabemosPhase::List) {
+    if (delta < 0 && selectedSabemosItem > 0) {
+      --selectedSabemosItem;
+      drawSabemos();
+    } else if (delta > 0 && selectedSabemosItem + 1 < sabemosItemCount) {
+      ++selectedSabemosItem;
+      drawSabemos();
+    }
+  } else if (sabemosPhase == SabemosPhase::Article) {
+    if (delta < 0 && articleScrollLine > 0) {
+      --articleScrollLine;
+      drawSabemos();
+    } else if (delta > 0) {
+      ++articleScrollLine;
+      drawSabemos();
+    }
+  }
+}
+
 void handleDirection(Direction direction) {
   if (direction != Direction::Up && direction != Direction::Down) return;
   if (sabemosPhase != SabemosPhase::List && sabemosPhase != SabemosPhase::Article
@@ -804,9 +835,7 @@ void handleDirection(Direction direction) {
       && sabemosPhase != SabemosPhase::Networks
 #endif
      ) return;
-  Keyboard_Class::KeysState keys;
-  keys.word.push_back(direction == Direction::Up ? 'w' : 's');
-  processSabemosKeys(keys);
+  moveSabemosSelection(direction == Direction::Up ? -1 : 1);
 }
 
 void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
@@ -864,11 +893,7 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
     }
     for (char character : keys.word) {
       if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
-      if (character == 'w' && selectedWifiNetwork > 0) {
-        --selectedWifiNetwork;
-      } else if (character == 's' && selectedWifiNetwork + 1 < wifiNetworkCount) {
-        ++selectedWifiNetwork;
-      } else if (character == 'm') {
+      if (character == 'm') {
         sabemosInputLength = 0;
         sabemosInput[0] = '\0';
         wifiSsidFromScan = false;
@@ -902,23 +927,8 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
       return;
     }
     if (sabemosPhase == SabemosPhase::List) {
-      if (character == 'w' && selectedSabemosItem > 0) {
-        --selectedSabemosItem;
-        drawSabemos();
-      } else if (character == 's' &&
-                 selectedSabemosItem + 1 < sabemosItemCount) {
-        ++selectedSabemosItem;
-        drawSabemos();
-      } else if (character == 'r') {
+      if (character == 'r') {
         retrySabemos();
-      }
-    } else if (sabemosPhase == SabemosPhase::Article) {
-      if (character == 'w' && articleScrollLine > 0) {
-        --articleScrollLine;
-        drawSabemos();
-      } else if (character == 's') {
-        ++articleScrollLine;
-        drawSabemos();
       }
     } else if (sabemosPhase == SabemosPhase::Error) {
       if (character == 'r') {

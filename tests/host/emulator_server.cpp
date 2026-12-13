@@ -168,16 +168,12 @@ void sendSpecial(const std::string& name) {
     keys.fn = true;
     keys.del = true;
   } else if (name == "UP") {
-    keys.fn = true;
     keys.word = {';'};
   } else if (name == "DOWN") {
-    keys.fn = true;
     keys.word = {'.'};
   } else if (name == "LEFT") {
-    keys.fn = true;
     keys.word = {','};
   } else if (name == "RIGHT") {
-    keys.fn = true;
     keys.word = {'/'};
   }
   CardputerOS::processKeys(keys, true);

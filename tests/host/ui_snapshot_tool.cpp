@@ -186,7 +186,7 @@ int main(int argc, char** argv) {
   Market::update(); // aplica o resultado (a tarefa ja terminou)
   assert(Market::phase == Market::Phase::Results);
   assert(Market::resultCount == 3);
-  tapKey('s'); // seleciona o segundo resultado (MSFT), como FN+seta faria
+  CardputerOS::Market::handleDirection(CardputerOS::Direction::Down); // seleciona o segundo resultado (MSFT), como a seta para baixo faria
   capture(outDir, "03-resultados");
 
   // 4) Pesquisa sem resultados.

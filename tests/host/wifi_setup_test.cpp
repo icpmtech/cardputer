@@ -31,8 +31,7 @@ int main() {
   std::strcpy(wifiNetworks[0].ssid, "Primeira");
   std::strcpy(wifiNetworks[1].ssid, "RedeSelecionada");
   Keyboard_Class::KeysState keys;
-  keys.word = {'s'};
-  processSabemosKeys(keys);
+  CardputerOS::handleDirection(CardputerOS::Direction::Down);
   assert(selectedWifiNetwork == 1);
   keys = {};
   keys.fn = true;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Navigation.h"
+
 namespace CardputerOS {
 namespace Storage {
 void openLibrary();
@@ -8,6 +10,7 @@ void openExplorer();
 void returnToExplorer();
 #endif
 void handleKey(char key);
+void handleDirection(Direction direction);
 void handleEnter();
 bool handleBack();
 }

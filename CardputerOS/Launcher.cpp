@@ -102,7 +102,7 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
-  frame("CARDPUTER OS", "FN+setas mover  ENTER abrir");
+  frame("CARDPUTER OS", "setas mover  ENTER abrir");
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 23);
@@ -173,19 +173,6 @@ bool handleKey(char key) {
   }
   if (key == 'q' || key == 'e') {
     menuItem = menuItem < 6 ? 6 : 0;
-  } else if (menuItem >= 6 && (key == 'a' || key == 'd')) {
-    menuItem = 6 + (menuItem - 6 + (key == 'd' ? 1 : APP_COUNT - 7)) %
-                       (APP_COUNT - 6);
-  } else if (menuItem < 6 && (key == 'w' || key == 'a' || key == 's' || key == 'd')) {
-    if (key == 'w' || key == 's') {
-      menuItem = menuItem < 3 ? menuItem + 3 : menuItem - 3;
-    } else {
-      const int row = menuItem / 3;
-      const int column = menuItem % 3;
-      const int nextColumn = key == 'd' ? (column + 1) % 3
-                                        : (column + 2) % 3;
-      menuItem = row * 3 + nextColumn;
-    }
   } else {
     return false;
   }

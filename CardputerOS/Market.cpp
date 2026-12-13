@@ -399,7 +399,7 @@ void draw() {
     M5Cardputer.Display.setCursor(3, 32);
     M5Cardputer.Display.print("A pesquisar...");
   } else if (phase == Phase::Results) {
-    frame("MERCADO | RESULTADOS", "FN+setas ENTER escolher BACK voltar");
+    frame("MERCADO | RESULTADOS", "setas ENTER escolher BACK voltar");
     auto& display = M5Cardputer.Display;
     if (!resultCount) {
       display.setCursor(3, 30);
@@ -561,11 +561,6 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
     }
     for (char character : keys.word) {
       if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
-      if (character == 'w' && resultCount && selectedResult > 0) {
-        --selectedResult;
-      } else if (character == 's' && resultCount && selectedResult + 1 < resultCount) {
-        ++selectedResult;
-      }
     }
     draw();
   } else if (phase == Phase::Detail) {
@@ -598,10 +593,15 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
 
 void handleDirection(Direction direction) {
   if (direction != Direction::Up && direction != Direction::Down) return;
-  if (phase != Phase::Results) return;
-  Keyboard_Class::KeysState keys;
-  keys.word.push_back(direction == Direction::Up ? 'w' : 's');
-  processMarketKeys(keys);
+  if (phase != Phase::Results || !resultCount) return;
+  if (direction == Direction::Up && selectedResult > 0) {
+    --selectedResult;
+  } else if (direction == Direction::Down && selectedResult + 1 < resultCount) {
+    ++selectedResult;
+  } else {
+    return;
+  }
+  draw();
 }
 
 }

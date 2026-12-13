@@ -156,15 +156,11 @@ void handleBack() {
 void handleDirection(Direction direction) {
   if (screen == Screen::Menu) {
     Launcher::handleDirection(direction);
-  } else if (screen == Screen::Library || screen == Screen::Explorer) {
-    if (direction == Direction::Up) Storage::handleKey('w');
-    if (direction == Direction::Down) Storage::handleKey('s');
-  } else if (screen == Screen::Reader) {
-    if (direction == Direction::Left) Storage::handleKey('a');
-    if (direction == Direction::Right) Storage::handleKey('d');
+  } else if (screen == Screen::Library || screen == Screen::Explorer ||
+             screen == Screen::Reader) {
+    Storage::handleDirection(direction);
   } else if (screen == Screen::Settings) {
-    if (direction == Direction::Left) Settings::handleKey('a');
-    if (direction == Direction::Right) Settings::handleKey('d');
+    Settings::handleDirection(direction);
   } else if (screen == Screen::Sabemos) {
     Sabemos::handleDirection(direction);
 #ifndef CARDPUTER_OS_NO_MESH
@@ -203,13 +199,11 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
     uint8_t bit = 0;
     if (arrowKey(key, direction, bit)) {
       present |= bit;
-      if (keys.fn || (heldArrows & bit)) {
-        if (keys.fn && !(heldArrows & bit) && !keys.del && !keys.enter) {
-          handleDirection(direction);
-        }
-        heldArrows |= bit;
-        continue;
+      if (!(heldArrows & bit) && !keys.del && !keys.enter) {
+        handleDirection(direction);
       }
+      heldArrows |= bit;
+      continue;
     }
     filtered.word.push_back(key);
   }
