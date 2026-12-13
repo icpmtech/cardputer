@@ -13,9 +13,11 @@ Reconhecer os componentes do ADV, distinguir hardware de firmware e compreender 
 ![Ilustracao original com o aspeto real do Cardputer ADV: corpo branco, ecra no canto superior esquerdo e teclado de 56 teclas](../../imagens/cardputer-adv-dispositivo.png)
 
 *Figura 1b: ilustracao propria (nao e uma fotografia oficial), feita a partir
-da aparencia real do Cardputer ADV — corpo branco/cinza-claro, ecra IPS de
-1.14" (240x135) no canto superior esquerdo, teclado QWERTY de 56 teclas com
-alguns acentos coloridos, 84 x 54 x 19.6 mm. Usamos a mesma imagem no
+da aparencia real do Cardputer ADV e conferida com o desenho mecanico
+oficial (84 x 54 x 19.6 mm, proporcao 1.56:1) — corpo branco/cinza-claro,
+grelha do altifalante no canto superior esquerdo, ecra IPS de 1.14"
+(240x135), painel decorativo e roda no canto superior direito, teclado
+QWERTY de 56 teclas com alguns acentos coloridos. Usamos a mesma imagem no
 [emulador interativo](../18-mercado-financeiro/README.md#emulador-interativo-o-os-inteiro-num-browser).*
 
 ## 1. Um computador que cabe na mao

@@ -104,28 +104,33 @@
     logEl.textContent = '[' + time + '] ' + message + '\n' + logEl.textContent;
   }
 
-  let busy = false;
-  async function sendAction(body, label) {
-    if (busy) return;
-    busy = true;
-    try {
-      const response = await fetch('/action', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const state = await response.json();
-      if (state.error) {
-        log('Erro: ' + state.error);
-        return;
+  // Fila client-side: se o utilizador escrever depressa (ou um script de
+  // teste disparar varios cliques seguidos), cada acao so e enviada depois
+  // da resposta da anterior chegar, em vez de ser descartada em silencio
+  // enquanto um pedido ainda esta em curso (o que perdia teclas).
+  let actionQueue = Promise.resolve();
+  function sendAction(body, label) {
+    const run = async () => {
+      try {
+        const response = await fetch('/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const state = await response.json();
+        if (state.error) {
+          log('Erro: ' + state.error);
+          return;
+        }
+        render(state);
+        if (label) log(label + ' -> ' + state.screen);
+      } catch (error) {
+        log('Falha de comunicacao: ' + error);
       }
-      render(state);
-      if (label) log(label + ' -> ' + state.screen);
-    } catch (error) {
-      log('Falha de comunicacao: ' + error);
-    } finally {
-      busy = false;
-    }
+    };
+    const result = actionQueue.then(run, run);
+    actionQueue = result;
+    return result;
   }
 
   function sendKey(char) { sendAction({ type: 'key', value: char }, 'tecla "' + char + '"'); }
@@ -139,7 +144,7 @@
   // protocolo do emulador (haveria que manter um modificador premido), por
   // isso ficam assinaladas como "is-noop": reagem ao clique mas nao enviam
   // nada, em vez de fingir uma funcionalidade que nao existe.
-  const KEY_AREA = { left: 18.88, right: 81.05, top: 44.9, bottom: 82.5 };
+  const KEY_AREA = { left: 11.13, right: 88.67, top: 38.77, bottom: 83.5 };
   const KEY_ROWS = [
     ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='],
     ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']'],
@@ -267,6 +272,9 @@
   });
   document.getElementById('fullscreenBtn').addEventListener('click', () => {
     (deviceWrap.requestFullscreen ? deviceWrap : document.documentElement).requestFullscreen();
+  });
+  document.getElementById('exitFullscreenBtn').addEventListener('click', () => {
+    if (document.fullscreenElement) document.exitFullscreen();
   });
   document.getElementById('bigScreenFullscreenBtn').addEventListener('click', () => {
     bigScreenOverlay.requestFullscreen();

@@ -57,6 +57,29 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
   height: 100%;
   max-width: 100%;
 }
+/* Botao para sair do ecra inteiro: so existe visualmente (e so recebe
+   cliques) quando ".device-wrap" esta mesmo em ecra inteiro, ja que o
+   resto da pagina (incluindo o botao "Ecra inteiro" normal) fica
+   inacessivel enquanto um elemento esta em ecra inteiro - sem isto, quem
+   nao soubesse premir Esc ficaria sem forma obvia de voltar atras. */
+.exit-fullscreen-btn {
+  display: none;
+}
+.device-wrap:fullscreen .exit-fullscreen-btn {
+  display: block;
+  position: absolute;
+  top: 2vh;
+  right: 2vw;
+  z-index: 10;
+  background: rgba(20, 20, 24, 0.85);
+  color: #e8e8e8;
+  border: 1px solid #444;
+  border-radius: 6px;
+  padding: 0.5rem 0.9rem;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.exit-fullscreen-btn:hover { background: rgba(255, 138, 31, 0.9); border-color: var(--accent); }
 /* Posicao da moldura do ecra dentro da imagem do aparelho, em percentagem
    (calculada a partir dos pixeis reais da imagem gerada), para continuar
    alinhada independentemente do tamanho final a que a imagem e mostrada.
@@ -64,10 +87,10 @@ h1 small { font-weight: normal; color: #9aa0a8; font-size: 0.85rem; }
    canvas mantem a proporcao certa (via aspect-ratio) e fica centrado. */
 .screen-box {
   position: absolute;
-  left: 22.01%;
-  top: 19.82%;
-  width: 36.59%;
-  height: 19.14%;
+  left: 25.0%;
+  top: 18.95%;
+  width: 36.33%;
+  height: 15.43%;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -28,29 +28,33 @@ if (!fs.existsSync(EXE)) {
   process.exit(1);
 }
 
-let child = null;
-let buffer = '';
-let pendingResolvers = [];
+// Cada processo tem o seu proprio estado (buffer de linhas e fila de
+// resolvers), guardado num objeto isolado em vez de variaveis globais
+// partilhadas: um evento tardio do processo ANTERIOR (por exemplo, dados
+// ainda por enviar no stdout quando o reinicio ja criou um processo novo)
+// nunca pode contaminar o processo atual, porque so atualiza o seu
+// proprio objeto, nunca a referencia partilhada "current".
+let current = null; // { proc, buffer, pendingResolvers }
 
 function startChild() {
-  child = spawn(EXE, [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
-  buffer = '';
-  pendingResolvers = [];
-  child.stdout.on('data', (chunk) => {
-    buffer += chunk.toString('utf8');
+  const proc = spawn(EXE, [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+  const state = { proc, buffer: '', pendingResolvers: [] };
+  current = state;
+  proc.stdout.on('data', (chunk) => {
+    state.buffer += chunk.toString('utf8');
     let newlineIndex;
-    while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
-      const line = buffer.slice(0, newlineIndex).trim();
-      buffer = buffer.slice(newlineIndex + 1);
+    while ((newlineIndex = state.buffer.indexOf('\n')) !== -1) {
+      const line = state.buffer.slice(0, newlineIndex).trim();
+      state.buffer = state.buffer.slice(newlineIndex + 1);
       if (!line) continue;
-      const resolve = pendingResolvers.shift();
+      const resolve = state.pendingResolvers.shift();
       if (resolve) resolve(line);
     }
   });
-  child.stderr.on('data', (chunk) => process.stderr.write(chunk));
-  child.on('exit', (code) => {
+  proc.stderr.on('data', (chunk) => process.stderr.write(chunk));
+  proc.on('exit', (code) => {
     console.error('emulator_server.exe terminou (codigo ' + code + ')');
-    child = null;
+    if (current === state) current = null;
   });
 }
 
@@ -62,12 +66,12 @@ let commandQueue = Promise.resolve();
 function sendCommand(line) {
   const run = () =>
     new Promise((resolve, reject) => {
-      if (!child) {
+      if (!current) {
         reject(new Error('emulador nao esta a correr'));
         return;
       }
-      pendingResolvers.push(resolve);
-      child.stdin.write(line + '\n');
+      current.pendingResolvers.push(resolve);
+      current.proc.stdin.write(line + '\n');
     });
   // Encadeia sempre, mesmo que o comando anterior tenha falhado, para uma
   // falha isolada nunca bloquear os pedidos seguintes.
@@ -119,7 +123,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
   if (req.method === 'POST' && req.url === '/restart') {
-    if (child) child.kill();
+    if (current) current.proc.kill();
     startChild();
     const result = await sendCommand('STATE');
     res.writeHead(200, { 'Content-Type': 'application/json' });
