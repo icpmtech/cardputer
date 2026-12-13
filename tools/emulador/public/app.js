@@ -138,39 +138,58 @@
   function sendTick(ms) { sendAction({ type: 'tick', value: ms }, '+' + ms + 'ms'); }
   function sendMod(name, on) { sendAction({ type: 'mod', name, on }, (on ? '+' : '-') + name); }
 
-  // Disposicao real do teclado do Cardputer ADV (4 filas de 14 teclas,
-  // confirmada a partir de fotografias oficiais do produto): Esc/Tab/Fn/Aa
-  // na fila de cima e do meio, Ctrl/Opt/Alt na fila de baixo, Enter no fim
-  // da 2a fila, Backspace no fim da 1a, setas Cima/Baixo no fim da 3a/4a.
-  // Esquerda/Direita continuam disponiveis pelos botoes de navegacao (Fn
-  // mantido + ';'/'.' tambem funciona, tal como no firmware real).
+  // Disposicao do teclado do Cardputer ADV, tal como em
+  // TCA8418/Keyboard.h da biblioteca oficial M5Cardputer: 4 filas de 14
+  // teclas. Fila 4: Ctrl, Opt, Alt, z..m, , . / e Espaco no fim.
+  // Setas: Fn + ';' '.' ',' '/' (no botao de navegacao da pagina).
   const modState = { ctrl: false, opt: false, shift: false, alt: false, fn: false };
 
+  // Cada tecla: 'key' (sem Shift), 'shifted' (com Shift, legenda de cima)
+  // e 'hint' (seta Fn impressa no aparelho). Setas: Fn + ; . , /.
+  const L = (c) => ({ key: c, shifted: c.toUpperCase() });
+  const P = (key, shifted, hint) => ({ key, shifted, hint });
+  const HINT_ARROWS = { '▲': 'UP', '◀': 'LEFT', '▼': 'DOWN', '▶': 'RIGHT' };
   const KEY_ROWS = [
     [
-      '`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=',
+      P('`', '~'), P('1', '!'), P('2', '@'), P('3', '#'), P('4', '$'),
+      P('5', '%'), P('6', '^'), P('7', '&'), P('8', '*'), P('9', '('),
+      P('0', ')'), P('-', '_'), P('=', '+'),
       { special: 'DEL', label: '⌫', color: 'orange', weight: 1.3 },
     ],
     [
       { special: 'TAB', label: 'Tab', weight: 1.3 },
-      'q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p', '[', ']', '\\',
+      L('q'), L('w'), L('e'), L('r'), L('t'), L('y'), L('u'), L('i'), L('o'), L('p'),
+      P('[', '{'), P(']', '}'), P('\\', '|'),
     ],
     [
       { mod: 'fn', label: 'Fn', color: 'orange', weight: 1.3 },
       { mod: 'shift', label: 'Aa', color: 'blue', weight: 1.3 },
-      'a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l', ';', "'",
+      L('a'), L('s'), L('d'), L('f'), L('g'), L('h'), L('j'), L('k'), L('l'),
+      P(';', ':', '▲'), P("'", '"'),
       { special: 'ENTER', label: '⏎', color: 'orange', weight: 1.3 },
     ],
     [
       { mod: 'ctrl', label: 'Ctrl', weight: 1.3 },
       { mod: 'opt', label: 'Opt', color: 'teal', weight: 1.3 },
       { mod: 'alt', label: 'Alt', weight: 1.3 },
-      'z', 'x', 'c', 'v', 'b', 'n', 'm', ',', '.', '/',
+      L('z'), L('x'), L('c'), L('v'), L('b'), L('n'), L('m'),
+      P(',', '<', '◀'), P('.', '>', '▼'), P('/', '?', '▶'),
+      { key: ' ', label: 'Espaco', weight: 4 },
     ],
   ];
-  // Barra de espaco: uma 5a "fila" curta, por baixo da ultima, tal como no
-  // aparelho real (nao faz parte das 4 filas de 14 teclas).
-  const SPACE_ROW = [{ key: ' ', label: 'Espaco', weight: 8 }];
+
+  // Modificadores do teclado no ecra sao "uma vez": ao premir a tecla
+  // seguinte, soltam-se sozinhos, para Fn/Aa nao ficarem ligados sem se ver.
+  function releaseModifiers() {
+    for (const name of Object.keys(modState)) {
+      if (!modState[name]) continue;
+      modState[name] = false;
+      document.querySelectorAll('.kb-key-toggle').forEach((el) => {
+        if (el.dataset.mod === name) el.classList.remove('kb-key-active');
+      });
+      sendMod(name, false);
+    }
+  }
 
   function keyboardCellElement(cell) {
     const descriptor =
@@ -179,10 +198,29 @@
     button.className = 'kb-key';
     if (descriptor.color) button.classList.add('kb-key-' + descriptor.color);
     button.style.flexGrow = String(descriptor.weight || 1);
-    button.textContent = descriptor.label || descriptor.key;
+    if (descriptor.shifted) {
+      // Legendas do aparelho: Shift por cima, carácter normal em baixo, seta Fn no canto.
+      const top = document.createElement('span');
+      top.className = 'kb-legend-shift';
+      top.textContent = descriptor.shifted;
+      button.appendChild(top);
+      const main = document.createElement('span');
+      main.className = 'kb-legend-main';
+      main.textContent = descriptor.key;
+      button.appendChild(main);
+      if (descriptor.hint) {
+        const hint = document.createElement('span');
+        hint.className = 'kb-legend-hint';
+        hint.textContent = descriptor.hint;
+        button.appendChild(hint);
+      }
+    } else {
+      button.textContent = descriptor.label || descriptor.key;
+    }
     button.setAttribute('aria-label', descriptor.label || descriptor.key);
     if (descriptor.mod) {
       button.classList.add('kb-key-toggle');
+      button.dataset.mod = descriptor.mod;
       button.addEventListener('click', () => {
         modState[descriptor.mod] = !modState[descriptor.mod];
         button.classList.toggle('kb-key-active', modState[descriptor.mod]);
@@ -193,11 +231,17 @@
       button.addEventListener('click', () => {
         button.classList.add('kb-key-pressed');
         setTimeout(() => button.classList.remove('kb-key-pressed'), 120);
+        const arrow = modState.fn && descriptor.hint && HINT_ARROWS[descriptor.hint];
         if (descriptor.special) {
           sendSpecial(descriptor.special);
+        } else if (arrow) {
+         sendSpecial(arrow);
         } else {
-          sendKey(descriptor.key);
+          // Com Aa (Shift) ativo, envia o carácter com Shift, tal como o firmware real.
+          const shifted = modState.shift && descriptor.shifted;
+          sendKey(shifted ? descriptor.shifted : descriptor.key);
         }
+        releaseModifiers();
         button.blur();
         deviceWrap.focus();
       });
@@ -214,10 +258,6 @@
       for (const cell of row) rowEl.appendChild(keyboardCellElement(cell));
       container.appendChild(rowEl);
     }
-    const spaceRowEl = document.createElement('div');
-    spaceRowEl.className = 'kb-row kb-row-space';
-    for (const cell of SPACE_ROW) spaceRowEl.appendChild(keyboardCellElement(cell));
-    container.appendChild(spaceRowEl);
   }
   buildKeyboard();
 

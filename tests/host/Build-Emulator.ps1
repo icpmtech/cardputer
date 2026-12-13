@@ -11,15 +11,21 @@ $build = Join-Path $root '.pio\host-tests'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Market') |
+             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Market',
+             'FirmwareInstall', 'CsiSignal', 'WifiCsi', 'WifiDiagnostics', 'Gps') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
+# Biblioteca NMEA usada pela app GPS (instalada por cardputer-os-experimental).
+$gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlus\src\TinyGPS++.cpp'
 
 $executable = Join-Path $build 'emulator_server.exe'
-& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 -DCARDPUTER_MARKET_EXPERIMENTAL=1 `
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_MARKET_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 `
+    -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
     -I (Join-Path $PSScriptRoot 'emulator_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
-    (Join-Path $PSScriptRoot 'emulator_server.cpp') $modules $marketModules -o $executable
+    -I (Split-Path -Parent $gpsLibrary) `
+    (Join-Path $PSScriptRoot 'emulator_server.cpp') $modules $marketModules $gpsLibrary -o $executable
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o emulador.' }
 
 Write-Host "Emulador compilado: $executable"

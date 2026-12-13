@@ -248,19 +248,21 @@ desenhado em CSS** (nao faz parte da imagem), com a disposicao real de 4
 filas de 14 teclas do Cardputer ADV, confirmada pelo mapa de teclas do
 firmware oficial M5Stack (`keyboard.cpp`): a 1a fila tem `` ` `` e
 Backspace, a 2a `Tab` e `\`, a 3a `Fn`/`Aa` e Enter, a 4a `Ctrl`/`Opt`/`Alt`
-e a barra de espaco. As setas nao tem teclas proprias: `Fn` + `;` (cima),
-`Fn` + `.` (baixo), `Fn` + `,` (esquerda) e `Fn` + `/` (direita). Todas as
-teclas sao clicaveis e enviam a mesma tecla ao firmware,
-com destaque visual ao passar o rato ou premir.
+e a barra de espaco. Cada tecla mostra as legendas impressas no aparelho: o
+simbolo com Shift em cima (por exemplo `!` sobre `1`) e o carácter normal
+em baixo. As setas nao tem teclas proprias: com `Fn` ativo, `;` (cima),
+`.` (baixo), `,` (esquerda) e `/` (direita). Todas as teclas sao clicaveis e
+enviam a mesma tecla ao firmware, com destaque visual ao passar o rato ou
+premir.
 
 Os modificadores `Ctrl`, `Opt`, `Aa` (shift), `Alt` e `Fn` funcionam a
-serio: clicar liga/desliga-os (ficam "premidos" ate ao proximo clique,
-tal como manter uma tecla no aparelho real) e aplicam-se a proxima tecla
-enviada — visivel de imediato no ecra **Teclado** (`KeyboardTest`), que
-mostra o estado de cada um (`SHIFT:+ CTRL:- ...`) exatamente como o
-firmware real o reporta. `Esc` no aparelho e `Fn` + `` ` ``, mas o protocolo
-do emulador (`Keyboard_Class::KeysState`) nao tem campo "esc"; por isso a
-tecla `` ` `` envia apenas o caractere.
+serio e sao de uso unico: clicar liga-os para a proxima tecla e desligam-se
+logo depois, para que um `Fn` esquecido nao transforme o `Backspace` noutra
+tecla. Com `Aa` ativo, a tecla envia o simbolo de cima (`1` envia `!`). O
+estado de cada modificador aparece no ecra **Teclado** (`KeyboardTest`),
+exatamente como o firmware real o reporta. `Esc` no aparelho e `Fn` + `` ` ``,
+mas o protocolo do emulador (`Keyboard_Class::KeysState`) nao tem campo
+"esc"; por isso a tecla `` ` `` envia apenas o caractere.
 
 
 Os botoes **Ecra grande** e **Ecra inteiro** mostram so o ecra simulado

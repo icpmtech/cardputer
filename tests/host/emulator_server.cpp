@@ -211,8 +211,8 @@ int main() {
     std::string command;
     iss >> command;
     if (command == "KEY") {
-      std::string value;
-      iss >> value;
+      // O caracter pode ser um espaco: le-se o resto da linha, sem saltar espacos.
+      std::string value = line.size() > 4 ? line.substr(4) : "";
       if (!value.empty()) sendKey(value[0]);
     } else if (command == "SPECIAL") {
       std::string name;
