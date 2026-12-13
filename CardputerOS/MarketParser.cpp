@@ -25,6 +25,7 @@ bool parseChartQuote(const char* json, Market::Quote& out) {
   MarketJson::findNumber(json, "regularMarketDayLow", &out.dayLow);
   MarketJson::findNumber(json, "fiftyTwoWeekHigh", &out.weekHigh52);
   MarketJson::findNumber(json, "fiftyTwoWeekLow", &out.weekLow52);
+  MarketJson::findNumber(json, "regularMarketVolume", &out.volume);
   out.closeCount = MarketJson::findNumberArray(json, "close", out.closes, Market::MAX_CLOSES);
   out.valid = true;
   return true;

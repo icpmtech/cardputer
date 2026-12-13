@@ -59,6 +59,19 @@ const char* message(Error error) {
   return "Erro desconhecido.";
 }
 
+void formatMessage(Error error, int httpStatus, char* out, size_t capacity) {
+  if (!out || capacity == 0) return;
+  if (error == Error::HttpError) {
+    if (httpStatus < 0) {
+      std::snprintf(out, capacity, "Falha de ligacao (codigo %d).", httpStatus);
+    } else {
+      std::snprintf(out, capacity, "Falha HTTP: %d", httpStatus);
+    }
+  } else {
+    std::snprintf(out, capacity, "%s", message(error));
+  }
+}
+
 size_t encodeQueryParam(const char* input, char* out, size_t capacity) {
   if (!out || capacity == 0) return 0;
   size_t written = 0;
@@ -94,6 +107,8 @@ Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
   HTTPClient http;
   if (!http.begin(client, url)) return Error::RequestFailed;
   http.addHeader("User-Agent", USER_AGENT);
+  http.addHeader("Accept", "application/json, application/rss+xml, application/xml, */*");
+  http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
   http.setTimeout(HTTP_TIMEOUT_MS);
   status = http.GET();
   if (status != HTTP_CODE_OK) {
@@ -108,7 +123,15 @@ Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
   WiFiClient* stream = http.getStreamPtr();
   size_t written = 0;
   const uint32_t deadline = millis() + HTTP_TIMEOUT_MS;
+  // Quando o tamanho vem no cabecalho (Content-Length), paramos assim que o
+  // corpo completo chegar. Sem isto, uma ligacao "keep-alive" (como a da
+  // Yahoo Finance) nunca fecha sozinha, e o laco ficava a espera ate ao
+  // tempo limite mesmo com a resposta inteira ja recebida, devolvendo um
+  // erro apesar do pedido ter tido sucesso (HTTP 200).
+  const bool knownSize = size >= 0;
+  const size_t expected = knownSize ? static_cast<size_t>(size) : 0;
   while (http.connected() && written + 1 < capacity) {
+    if (knownSize && written >= expected) break;
     const size_t available = stream->available();
     if (available) {
       const size_t toRead = std::min(available, capacity - 1 - written);
@@ -131,8 +154,10 @@ Error httpsGet(const char* url, char* body, size_t capacity, int& status) {
 }
 #endif
 
-Error search(const char* query, Market::SearchResult* out, size_t capacity, size_t& count) {
+Error search(const char* query, Market::SearchResult* out, size_t capacity, size_t& count,
+            int& httpStatus) {
   count = 0;
+  httpStatus = 0;
 #ifndef ARDUINO
   (void)query; (void)out; (void)capacity;
   return Error::RequestFailed;
@@ -146,14 +171,16 @@ Error search(const char* query, Market::SearchResult* out, size_t capacity, size
   static char body[8192];
   int status = 0;
   const Error error = httpsGet(url, body, sizeof(body), status);
+  httpStatus = status;
   if (error != Error::None) return error;
   count = MarketParser::parseSearchResults(body, out, capacity);
   return Error::None;
 #endif
 }
 
-Error fetchQuote(const char* ticker, Market::Quote& out) {
+Error fetchQuote(const char* ticker, Market::Quote& out, int& httpStatus) {
   out = Market::Quote{};
+  httpStatus = 0;
 #ifndef ARDUINO
   (void)ticker;
   return Error::RequestFailed;
@@ -167,14 +194,17 @@ Error fetchQuote(const char* ticker, Market::Quote& out) {
   static char body[MAX_BODY_BYTES];
   int status = 0;
   const Error error = httpsGet(url, body, sizeof(body), status);
+  httpStatus = status;
   if (error != Error::None) return error;
   if (!MarketParser::parseChartQuote(body, out)) return Error::ParseFailed;
   return Error::None;
 #endif
 }
 
-Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, size_t& count) {
+Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, size_t& count,
+                int& httpStatus) {
   count = 0;
+  httpStatus = 0;
 #ifndef ARDUINO
   (void)ticker; (void)out; (void)capacity;
   return Error::RequestFailed;
@@ -188,6 +218,7 @@ Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, 
   static char body[16384];
   int status = 0;
   const Error error = httpsGet(url, body, sizeof(body), status);
+  httpStatus = status;
   if (error != Error::None) return error;
   count = Sabemos::parseSabemosRss(body, out, capacity);
   return Error::None;

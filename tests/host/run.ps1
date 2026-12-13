@@ -155,6 +155,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste da API do Mercado.' }
 & $marketApiTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da API do Mercado.' }
 
+$marketApiDeviceTest = Join-Path $build 'market_api_device_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 `
+    -I (Join-Path $PSScriptRoot 'market_network_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'market_api_device_test.cpp') `
+    (Join-Path $root 'CardputerOS\MarketParser.cpp') (Join-Path $root 'CardputerOS\MarketJson.cpp') `
+    (Join-Path $root 'CardputerOS\SabemosFeed.cpp') -o $marketApiDeviceTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o simulador de rede do Mercado.' }
+& $marketApiDeviceTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no simulador de rede do Mercado.' }
+
 $marketNavTest = Join-Path $build 'market_navigation_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -DCARDPUTER_MARKET_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `

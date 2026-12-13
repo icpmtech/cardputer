@@ -19,6 +19,7 @@ using namespace Ui;
 namespace {
 
 constexpr size_t QUERY_CAPACITY = 40;
+constexpr uint32_t LIVE_REFRESH_INTERVAL_MS = 15000;
 enum class Phase {
   SearchInput, Searching, Results, Loading, Detail, NoWifi, Error
 };
@@ -33,6 +34,8 @@ Quote quote;
 bool quoteFromCache = false;
 bool lastFailureWasDetail = false;
 bool showNews = false;
+bool liveMode = false;
+uint32_t lastLiveFetch = 0;
 Sabemos::SabemosItem news[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t newsCount = 0;
 char errorText[80] = {};
@@ -50,22 +53,54 @@ size_t pendingResultCount = 0;
 Quote pendingQuote;
 Sabemos::SabemosItem pendingNews[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t pendingNewsCount = 0;
+
+// Atualizacao automatica: estado proprio, separado do da pesquisa/detalhe
+// manual, para o relogio periodico nunca interferir com um pedido manual
+// em curso (e vice-versa).
+portMUX_TYPE liveFetchMux = portMUX_INITIALIZER_UNLOCKED;
+bool liveFetchInProgress = false;
+bool liveFetchFinished = false;
+bool liveFetchSucceeded = false;
+char liveTaskTicker[TICKER_CAPACITY] = {};
+Quote pendingLiveQuote;
 #endif
 
 void draw();
 
+// Converte um volume de titulos para um texto compacto (ex: "41.3M").
+// Pura: nao depende do Arduino, para poder ser testada sem hardware.
+void formatVolume(double volume, char* out, size_t capacity) {
+  if (!out || capacity == 0) return;
+  if (volume <= 0) {
+    std::snprintf(out, capacity, "indisponivel");
+  } else if (volume >= 1e9) {
+    std::snprintf(out, capacity, "%.1fB", volume / 1e9);
+  } else if (volume >= 1e6) {
+    std::snprintf(out, capacity, "%.1fM", volume / 1e6);
+  } else if (volume >= 1e3) {
+    std::snprintf(out, capacity, "%.1fK", volume / 1e3);
+  } else {
+    std::snprintf(out, capacity, "%.0f", volume);
+  }
+}
+
 #ifdef ARDUINO
 void marketSearchTask(void*) {
-  SearchResult localResults[MAX_SEARCH_RESULTS] = {};
+  // Buffers grandes como "static" (nao na pilha da tarefa): a tarefa tem
+  // poucos KB e dois HTTPS sequenciais (abaixo, na tarefa de detalhe)
+  // ja deixam pouca folga.
+  static SearchResult localResults[MAX_SEARCH_RESULTS];
+  std::memset(localResults, 0, sizeof(localResults));
   size_t localCount = 0;
   char localError[80] = {};
   bool succeeded = false;
+  int httpStatus = 0;
   const MarketApi::Error error =
-    MarketApi::search(taskQuery, localResults, MAX_SEARCH_RESULTS, localCount);
+    MarketApi::search(taskQuery, localResults, MAX_SEARCH_RESULTS, localCount, httpStatus);
   if (error == MarketApi::Error::None) {
     succeeded = true;
   } else {
-    std::snprintf(localError, sizeof(localError), "%s", MarketApi::message(error));
+    MarketApi::formatMessage(error, httpStatus, localError, sizeof(localError));
   }
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
@@ -80,18 +115,27 @@ void marketSearchTask(void*) {
 }
 
 void marketDetailTask(void*) {
-  Quote localQuote;
-  Sabemos::SabemosItem localNews[Sabemos::MAX_SABEMOS_ITEMS] = {};
+  // "static": a cotacao e ate 8 noticias ocupam quase 4 KB, e esta tarefa
+  // ainda faz dois pedidos HTTPS sequenciais (cada um com o seu proprio
+  // WiFiClientSecure/HTTPClient); na pilha da tarefa, isso esgotava-a e
+  // reiniciava o ESP32 a meio do pedido (ecra preto).
+  static Quote localQuote;
+  static Sabemos::SabemosItem localNews[Sabemos::MAX_SABEMOS_ITEMS];
+  localQuote = Quote{};
+  std::memset(localNews, 0, sizeof(localNews));
   size_t localNewsCount = 0;
   char localError[80] = {};
   bool succeeded = false;
-  const MarketApi::Error quoteError = MarketApi::fetchQuote(taskTicker, localQuote);
+  int httpStatus = 0;
+  const MarketApi::Error quoteError = MarketApi::fetchQuote(taskTicker, localQuote, httpStatus);
   if (quoteError == MarketApi::Error::None) {
     succeeded = true;
     // As noticias sao um extra: uma falha aqui nao invalida a cotacao obtida.
-    MarketApi::fetchNews(taskTicker, localNews, Sabemos::MAX_SABEMOS_ITEMS, localNewsCount);
+    int newsStatus = 0;
+    MarketApi::fetchNews(taskTicker, localNews, Sabemos::MAX_SABEMOS_ITEMS, localNewsCount,
+                         newsStatus);
   } else {
-    std::snprintf(localError, sizeof(localError), "%s", MarketApi::message(quoteError));
+    MarketApi::formatMessage(quoteError, httpStatus, localError, sizeof(localError));
   }
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
@@ -104,6 +148,64 @@ void marketDetailTask(void*) {
   marketFetchFinished = true;
   portEXIT_CRITICAL(&marketFetchMux);
   vTaskDelete(nullptr);
+}
+
+// So atualiza a cotacao (sem noticias): a atualizacao automatica e para o
+// preco mudar com frequencia; as noticias nao precisam de ser repetidas a
+// cada 15 segundos.
+void marketLiveTask(void*) {
+  static Quote localQuote;
+  localQuote = Quote{};
+  int httpStatus = 0;
+  const bool succeeded =
+    MarketApi::fetchQuote(liveTaskTicker, localQuote, httpStatus) == MarketApi::Error::None;
+  portENTER_CRITICAL(&liveFetchMux);
+  if (succeeded) pendingLiveQuote = localQuote;
+  liveFetchSucceeded = succeeded;
+  liveFetchFinished = true;
+  portEXIT_CRITICAL(&liveFetchMux);
+  vTaskDelete(nullptr);
+}
+
+void startLiveFetch() {
+  if (liveFetchInProgress) return;
+  std::snprintf(liveTaskTicker, sizeof(liveTaskTicker), "%s", activeTicker);
+  portENTER_CRITICAL(&liveFetchMux);
+  liveFetchFinished = false;
+  liveFetchSucceeded = false;
+  portEXIT_CRITICAL(&liveFetchMux);
+  lastLiveFetch = millis();
+  if (xTaskCreate(marketLiveTask, "market-live", 10240, nullptr, 1, nullptr) == pdPASS) {
+    liveFetchInProgress = true;
+  }
+}
+
+// Verifica se um pedido automatico terminou e, se for a vez, inicia o
+// seguinte. So corre com o ecra de cotacao aberto.
+void updateLiveRefresh() {
+  if (liveFetchInProgress) {
+    bool finished = false;
+    bool succeeded = false;
+    portENTER_CRITICAL(&liveFetchMux);
+    finished = liveFetchFinished;
+    succeeded = liveFetchSucceeded;
+    if (finished && succeeded) quote = pendingLiveQuote;
+    portEXIT_CRITICAL(&liveFetchMux);
+    if (finished) {
+      liveFetchInProgress = false;
+      if (succeeded) {
+        quoteFromCache = false;
+        MarketCache::save(quote.symbol[0] ? quote.symbol : activeTicker, quote);
+        draw();
+      }
+      // Uma falha pontual nao desliga o modo automatico; tenta-se de novo
+      // no proximo intervalo, mantendo o ultimo preco valido no ecra.
+    }
+  }
+  if (liveMode && !liveFetchInProgress &&
+      static_cast<uint32_t>(millis() - lastLiveFetch) >= LIVE_REFRESH_INTERVAL_MS) {
+    startLiveFetch();
+  }
 }
 #endif
 
@@ -126,7 +228,7 @@ void startSearch() {
   marketFetchError[0] = '\0';
   portEXIT_CRITICAL(&marketFetchMux);
   phase = Phase::Searching;
-  if (xTaskCreate(marketSearchTask, "market-search", 8192, nullptr, 1, nullptr) != pdPASS) {
+  if (xTaskCreate(marketSearchTask, "market-search", 10240, nullptr, 1, nullptr) != pdPASS) {
     phase = Phase::Error;
     lastFailureWasDetail = false;
     std::snprintf(errorText, sizeof(errorText), "Sem memoria para pesquisar.");
@@ -140,8 +242,16 @@ void startSearch() {
 }
 
 void startDetail(const char* ticker) {
+  // Atualizar manualmente (R) o mesmo simbolo nao desliga o modo automatico;
+  // escolher outro simbolo comeca sempre com o modo automatico desligado.
+  const bool sameTicker = activeTicker[0] && std::strcmp(activeTicker, ticker) == 0;
   std::snprintf(activeTicker, sizeof(activeTicker), "%s", ticker);
+  if (!sameTicker) {
+    liveMode = false;
+    lastLiveFetch = 0;
+  }
 #ifdef ARDUINO
+  liveFetchInProgress = false;
   if (WiFi.status() != WL_CONNECTED) {
     Quote cached;
     if (MarketCache::load(ticker, cached)) {
@@ -163,7 +273,7 @@ void startDetail(const char* ticker) {
   marketFetchError[0] = '\0';
   portEXIT_CRITICAL(&marketFetchMux);
   phase = Phase::Loading;
-  if (xTaskCreate(marketDetailTask, "market-detail", 8192, nullptr, 1, nullptr) != pdPASS) {
+  if (xTaskCreate(marketDetailTask, "market-detail", 12288, nullptr, 1, nullptr) != pdPASS) {
     phase = Phase::Error;
     lastFailureWasDetail = true;
     std::snprintf(errorText, sizeof(errorText), "Sem memoria para obter a cotacao.");
@@ -205,8 +315,8 @@ void drawChart(int x, int y, int width, int height) {
 }
 
 void drawDetail() {
-  frame("MERCADO | COTACAO", showNews ? "N grafico R atualizar BACK menu"
-                                      : "N noticias R atualizar BACK menu");
+  frame("MERCADO | COTACAO", showNews ? "N grafico R atualiz L auto BACK"
+                                      : "N noticias R atualiz L auto BACK");
   auto& display = M5Cardputer.Display;
   char header[40];
   std::snprintf(header, sizeof(header), "%s - %s", quote.symbol, quote.name);
@@ -231,6 +341,14 @@ void drawDetail() {
   display.setCursor(3, 32);
   display.setTextColor(quote.changePercent >= 0 ? UI_POSITIVE : UI_NEGATIVE, UI_BACKGROUND);
   display.printf("%.2f %s   %+.2f%%", quote.price, quote.currency, quote.changePercent);
+  if (liveMode) {
+    const uint32_t elapsed = static_cast<uint32_t>(millis() - lastLiveFetch);
+    const uint32_t remaining = elapsed >= LIVE_REFRESH_INTERVAL_MS
+      ? 0 : (LIVE_REFRESH_INTERVAL_MS - elapsed) / 1000;
+    display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+    display.setCursor(175, 32);
+    display.printf("AUTO %us", static_cast<unsigned>(remaining));
+  }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 43);
   display.printf("Dia: %.2f - %.2f", quote.dayLow, quote.dayHigh);
@@ -252,7 +370,9 @@ void drawDetail() {
 
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 104);
-  display.print("Fecho diario, 1 mes");
+  char volumeText[20];
+  formatVolume(quote.volume, volumeText, sizeof(volumeText));
+  display.printf("Vol: %s", volumeText);
   display.setCursor(140, 104);
   display.print(quoteFromCache ? "Dados: em cache" : "Dados: ao vivo");
   display.setCursor(3, 115);
@@ -323,14 +443,17 @@ void draw() {
 void open() {
   phase = Phase::SearchInput;
   errorText[0] = '\0';
+  liveMode = false;
   draw();
 }
 
 void close() {
+  liveMode = false;
 }
 
 void update() {
 #ifdef ARDUINO
+  if (phase == Phase::Detail) updateLiveRefresh();
   if (phase != Phase::Searching && phase != Phase::Loading) return;
   bool finished = false;
   bool succeeded = false;
@@ -453,6 +576,11 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
       } else if (character == 'r') {
         startDetail(activeTicker);
         return;
+      } else if (character == 'l') {
+        liveMode = !liveMode;
+#ifdef ARDUINO
+        if (liveMode) startLiveFetch();
+#endif
       }
     }
     draw();

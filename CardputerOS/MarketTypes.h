@@ -25,6 +25,7 @@ struct Quote {
   double dayLow = 0;
   double weekHigh52 = 0;
   double weekLow52 = 0;
+  double volume = 0;
   double closes[MAX_CLOSES] = {};
   size_t closeCount = 0;
   bool valid = false;

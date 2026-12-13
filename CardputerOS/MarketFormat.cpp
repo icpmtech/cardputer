@@ -30,9 +30,10 @@ size_t serializeQuote(const Market::Quote& quote, char* buffer, size_t capacity)
     "dayLow=%.4f\n"
     "weekHigh52=%.4f\n"
     "weekLow52=%.4f\n"
+    "volume=%.0f\n"
     "closes=",
     quote.symbol, quote.name, quote.currency, quote.price, quote.changePercent,
-    quote.dayHigh, quote.dayLow, quote.weekHigh52, quote.weekLow52);
+    quote.dayHigh, quote.dayLow, quote.weekHigh52, quote.weekLow52, quote.volume);
   if (header < 0) return 0;
   size_t length = static_cast<size_t>(header) < capacity ? static_cast<size_t>(header) : capacity - 1;
   for (size_t i = 0; i < quote.closeCount && length < capacity; ++i) {
@@ -84,6 +85,8 @@ bool deserializeQuote(const char* buffer, size_t length, Market::Quote& quote) {
         quote.weekHigh52 = std::atof(value);
       } else if (matchKey(line, "weekLow52", value)) {
         quote.weekLow52 = std::atof(value);
+      } else if (matchKey(line, "volume", value)) {
+        quote.volume = std::atof(value);
       } else if (matchKey(line, "closes", value)) {
         quote.closeCount = 0;
         const char* cursor = value;

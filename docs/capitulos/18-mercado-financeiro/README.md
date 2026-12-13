@@ -133,7 +133,9 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
 
 - **Sem Wi-Fi:** a app indica isso de imediato e nao tenta a rede; tente
   outra vez depois de se ligar em Definicoes ou no Sabemos.
-- **Yahoo Finance indisponivel ou a bloquear:** mostra o erro HTTP e tenta
+- **Yahoo Finance indisponivel ou a bloquear:** mostra o erro HTTP e o
+  respetivo codigo (por exemplo `Falha HTTP: 403` ou `Falha de ligacao
+  (codigo -1)` para falhas de rede antes de chegar uma resposta), e tenta
   a cache antes de desistir.
 - **Resposta maior do que o esperado:** a app limita o tamanho lido (ate
   24 KB para a cotacao e 16 KB para as noticias) e assinala o excesso em
@@ -142,12 +144,36 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
   "A pesquisar..." ou "A carregar...", o pedido em segundo plano continua
   e so atualiza o ecra se a app Mercado ainda estiver aberta quando
   terminar.
+- **Ligacoes persistentes:** a leitura do corpo para assim que o tamanho
+  indicado em `Content-Length` e atingido, em vez de esperar que o
+  servidor feche a ligacao; a Yahoo Finance mantem a ligacao aberta
+  (`keep-alive`), e sem esta verificacao a app aguardava ate ao tempo
+  limite mesmo apos uma resposta HTTP 200 completa.
 - **Grafico so com o ultimo mes:** o historico mostrado e sempre o fecho
   diario dos ultimos ~30 dias; a app nao oferece ainda outros periodos.
 - **Nomes muito longos ou com acentos** sao abreviados ou simplificados
   para caberem no ecra pequeno, tal como acontece no leitor Sabemos.
+- **Pilha da tarefa de cotacao:** a cotacao e ate oito noticias ocupavam
+  quase 4 KB na pilha da tarefa que faz os dois pedidos HTTPS (cotacao e
+  noticias). Nos primeiros testes, isso esgotava a pilha de 8 KB e
+  reiniciava o aparelho a meio do pedido, deixando o ecra preto. Esses
+  buffers passaram a `static` (memoria fixa, fora da pilha) e a pilha da
+  tarefa de detalhe subiu para 12 KB.
 
-## 7. Exercicios
+## 7. Simulador de rede (sem hardware)
+
+O bloco que mais falhava sem hardware real era a leitura do corpo HTTP. O
+teste `market_api_device_test.cpp` simula um servidor controlado pelo
+proprio teste (um "guiao" com o codigo HTTP, o corpo e se a ligacao se
+mantem aberta), e reproduz exatamente o cenario que causava o bug descrito
+acima: resposta completa, HTTP 200, ligacao "keep-alive" que nunca fecha
+sozinha. O teste confirma que o pedido termina quase de imediato (sem se
+aproximar do tempo limite de 8 segundos) e devolve os dados corretos, alem
+de cobrir erros HTTP reais, respostas maiores do que o limite e a ausencia
+de Wi-Fi. Isto nao substitui o teste no Cardputer real, mas prova o
+comportamento do codigo sem depender dele.
+
+## 8. Exercicios
 
 **Basico:** explique porque `MarketJson` nao sabe nada sobre acoes ou
 simbolos, e porque isso facilita testa-lo sem uma ligacao a Internet.
