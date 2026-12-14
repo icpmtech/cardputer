@@ -34,10 +34,15 @@ class Detector {
   // PROFILE_ROWS amostras, para a vista 3D (0 = mais antigo).
   size_t profileCount() const { return profileCount_; }
   uint8_t profile(size_t row, size_t bin) const;
+  // Perfil normalizado da ultima amostra (soma 1) e da sala na calibracao,
+  // usados para reconhecer lugares aprendidos.
+  const float* current() const { return current_; }
+  const float* baseline() const { return baseline_; }
 
  private:
   static constexpr float SMOOTHING = 0.3f;
   float baseline_[BINS] = {};
+  float current_[BINS] = {};
   // Estatistica da variacao suavizada durante a calibracao (Welford).
   unsigned calibrationCount_ = 0;
   float calibrationMean_ = 0;

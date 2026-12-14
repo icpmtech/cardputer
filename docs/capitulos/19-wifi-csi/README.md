@@ -7,7 +7,8 @@
 Perceber o que e o **CSI** (Channel State Information) do Wi-Fi, como a app
 **Wi-Fi CSI** deteta movimento com uma so ligacao entre o Cardputer e o
 router, e como estima a **zona** onde a pessoa esta em relacao ao router.
-Vai tambem ler as tres vistas da app: radar, cascata 3D e grafico.
+Vai tambem ler as vistas da app (radar, cascata 3D, grafico e lugares) e
+ensinar o Cardputer a reconhecer sitios da casa pela impressao digital do CSI.
 
 ![Router, Cardputer e as tres zonas estimadas](../../imagens/19-wifi-csi.svg)
 
@@ -141,7 +142,7 @@ flowchart TD
     Zona -->|nao| Sala[Na sala, fora da linha]
 ```
 
-## 5. As tres vistas (tecla V)
+## 5. As vistas (tecla V)
 
 **Radar.** O Cardputer esta no centro e o router no topo (marca azul). O raio
 do eco mostra a **forca** da alteracao; o varrimento e so animacao. A posicao
@@ -192,12 +193,75 @@ limite. As barras acima do limite ficam a vermelho.
 
 *Figura 19.8: historico da variacao; a linha horizontal e o limite calibrado.*
 
-## 6. Controlos
+## 6. Aprender lugares (tecla L)
+
+As zonas usam regras fixas. **Aprender lugares** usa outra ideia: em vez de
+adivinhar, o Cardputer grava a "impressao digital" do CSI com a pessoa num
+sitio concreto (sofa, porta, secretaria) e depois compara o que mede agora
+com essas impressoes. E a tecnica a que os artigos chamam *fingerprinting*.
+
+**Ensinar um lugar.** Na vista Lugares (`V` ate aparecer) ou em qualquer
+vista:
+
+1. Prima `L` e escreva o nome (ate 15 letras; `;` e `,` passam a `_`).
+2. `Enter` inicia uma contagem de 3 s: tempo para ir para o sitio.
+3. Fique parado 10 s. A app junta as amostras (cerca de 200) num perfil medio
+   das 51 subportadoras. Backspace cancela.
+4. Com pelo menos 60 amostras o lugar fica guardado no microSD.
+
+![Lista de lugares vazia](../../imagens/ecras/csi-lugares-vazio.png)
+
+*Figura 19.9: a vista Lugares antes de ensinar o primeiro sitio.*
+
+![Escrever o nome do lugar](../../imagens/ecras/csi-lugares-nome.png)
+
+*Figura 19.10: o nome do lugar e escrito no teclado do Cardputer.*
+
+![Gravacao de um lugar](../../imagens/ecras/csi-lugares-gravar.png)
+
+*Figura 19.11: 10 s parado no sitio; a barra mostra o tempo que falta.*
+
+**Reconhecer.** O perfil atual e uma media movel (EMA 0,1) das amplitudes
+normalizadas. A app calcula a distancia L1 entre esse perfil e cada lugar
+guardado, e tambem a distancia ao perfil da calibracao (a sala sem ninguem
+no sitio). Ganha o mais perto:
+
+- `Lugar: sofa (97%)`: o sofa e claramente o mais parecido. A percentagem e
+  a **confianca**: quanto o vencedor se destaca do segundo, `(d2 - d1) / d2`.
+- `Lugar: sofa?`: ganhou por pouco (confianca abaixo de 15%).
+- `Lugar: como na calibracao`: o perfil esta mais perto da sala calma do que
+  de qualquer lugar.
+
+As barras mostram a semelhanca de cada lugar, do mais parecido para o menos.
+
+![Lugar reconhecido: sofa](../../imagens/ecras/csi-lugares-sofa.png)
+
+*Figura 19.12: com a pessoa no sofa, o sofa ganha com 97% de confianca.*
+
+![Lugar reconhecido: porta](../../imagens/ecras/csi-lugares-porta.png)
+
+*Figura 19.13: a mesma sala com a pessoa a porta; a ordem das barras troca.*
+
+**Ficheiro.** Os lugares ficam em `/csi-lugares.txt` no microSD, ate 8. A
+primeira linha guarda o BSSID do router (`cardputer-lugares v1 <bssid>`);
+cada linha seguinte e `nome;51 valores`. Ao ligar a outro router a app
+ignora o ficheiro ("Lugares de outro router ignorados."): o perfil so faz
+sentido com o mesmo emissor. Ensinar um nome que ja existe substitui-o.
+`X` duas vezes na vista Lugares apaga todos.
+
+**Cuidados.** O perfil depende de tudo o que esta na sala. Mover moveis,
+abrir uma porta ou mudar o Cardputer de sitio estraga as impressoes:
+recalibre (`C`) e ensine os lugares de novo. Lugares a menos de um metro um
+do outro costumam confundir-se.
+
+## 7. Controlos
 
 | Tecla | Acao |
 | --- | --- |
 | `8` (pagina 2 do launcher) | Abrir Wi-Fi CSI |
-| `V` | Trocar de vista: radar, 3D, grafico |
+| `V` | Trocar de vista: radar, 3D, grafico, lugares |
+| `L` | Aprender um lugar (nome, 3 s, 10 s parado) |
+| `X` `X` | Na vista Lugares: apagar todos os lugares |
 | `C` | Calibrar de novo (fique quieto 10 s) |
 | `R` | Tentar novamente depois de um erro |
 | Backspace | Voltar ao menu |
@@ -207,9 +271,9 @@ o erro e a indicacao de onde ligar.
 
 ![Wi-Fi CSI sem rede](../../imagens/ecras/csi-sem-wifi.png)
 
-*Figura 19.9: sem Wi-Fi a app explica onde ligar a rede.*
+*Figura 19.14: sem Wi-Fi a app explica onde ligar a rede.*
 
-## 7. Testar sem aparelho: CSI simulado no emulador
+## 8. Testar sem aparelho: CSI simulado no emulador
 
 O emulador (capitulo 20) aceita o comando `CSI <modo>` para gerar pacotes:
 
@@ -218,16 +282,20 @@ O emulador (capitulo 20) aceita o comando `CSI <modo>` para gerar pacotes:
 | `still` | sala vazia: amplitudes estaveis com ruido pequeno |
 | `move` | pessoa a mexer-se perto: o CSI ondula com forca, RSSI -55 dBm |
 | `line` | pessoa na linha do router: ondulacao media e RSSI -61 dBm |
+| `spotA` / `spotB` | pessoa parada em dois sitios diferentes: subportadoras 8-15 ou 42-49 mais fortes |
 
 As figuras deste capitulo foram tiradas assim, com o firmware real a correr no
 computador. Os testes `csi_signal_test.cpp` e `wifi_csi_device_test.cpp`
-verificam a histerese, o limite, o historico, as zonas e o texto no ecra.
+verificam a histerese, o limite, o historico, as zonas e o texto no ecra;
+`csi_places_test.cpp` verifica a aprendizagem, a comparacao e o ficheiro.
 
-## 8. Limites honestos
+## 9. Limites honestos
 
 - **Movimento, nao identidade:** a app nao sabe quem e nem quantas pessoas
   estao na sala.
 - **Zona, nao posicao:** sem varios recetores nao ha angulo nem distancia.
+  Os lugares aprendidos reconhecem sitios ensinados, mas nao medem posicoes
+  entre eles e deixam de servir quando a sala muda.
 - **Pessoas paradas** quase nao alteram o CSI; por isso existe a "presenca
   provavel" de 30 s.
 - **O ambiente muda:** portas, ventoinhas, cortinas e o proprio router a
@@ -235,7 +303,7 @@ verificam a histerese, o limite, o historico, as zonas e o texto no ecra.
 - **Privacidade:** use apenas na sua casa ou com autorizacao. Detetar
   movimento de outras pessoas sem consentimento nao e aceitavel.
 
-## 9. Resultado num Cardputer ADV real
+## 10. Resultado num Cardputer ADV real
 
 Num teste em casa, com o router no canal 1 em modo de 40 MHz:
 
@@ -256,13 +324,16 @@ Num teste em casa, com o router no canal 1 em modo de 40 MHz:
 A queda de 3 dB ficou mesmo no limite. Noutra casa pode ser preciso afastar
 mais o aparelho do router para a diferenca ser clara.
 
-## 10. Exercicios
+## 11. Exercicios
 
 **Basico:** calibre a app com a sala vazia e passe entre o Cardputer e o
 router. Registe a queda de RSSI que aparece no radar.
 
 **Intermedio:** repita a passagem a um metro da linha direta. A zona mudou
 para "na sala"? Explique porque o RSSI quase nao mudou.
+
+**Lugares:** ensine dois lugares a 3 metros um do outro e depois dois a
+50 cm. Compare a confianca nos dois casos.
 
 **Projeto:** proponha uma forma de contar eventos por hora e guardar o
 resumo no microSD, sem guardar dados que identifiquem pessoas.

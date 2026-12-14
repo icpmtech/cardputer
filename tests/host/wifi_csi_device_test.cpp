@@ -3,6 +3,7 @@
 
 #include "../../CardputerOS/Ui.cpp"
 #include "../../CardputerOS/CsiSignal.cpp"
+#include "../../CardputerOS/CsiPlaces.cpp"
 #include "../../CardputerOS/WifiCsi.cpp"
 
 int main() {
@@ -89,6 +90,8 @@ int main() {
   assert(detector.profileCount() > 0);
   handleKey('v');
   assert(M5Cardputer.Display.lines[56].find("Ev 1") != std::string::npos);
+  handleKey('v'); // vista Lugares
+  assert(M5Cardputer.Display.lines[45].find("Nenhum lugar aprendido") != std::string::npos);
   handleKey('v'); // volta ao radar
   // A pessoa para: o movimento desliga, mas a presenca fica provavel 30 s.
   for (int i = 2; i < 64; ++i) data[i * 2] = 20;
@@ -106,6 +109,59 @@ int main() {
   fakeCallback(nullptr, &info);
   update();
   assert(M5Cardputer.Display.lines[45].find("Sem movimento") != std::string::npos);
+
+  // Aprender um lugar: L, nome, Enter, 3 s para ir, 10 s a gravar.
+  SD.present = true;
+  handleKey('l');
+  assert(capturesKeys() && wantsTextInput());
+  Keyboard_Class::KeysState keys;
+  keys.word = {'s', 'o', 'f', 'a', ';'};
+  processKeys(keys);
+  assert(M5Cardputer.Display.lines[58].find("sofa_") != std::string::npos);
+  keys = Keyboard_Class::KeysState{};
+  keys.enter = true;
+  processKeys(keys);
+  assert(!wantsTextInput() && capturesKeys());
+  assert(M5Cardputer.Display.lines[45].find("Va para: sofa") != std::string::npos);
+  // A pessoa parada no sofa deforma um grupo de subportadoras.
+  for (int i = 2; i < 64; ++i) data[i * 2] = (i >= 5 && i < 13) ? 30 : 20;
+  for (int i = 0; i < 200; ++i) {
+    testMillis += 50;
+    fakeCallback(nullptr, &info);
+    update();
+    if (i == 100) {
+      assert(M5Cardputer.Display.lines[45].find("A APRENDER: sofa") != std::string::npos);
+    }
+  }
+  for (int i = 0; i < 70; ++i) {
+    testMillis += 50;
+    fakeCallback(nullptr, &info);
+    update();
+  }
+  assert(!capturesKeys());
+  assert(CardputerOS::CsiPlaces::count() == 1);
+  assert(SD.exists(CardputerOS::CsiPlaces::PLACES_PATH));
+  testMillis += 500;
+  fakeCallback(nullptr, &info);
+  update();
+  assert(M5Cardputer.Display.lines[45].find("Lugar: sofa") != std::string::npos);
+  assert(M5Cardputer.Display.lines[58].find("sofa") != std::string::npos);
+  // A pessoa sai: o perfil volta ao da calibracao.
+  for (int i = 2; i < 64; ++i) data[i * 2] = 20;
+  for (int i = 0; i < 80; ++i) {
+    testMillis += 50;
+    fakeCallback(nullptr, &info);
+    update();
+  }
+  assert(M5Cardputer.Display.lines[45].find("como na calibracao") != std::string::npos);
+  // X duas vezes apaga.
+  handleKey('x');
+  assert(M5Cardputer.Display.lines[100].find("X de novo") != std::string::npos);
+  handleKey('x');
+  assert(CardputerOS::CsiPlaces::count() == 0);
+  assert(!SD.exists(CardputerOS::CsiPlaces::PLACES_PATH));
+  handleKey('v'); // volta ao radar
+
   fakeCallback(nullptr, &info);
   fakeAp.bssid[0] = 2;
   fakeAp.rssi = -70;

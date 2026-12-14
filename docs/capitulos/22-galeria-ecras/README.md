@@ -123,9 +123,13 @@ flowchart LR
 
 *Figura 22.21: zona estimada entre o Cardputer e o router.*
 
+![Lugar aprendido reconhecido](../../imagens/ecras/csi-lugares-sofa.png)
+
+*Figura 22.22: lugar aprendido reconhecido pela impressao digital do CSI (capitulo 19).*
+
 ![GPS](../../imagens/ecras/gps.png)
 
-*Figura 22.22: app GPS do CAP LoRa-1262 a iniciar; no emulador nao ha recetor, por isso nao chega posicao.*
+*Figura 22.23: app GPS do CAP LoRa-1262 a iniciar; no emulador nao ha recetor, por isso nao chega posicao.*
 
 ## 8. Exercicios
 

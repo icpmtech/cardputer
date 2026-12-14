@@ -36,7 +36,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 16 | [Mesh Kit e Meshtastic](capitulos/16-mesh-kit/README.md) | Instalar o OS com a app de malha e configurar o CAP |
 | 17 | [Aplicacoes do microSD no Lite experimental](capitulos/17-instalar-apps-microsd/README.md) | Compreender instalacao e recuperacao de firmware |
 | 18 | [Mercado financeiro (experimental)](capitulos/18-mercado-financeiro/README.md) | Pesquisar cotacoes, ler o grafico e compreender a cache no microSD |
-| 19 | [Wi-Fi CSI: detetar pessoas e estimar a zona](capitulos/19-wifi-csi/README.md) | Ler radar, 3D e grafico; perceber zonas e limites |
+| 19 | [Wi-Fi CSI: detetar pessoas e estimar a zona](capitulos/19-wifi-csi/README.md) | Ler radar, 3D e grafico; perceber zonas; aprender lugares |
 | 20 | [Espelho de depuracao e emulador](capitulos/20-espelho-depuracao/README.md) | Depurar o aparelho real a partir do browser |
 | 21 | [Som, alertas de preco e redes Wi-Fi cifradas](capitulos/21-som-alertas-redes/README.md) | Guardar preferencias na NVS e dados cifrados no microSD |
 | 22 | [Galeria de ecras das aplicacoes](capitulos/22-galeria-ecras/README.md) | Reconhecer cada app pelas capturas numeradas |

@@ -69,6 +69,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste CSI.' }
 & $csiTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste CSI.' }
 
+$placesTest = Join-Path $build 'csi_places_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'csi_places_test.cpp') -o $placesTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste dos lugares CSI.' }
+& $placesTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste dos lugares CSI.' }
+
 $csiNavTest = Join-Path $build 'csi_navigation_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `

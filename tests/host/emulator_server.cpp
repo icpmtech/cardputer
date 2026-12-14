@@ -16,7 +16,9 @@
 //   TICK <ms>      avanca o relogio simulado e atualiza o ecra atual
 //   CSI <modo>     pacotes CSI simulados para a app Wi-Fi CSI: still
 //                  (sala vazia), move (pessoa a mexer-se perto) ou line
-//                  (pessoa entre o aparelho e o router: o RSSI desce)
+//                  (pessoa entre o aparelho e o router: o RSSI desce),
+//                  spotA ou spotB (pessoa parada em dois sitios diferentes,
+//                  para a vista Lugares)
 //   STATE          so devolve o estado atual, sem alterar nada
 //   QUIT           termina o processo
 #include <cmath>
@@ -146,7 +148,7 @@ void printState() {
 
 // CSI simulado: amplitudes estaveis com ruido pequeno; com uma pessoa, um
 // grupo de subportadoras ondula. No modo "line" o RSSI desce 6 dB.
-enum class CsiMode { Still, Move, Line };
+enum class CsiMode { Still, Move, Line, SpotA, SpotB };
 CsiMode csiMode = CsiMode::Still;
 uint32_t csiNoise = 12345;
 
@@ -158,10 +160,13 @@ void feedCsi() {
     csiNoise = csiNoise * 1103515245u + 12345u;
     float amplitude = 20.0f + 4.0f * std::sin(static_cast<float>(bin) * 0.21f) +
                       static_cast<float>((csiNoise >> 16) % 3) * 0.3f;
-    if (csiMode != CsiMode::Still) {
+    if (csiMode == CsiMode::Move || csiMode == CsiMode::Line) {
       const float strength = csiMode == CsiMode::Move ? 14.0f : 8.0f;
       amplitude += strength * std::sin(t * 5.0f + static_cast<float>(bin) * 0.45f);
     }
+    // Pessoa parada: deforma sempre o mesmo grupo de subportadoras.
+    if (csiMode == CsiMode::SpotA && bin >= 8 && bin < 16) amplitude += 7.0f;
+    if (csiMode == CsiMode::SpotB && bin >= 42 && bin < 50) amplitude += 7.0f;
     if (amplitude < 1) amplitude = 1;
     data[bin * 2] = static_cast<int8_t>(amplitude);
   }
@@ -295,7 +300,10 @@ int main() {
     } else if (command == "CSI") {
       std::string mode;
       iss >> mode;
-      csiMode = mode == "move" ? CsiMode::Move : mode == "line" ? CsiMode::Line : CsiMode::Still;
+      csiMode = mode == "move" ? CsiMode::Move
+              : mode == "line" ? CsiMode::Line
+              : mode == "spotA" ? CsiMode::SpotA
+              : mode == "spotB" ? CsiMode::SpotB : CsiMode::Still;
     } else if (command == "QUIT") {
       break;
     }

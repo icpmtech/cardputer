@@ -210,6 +210,9 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   textInput = screen == Screen::Market && Market::wantsTextInput();
 #endif
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  textInput = textInput || (screen == Screen::WifiCsi && WifiCsi::wantsTextInput());
+#endif
   if (pressed && !keys.fn) {
     if (keys.enter) Sound::select();
     else if (keys.del) Sound::back();
@@ -238,6 +241,10 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   } else if (screen == Screen::Market) {
     Market::processMarketKeys(filtered);
+#endif
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  } else if (screen == Screen::WifiCsi && WifiCsi::capturesKeys()) {
+    if (pressed) WifiCsi::processKeys(filtered);
 #endif
   } else if (pressed && filtered.del) {
     handleBack();

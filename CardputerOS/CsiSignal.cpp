@@ -45,6 +45,7 @@ bool Detector::sample(const int8_t* data, size_t length) {
                       static_cast<float>(samples_ + 1);
     }
   }
+  for (size_t i = 0; i < BINS; ++i) current_[i] = values[i];
   score_ = difference;
   // Anel: enquanto enche, escreve a seguir; depois substitui o mais antigo.
   uint8_t* row;

@@ -11,6 +11,7 @@
 #include "../../CardputerOS/Storage.cpp"
 #include "../../CardputerOS/Settings.cpp"
 #include "../../CardputerOS/CsiSignal.cpp"
+#include "../../CardputerOS/CsiPlaces.cpp"
 #include "../../CardputerOS/WifiCsi.cpp"
 #include "../../CardputerOS/CardputerOS.cpp"
 

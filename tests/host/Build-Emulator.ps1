@@ -12,7 +12,7 @@ New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
              'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
-             'FirmwareInstall', 'CsiSignal', 'WifiCsi', 'WifiDiagnostics', 'Gps') |
+             'FirmwareInstall', 'CsiSignal', 'CsiPlaces', 'WifiCsi', 'WifiDiagnostics', 'Gps') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache', 'MarketAlerts') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }

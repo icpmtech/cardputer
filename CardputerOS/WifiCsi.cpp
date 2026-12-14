@@ -1,4 +1,5 @@
 #include "WifiCsi.h"
+#include "CsiPlaces.h"
 #include "CsiSignal.h"
 #include "Ui.h"
 #include "DebugLog.h"
@@ -40,7 +41,7 @@ unsigned rateWindowCount = 0;
 unsigned samplesPerSecond = 0;
 bool trafficRunning = false;
 // Vistas (tecla V): radar da intensidade, cascata 3D do sinal, grafico.
-enum class View { Radar, Waterfall, Graph };
+enum class View { Radar, Waterfall, Graph, Places };
 View view = View::Radar;
 constexpr uint32_t ANIMATION_MS = 200;
 
@@ -68,6 +69,76 @@ CsiSignal::ZoneWindow zoneWindow;
 float personAngle = 75.0f;
 float personDistance = 0.9f;
 bool personPlaced = false;
+
+// Aprender lugares (impressao digital do CSI): L pede um nome, da 3 s para
+// a pessoa ir para o sitio e grava 10 s do perfil das subportadoras.
+enum class Learn { Off, Naming, Countdown, Recording };
+Learn learn = Learn::Off;
+char placeName[CsiPlaces::NAME_CAPACITY + 1] = {};
+size_t placeNameLength = 0;
+uint32_t learnStarted = 0;
+CsiPlaces::Learner learner;
+constexpr uint32_t COUNTDOWN_MS = 3000;
+constexpr uint32_t RECORD_MS = 10000;
+// Perfil atual suavizado (cerca de 0,5 s) e o lugar mais parecido.
+float placeProfile[CsiPlaces::BINS] = {};
+bool placeProfileReady = false;
+CsiPlaces::Match placeMatch;
+char placesMessage[40] = {};
+bool confirmForget = false;
+char bssidText[18] = {};
+[[maybe_unused]] bool placesLoaded = false;
+
+void setPlacesMessage(const char* text) {
+  std::snprintf(placesMessage, sizeof(placesMessage), "%s", text);
+}
+
+[[maybe_unused]] void onProfileSample(const float* profile) {
+  if (!profile) return;
+  if (!placeProfileReady) {
+    std::memcpy(placeProfile, profile, sizeof(placeProfile));
+    placeProfileReady = true;
+  } else {
+    for (size_t i = 0; i < CsiPlaces::BINS; ++i) {
+      placeProfile[i] += 0.1f * (profile[i] - placeProfile[i]);
+    }
+  }
+  if (learn == Learn::Recording) learner.add(profile);
+  placeMatch = CsiPlaces::match(placeProfile,
+                                detector.calibrated() ? detector.baseline() : nullptr,
+                                CsiPlaces::all(), CsiPlaces::count());
+}
+
+[[maybe_unused]] void updateLearning(uint32_t now) {
+  if (learn == Learn::Countdown &&
+      static_cast<uint32_t>(now - learnStarted) >= COUNTDOWN_MS) {
+    learn = Learn::Recording;
+    learnStarted = now;
+    learner.begin(placeName);
+    CPOS_LOGI("csi", "a aprender o lugar %s", placeName);
+  } else if (learn == Learn::Recording &&
+             static_cast<uint32_t>(now - learnStarted) >= RECORD_MS) {
+    learn = Learn::Off;
+    view = View::Places;
+    CsiPlaces::Place place;
+    if (!learner.finish(place)) {
+      setPlacesMessage("Poucas amostras: tente de novo.");
+      CPOS_LOGW("csi", "lugar %s nao aprendido: %u amostras", placeName, learner.samples());
+      return;
+    }
+    if (!CsiPlaces::add(place)) {
+      setPlacesMessage("Maximo de 8 lugares (X apaga).");
+      return;
+    }
+    const bool saved = CsiPlaces::save(bssidText);
+    char text[40];
+    std::snprintf(text, sizeof(text), saved ? "%s guardado (%u am.)" : "%s so em memoria",
+                  placeName, learner.samples());
+    setPlacesMessage(text);
+    CPOS_LOGI("csi", "lugar %s aprendido: %u amostras%s", placeName, learner.samples(),
+              saved ? ", guardado no microSD" : "");
+  }
+}
 
 [[maybe_unused]] void trackPresence(uint32_t now) {
   const bool motion = detector.calibrated() && detector.motion();
@@ -284,6 +355,15 @@ bool refreshAccessPoint(bool initial, uint32_t now) {
   }
   portEXIT_CRITICAL(&mux);
   if ((changed || channelChanged) && !initial) resetCalibration(now);
+  if (changed || !placesLoaded) {
+    std::snprintf(bssidText, sizeof(bssidText), "%02x:%02x:%02x:%02x:%02x:%02x",
+                  ap.bssid[0], ap.bssid[1], ap.bssid[2], ap.bssid[3], ap.bssid[4],
+                  ap.bssid[5]);
+    placesLoaded = true;
+    if (CsiPlaces::load(bssidText) == CsiPlaces::LoadResult::OtherNetwork) {
+      setPlacesMessage("Lugares de outro router ignorados.");
+    }
+  }
   return true;
 }
 #endif
@@ -455,6 +535,116 @@ void drawPresenceText(int x, int y, bool compact) {
   display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
 }
 
+void drawLearning() {
+  auto& display = M5Cardputer.Display;
+  const uint32_t elapsed = static_cast<uint32_t>(millis() - learnStarted);
+  display.setCursor(3, 45);
+  if (learn == Learn::Naming) {
+    display.print("Nome do lugar (ex: sofa):");
+    display.setCursor(3, 58);
+    display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
+    display.printf("%s_", placeName);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 76);
+    display.print("ENTER: ir para o sitio e gravar");
+    display.setCursor(3, 88);
+    display.print("BACKSPACE: apagar ou cancelar");
+  } else if (learn == Learn::Countdown) {
+    display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
+    display.printf("Va para: %s", placeName);
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 60);
+    const unsigned left = elapsed >= COUNTDOWN_MS
+      ? 0 : static_cast<unsigned>((COUNTDOWN_MS - elapsed + 999) / 1000);
+    display.printf("A gravacao comeca em %us", left);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 76);
+    display.print("Fique parado nesse sitio.");
+  } else {
+    display.setTextColor(Ui::UI_NEGATIVE, Ui::UI_BACKGROUND);
+    display.printf("A APRENDER: %s", placeName);
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 60);
+    const unsigned left = elapsed >= RECORD_MS
+      ? 0 : static_cast<unsigned>((RECORD_MS - elapsed + 999) / 1000);
+    display.printf("Faltam %us | amostras %u", left, learner.samples());
+    const int width = 234;
+    const uint32_t done = elapsed > RECORD_MS ? RECORD_MS : elapsed;
+    display.fillRect(3, 74, width, 6, Ui::UI_SURFACE);
+    display.fillRect(3, 74, static_cast<int>(width * done / RECORD_MS), 6, Ui::UI_ACCENT);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 88);
+    display.print("Fique parado; BACK cancela");
+  }
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+}
+
+// Vista "Lugares": o lugar mais parecido e a semelhanca de cada um.
+void drawPlaces() {
+  auto& display = M5Cardputer.Display;
+  const size_t total = CsiPlaces::count();
+  display.setCursor(3, 45);
+  if (total == 0) {
+    display.print("Nenhum lugar aprendido.");
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 58);
+    display.print("L: ensinar um sitio (10 s)");
+    display.setCursor(3, 70);
+    display.print("Ex: sofa, porta, secretaria");
+  } else if (!placeProfileReady) {
+    display.print("Lugar: a medir...");
+  } else if (placeMatch.index < 0) {
+    display.setTextColor(Ui::UI_POSITIVE, Ui::UI_BACKGROUND);
+    display.print("Lugar: como na calibracao");
+  } else {
+    const bool sure = placeMatch.confidence >= 0.15f;
+    display.setTextColor(sure ? Ui::UI_ACCENT : Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.printf(sure ? "Lugar: %s (%u%%)" : "Lugar: %s? (%u%%)",
+                   CsiPlaces::at(static_cast<size_t>(placeMatch.index)).name,
+                   static_cast<unsigned>(placeMatch.confidence * 100.0f + 0.5f));
+  }
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+  if (total && placeProfileReady) {
+    // Ordena por distancia (mais parecido primeiro) e mostra ate 4.
+    size_t order[CsiPlaces::MAX_PLACES];
+    for (size_t i = 0; i < total; ++i) order[i] = i;
+    for (size_t i = 1; i < total; ++i) {
+      for (size_t j = i; j > 0 &&
+           placeMatch.distances[order[j]] < placeMatch.distances[order[j - 1]]; --j) {
+        const size_t swap = order[j];
+        order[j] = order[j - 1];
+        order[j - 1] = swap;
+      }
+    }
+    float worst = 0;
+    for (size_t i = 0; i < total; ++i) {
+      if (placeMatch.distances[i] > worst) worst = placeMatch.distances[i];
+    }
+    for (size_t row = 0; row < total && row < 4; ++row) {
+      const size_t index = order[row];
+      const int y = 58 + static_cast<int>(row) * 10;
+      const bool best = static_cast<int>(index) == placeMatch.index;
+      display.setTextColor(best ? Ui::UI_ACCENT : Ui::UI_TEXT, Ui::UI_BACKGROUND);
+      display.setCursor(3, y);
+      display.print(CsiPlaces::at(index).name);
+      // Barra: 100% = distancia zero; 0% = o lugar mais diferente.
+      const float similarity = worst > 0 ? 1.0f - placeMatch.distances[index] / (worst * 1.25f) : 1.0f;
+      const int bar = static_cast<int>(120.0f * (similarity < 0 ? 0 : similarity));
+      display.fillRect(110, y + 1, 120, 6, Ui::UI_SURFACE);
+      display.fillRect(110, y + 1, bar, 6, best ? Ui::UI_ACCENT : Ui::UI_SUBTEXT);
+    }
+  }
+  display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+  display.setCursor(3, 100);
+  if (placesMessage[0]) {
+    display.print(placesMessage);
+  } else {
+    display.printf("L aprender X apagar (%u/%u)", static_cast<unsigned>(total),
+                   static_cast<unsigned>(CsiPlaces::MAX_PLACES));
+  }
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+}
+
 void draw() {
   Ui::frame("WI-FI CSI | EXPERIMENTAL", "V vista C calibrar R tentar BACK");
   auto& display = M5Cardputer.Display;
@@ -490,6 +680,10 @@ void draw() {
   }
   const bool fresh = receivedSample &&
     static_cast<uint32_t>(millis() - lastSample) <= STALE_MS;
+  if (learn != Learn::Off) {
+    drawLearning();
+    return;
+  }
   display.setCursor(3, 45);
   if (!apInfoAvailable) {
     display.print("Aguardar rede");
@@ -511,6 +705,9 @@ void draw() {
     display.print("Sem amostras");
     display.setCursor(3, 56);
     display.print("Gere trafego Wi-Fi.");
+  } else if (view == View::Places) {
+    drawPlaces();
+    return;
   } else if (view == View::Radar) {
     drawRadar(40, 78, 33);
     drawPresenceText(84, 45, true);
@@ -624,6 +821,7 @@ void open() {
 }
 
 void close() {
+  learn = Learn::Off;
 #ifdef ARDUINO
   if (csiEnabled || callbackRegistered || powerSaveChanged) release();
 #endif
@@ -636,9 +834,39 @@ void handleKey(char key) {
     return;
   }
 #endif
+  if (key != 'x') confirmForget = false;
   if (key == 'v') {
     view = view == View::Radar ? View::Waterfall
-         : view == View::Waterfall ? View::Graph : View::Radar;
+         : view == View::Waterfall ? View::Graph
+         : view == View::Graph ? View::Places : View::Radar;
+    placesMessage[0] = '\0';
+    draw();
+    return;
+  }
+  if (key == 'l') {
+    if (!running || !receivedSample) {
+      setPlacesMessage("Sem amostras CSI para aprender.");
+      view = View::Places;
+    } else {
+      learn = Learn::Naming;
+      placeName[0] = '\0';
+      placeNameLength = 0;
+      placesMessage[0] = '\0';
+    }
+    draw();
+    return;
+  }
+  if (key == 'x' && view == View::Places) {
+    if (!confirmForget) {
+      confirmForget = true;
+      setPlacesMessage("X de novo apaga todos.");
+    } else {
+      confirmForget = false;
+      CsiPlaces::forget();
+      placeMatch = CsiPlaces::Match{};
+      setPlacesMessage("Lugares apagados.");
+      CPOS_LOGI("csi", "lugares apagados");
+    }
     draw();
     return;
   }
@@ -648,6 +876,39 @@ void handleKey(char key) {
 #else
   detector.reset();
 #endif
+  draw();
+}
+
+bool wantsTextInput() { return learn == Learn::Naming; }
+
+bool capturesKeys() { return learn != Learn::Off; }
+
+void processKeys(const Keyboard_Class::KeysState& keys) {
+  if (learn == Learn::Naming) {
+    if (keys.del) {
+      if (placeNameLength > 0) {
+        placeName[--placeNameLength] = '\0';
+      } else {
+        learn = Learn::Off;
+      }
+    } else if (keys.enter) {
+      if (placeNameLength > 0) {
+        learn = Learn::Countdown;
+        learnStarted = millis();
+      }
+    } else {
+      for (char key : keys.word) {
+        if (placeNameLength >= CsiPlaces::NAME_CAPACITY) break;
+        if (key < ' ' || key > '~' || key == ';' || key == ',') continue;
+        placeName[placeNameLength++] = key;
+        placeName[placeNameLength] = '\0';
+      }
+    }
+  } else if (keys.del) {
+    learn = Learn::Off;
+    setPlacesMessage("Aprendizagem cancelada.");
+    view = View::Places;
+  }
   draw();
 }
 
@@ -662,6 +923,7 @@ void update() {
     return;
   }
   const uint32_t now = millis();
+  updateLearning(now);
   if (static_cast<uint32_t>(now - lastDraw) >= drawInterval()) {
     refreshAccessPoint(false, now);
   }
@@ -683,6 +945,7 @@ void update() {
     rssiTracker.add(sampleRssi, !detector.calibrated());
     trackPresence(now);
     updateZone();
+    onProfileSample(detector.current());
   } else {
     decayRate(now);
   }

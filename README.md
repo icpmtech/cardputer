@@ -32,12 +32,13 @@ Na variante **Lite experimental**, existe tambem a app **Wi-Fi CSI** (tecla `8`)
 Depois de ligar a uma rede autorizada pela app Sabemos, volte ao launcher e abra
 Wi-Fi CSI. Deixe o espaco quieto durante a calibracao; `C` reinicia-a e
 Backspace regressa ao menu. O ecra mostra o SSID ligado, RSSI em dBm e canal;
-nao guarda esses dados. `R` reinicia o CSI ou volta a tentar quando indisponivel.
+so os lugares aprendidos (`L`) sao guardados, em `/csi-lugares.txt` no microSD,
+com o BSSID do router e o perfil medio do sinal. `R` reinicia o CSI ou volta a tentar quando indisponivel.
 Se nao chegarem amostras, gere algum trafego na rede autorizada. Uma mudanca
 de ponto de acesso ou canal reinicia a calibracao. A app compara a forma do sinal recebido do ponto
 de acesso com uma referencia, nao identifica objetos ou pessoas e nao e um
 sensor de presenca fiavel. Precisa de amostras CSI suficientes, pode falhar ou
-dar falsos alertas e ainda nao foi validada no Cardputer fisico. Nao use para
+dar falsos alertas; foi testada num Cardputer ADV real (capitulo 19). Nao use para
 seguranca. Consulte o [capitulo de conectividade](docs/capitulos/13-perifericos-externos/README.md).
 O desenho em forma de radar e ilustrativo: nao mostra a posicao nem identifica
 objetos.
@@ -109,7 +110,7 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
 | [17](docs/capitulos/17-instalar-apps-microsd/README.md) | Instalacao experimental no Lite | Firmware de aplicacao e recuperacao |
 | [18](docs/capitulos/18-mercado-financeiro/README.md) | Mercado financeiro (experimental) | Pesquisar cotacoes, ler o grafico e a cache no microSD |
-| [19](docs/capitulos/19-wifi-csi/README.md) | Wi-Fi CSI | Detetar movimento e estimar a zona da pessoa em relacao ao router |
+| [19](docs/capitulos/19-wifi-csi/README.md) | Wi-Fi CSI | Detetar movimento, estimar a zona e aprender lugares da casa |
 | [20](docs/capitulos/20-espelho-depuracao/README.md) | Espelho de depuracao e emulador | Ver ecra e registos do aparelho real no PC |
 | [21](docs/capitulos/21-som-alertas-redes/README.md) | Som, alertas e redes cifradas | Sons configuraveis, alertas de preco e cofre Wi-Fi AES-GCM |
 | [22](docs/capitulos/22-galeria-ecras/README.md) | Galeria de ecras | Capturas numeradas de todas as apps |
