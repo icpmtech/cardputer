@@ -60,6 +60,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da app Apps.' }
 & $appStoreTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da app Apps.' }
 
+$tempoTest = Join-Path $build 'tempo_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'tempo_test.cpp') -o $tempoTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da app Tempo.' }
+& $tempoTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da app Tempo.' }
+
 $vaultTest = Join-Path $build 'wifi_vault_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'wifi_vault_test.cpp') -o $vaultTest

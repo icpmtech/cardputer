@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include "../tempo_fixtures.h"
 
 constexpr int HTTP_CODE_OK = 200;
 enum followRedirects_t {
@@ -240,8 +241,17 @@ inline const CannedResponse& pickFirmware(const std::string& lowerUrl) {
   return SMALL;
 }
 
+// Respostas reais do IPMA (tests/host/tempo_fixtures.h): a mesma previsao
+// para todos os locais e a lista completa de avisos.
+inline const CannedResponse IPMA_PREVISAO{200, IPMA_PREVISAO_LISBOA};
+inline const CannedResponse IPMA_AVISOS_RESPONSE{200, IPMA_AVISOS};
+
 inline const CannedResponse& pickResponse(const std::string& url) {
   const std::string lowerUrl = toLower(url);
+  if (lowerUrl.find("api.ipma.pt/open-data/forecast/meteorology/cities/daily/") != std::string::npos)
+    return IPMA_PREVISAO;
+  if (lowerUrl.find("api.ipma.pt/open-data/forecast/warnings/warnings_www.json") != std::string::npos)
+    return IPMA_AVISOS_RESPONSE;
   if (lowerUrl.find("m5burner-api.m5stack.com/api/firmware") != std::string::npos)
     return M5BURNER_CATALOG;
   if (lowerUrl.find("m5burner-cdn.m5stack.com/firmware/") != std::string::npos)

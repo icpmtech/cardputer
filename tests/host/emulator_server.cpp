@@ -114,6 +114,7 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::Market: return "Market";
     case Screen::SubGhz: return "SubGhz";
     case Screen::Apps: return "Apps";
+    case Screen::Tempo: return "Tempo";
   }
   return "Unknown";
 }

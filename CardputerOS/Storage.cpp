@@ -183,7 +183,7 @@ void drawExplorer() {
     display.print("Nao pode ser desfeito.");
     return;
   }
-  frame("MICROSD", "ENTER abrir N pasta D apagar R");
+  frame("MICROSD", "ENTER abrir  N pasta  D apagar");
   display.setCursor(3, 21);
   display.print(displayName(explorerPath, 38));
   const size_t first = (selectedExplorerEntry / 7) * 7;

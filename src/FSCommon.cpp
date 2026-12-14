@@ -375,7 +375,12 @@ void fsInit()
         // Erase the whole partition and let the auto-format start from blank flash.
         const esp_partition_t *partition =
             esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
-        if (partition && esp_partition_erase_range(partition, 0, partition->size) == ESP_OK && FSBegin()) {
+        esp_err_t erased = partition ? esp_partition_erase_range(partition, 0, partition->size) : ESP_ERR_NOT_FOUND;
+        uint32_t firstWord = 0;
+        if (partition) esp_partition_read(partition, 0, &firstWord, sizeof(firstWord));
+        LOG_WARN("Filesystem erase at 0x%x: %s (first word 0x%08x)", partition ? partition->address : 0,
+                 esp_err_to_name(erased), firstWord);
+        if (erased == ESP_OK && FSBegin()) {
             LOG_WARN("Filesystem erased and formatted (settings reset)");
         } else {
             LOG_ERROR("Filesystem still unavailable after erase");

@@ -10,47 +10,48 @@ struct AppEntry {
   const char* name;
   Screen screen;
   char shortcut;
+  // Tecla enviada a app depois de abrir (atalhos para uma vista: Ouvir e
+  // Raposa abrem a Sub-GHz ja na Sintonia). 0 = nenhuma.
+  char launchKey;
 };
 constexpr AppEntry APPS[] = {
-  {"Biblioteca", Screen::Library, '1'},
-  {"Sensores", Screen::Sensors, '2'},
-  {"Sobre", Screen::About, '3'},
-  {"Teclado", Screen::KeyboardTest, '4'},
-  {"Sabemos", Screen::Sabemos, '5'},
+  {"Biblioteca", Screen::Library, '1', 0},
+  {"Sensores", Screen::Sensors, '2', 0},
+  {"Sobre", Screen::About, '3', 0},
+  {"Teclado", Screen::KeyboardTest, '4', 0},
+  {"Sabemos", Screen::Sabemos, '5', 0},
 #ifndef CARDPUTER_OS_NO_MESH
-  {"Meshtastic", Screen::Meshtastic, '6'},
-  {"microSD", Screen::Explorer, '7'},
-  {"Definicoes", Screen::Settings, '8'},
-#ifdef CARDPUTER_MARKET_EXPERIMENTAL
-  {"Mercado", Screen::Market, 'm'},
-#endif
-#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  {"Sub-GHz", Screen::SubGhz, 'r'},
-#endif
-#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  {"Apps", Screen::Apps, 'a'},
-#endif
+  {"Meshtastic", Screen::Meshtastic, '6', 0},
+  {"microSD", Screen::Explorer, '7', 0},
+  {"Definicoes", Screen::Settings, '8', 0},
 #else
-  {"microSD", Screen::Explorer, '6'},
-  {"Definicoes", Screen::Settings, '7'},
-#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
-  {"Wi-Fi CSI", Screen::WifiCsi, '8'},
+  {"microSD", Screen::Explorer, '6', 0},
+  {"Definicoes", Screen::Settings, '7', 0},
+#endif
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  {"Mercado", Screen::Market, 'm', 0},
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  {"Tempo", Screen::Tempo, 't', 0},
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
-  {"GPS", Screen::Gps, '9'},
+  {"GPS", Screen::Gps, 'g', 0},
 #endif
-#ifdef CARDPUTER_MARKET_EXPERIMENTAL
-  {"Mercado", Screen::Market, 'm'},
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  {"Wi-Fi CSI", Screen::WifiCsi, 'c', 0},
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  {"Sub-GHz", Screen::SubGhz, 'r'},
+  {"Sub-GHz", Screen::SubGhz, 'r', 0},
+  {"Ouvir", Screen::SubGhz, 'o', 'o'},
+  {"Raposa", Screen::SubGhz, 'x', 'c'},
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  {"Apps", Screen::Apps, 'a'},
-#endif
+  {"Apps", Screen::Apps, 'a', 0},
 #endif
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
+constexpr int PAGE_SIZE = 6;
+constexpr int PAGE_COUNT = (APP_COUNT + PAGE_SIZE - 1) / PAGE_SIZE;
 
 int menuItem = 0;
 }
@@ -104,6 +105,23 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawCircle(x + 8, y + 7, 6, color);
     display.fillRect(x + 7, y + 1, 2, 13, color);
     display.fillRect(x + 2, y + 6, 12, 2, color);
+  } else if (APPS[appIndex].launchKey == 'o') {
+    // Altifalante com ondas (Ouvir FM/AM).
+    display.fillRect(x + 1, y + 5, 4, 6, color);
+    display.drawLine(x + 5, y + 5, x + 9, y + 1, color);
+    display.drawLine(x + 5, y + 10, x + 9, y + 14, color);
+    display.drawLine(x + 9, y + 1, x + 9, y + 14, color);
+    display.drawLine(x + 12, y + 5, x + 12, y + 10, color);
+    display.drawLine(x + 15, y + 3, x + 15, y + 12, color);
+  } else if (APPS[appIndex].launchKey == 'c') {
+    // Alvo (caca a raposa).
+    display.drawCircle(x + 8, y + 8, 7, color);
+    display.drawCircle(x + 8, y + 8, 4, color);
+    display.fillRect(x + 7, y + 7, 3, 3, color);
+  } else if (APPS[appIndex].screen == Screen::Tempo) {
+    // Sol atras de uma nuvem.
+    display.drawCircle(x + 10, y + 5, 4, color);
+    display.fillRoundRect(x + 1, y + 8, 13, 6, 3, color);
   } else if (APPS[appIndex].screen == Screen::SubGhz) {
     // Antena com ondas.
     display.fillRect(x + 7, y + 6, 2, 9, color);
@@ -133,7 +151,7 @@ void drawMenu() {
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 23);
-  display.printf("Aplicacoes  %d/2  |  Q/E pagina", menuItem / 6 + 1);
+  display.printf("Aplicacoes  %d/%d  |  Q/E pagina", menuItem / PAGE_SIZE + 1, PAGE_COUNT);
   const int first = (menuItem / 6) * 6;
   for (int i = first; i < APP_COUNT && i < first + 6; ++i) {
     const int position = i - first;
@@ -154,25 +172,12 @@ void drawMenu() {
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 104);
-#if defined(CARDPUTER_MARKET_EXPERIMENTAL) && defined(CARDPUTER_SUBGHZ_EXPERIMENTAL) && \
-    !defined(CARDPUTER_OS_NO_MESH)
-  display.print("1-8, M, R: acesso rapido");
-#elif defined(CARDPUTER_MARKET_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
-  display.print("1-8, M: acesso rapido");
-#elif defined(CARDPUTER_MARKET_EXPERIMENTAL) && defined(CARDPUTER_SUBGHZ_EXPERIMENTAL)
-  display.print("1-9, M, R: acesso rapido");
-#elif defined(CARDPUTER_MARKET_EXPERIMENTAL)
-  display.print("1-9, M: acesso rapido");
-#elif defined(CARDPUTER_GPS_EXPERIMENTAL)
-  display.print("1-9: acesso rapido");
-#elif defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) || !defined(CARDPUTER_OS_NO_MESH)
-  display.print("1-8: acesso rapido");
-#else
-  display.print("1-7: acesso rapido");
-#endif
+  display.print("Numero/letra: acesso rapido");
 }
 
 Screen selectedScreen() { return APPS[menuItem].screen; }
+
+char selectedLaunchKey() { return APPS[menuItem].launchKey; }
 
 void handleDirection(Direction direction) {
   const int first = (menuItem / 6) * 6;
@@ -208,7 +213,8 @@ bool handleKey(char key) {
     }
   }
   if (key == 'q' || key == 'e') {
-    menuItem = menuItem < 6 ? 6 : 0;
+    int page = menuItem / PAGE_SIZE + (key == 'e' ? 1 : PAGE_COUNT - 1);
+    menuItem = (page % PAGE_COUNT) * PAGE_SIZE;
   } else {
     return false;
   }

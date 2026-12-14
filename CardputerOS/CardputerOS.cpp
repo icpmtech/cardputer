@@ -26,6 +26,9 @@
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
 #include "SubGhz.h"
 #endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+#include "Tempo.h"
+#endif
 #ifdef CARDPUTER_DEBUG_MIRROR
 #include "DebugMirror.h"
 #define CPOS_STAGE(n) (cpos_stage = (n))
@@ -136,7 +139,14 @@ void handleEnter() {
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
     } else if (screen == Screen::SubGhz) {
+      // Ouvir e Raposa: atalhos do menu que entram ja na Sintonia.
+      const char launchKey = Launcher::selectedLaunchKey();
       SubGhz::open();
+      if (launchKey) SubGhz::handleKey(launchKey);
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+    } else if (screen == Screen::Tempo) {
+      Tempo::open();
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
     } else if (screen == Screen::Apps) {
@@ -158,6 +168,10 @@ void handleEnter() {
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   } else if (screen == Screen::SubGhz) {
     SubGhz::handleEnter();
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  } else if (screen == Screen::Tempo) {
+    Tempo::handleEnter();
 #endif
   }
 }
@@ -189,6 +203,10 @@ void handleKey(char key) {
   } else if (screen == Screen::SubGhz) {
     SubGhz::handleKey(key);
 #endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  } else if (screen == Screen::Tempo) {
+    Tempo::handleKey(key);
+#endif
   }
 }
 
@@ -217,6 +235,13 @@ void handleBack() {
   } else if (screen == Screen::SubGhz) {
     SubGhz::close();
     showMenu();
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  } else if (screen == Screen::Tempo) {
+    if (!Tempo::handleBack()) {
+      Tempo::close();
+      showMenu();
+    }
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::FirmwareInstall) {
@@ -251,6 +276,10 @@ void handleDirection(Direction direction) {
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   } else if (screen == Screen::SubGhz) {
     SubGhz::handleDirection(direction);
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  } else if (screen == Screen::Tempo) {
+    Tempo::handleDirection(direction);
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::Apps) {
@@ -424,6 +453,9 @@ void loop() {
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz) SubGhz::update();
+#endif
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+  if (currentScreen() == Screen::Tempo) Tempo::update();
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   FirmwareInstall::update();

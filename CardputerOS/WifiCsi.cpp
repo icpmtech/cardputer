@@ -3,6 +3,7 @@
 #include "CsiSignal.h"
 #include "Ui.h"
 #include "DebugLog.h"
+#include "Sabemos.h"
 #include <M5Cardputer.h>
 #include <cmath>
 #include <cstdio>
@@ -25,6 +26,9 @@ constexpr uint32_t STALE_MS = 3000;
 constexpr uint32_t DRAW_MS = 500;
 CsiSignal::Detector detector;
 bool running = false;
+// A espera da rede guardada (Sabemos::autoConnectSaved), ate 20 s.
+bool waitingWifi = false;
+uint32_t waitStarted = 0;
 bool connected = false;
 bool apInfoAvailable = false;
 bool receivedSample = false;
@@ -775,6 +779,16 @@ void open() {
     draw();
     return;
   }
+  if (WiFi.status() != WL_CONNECTED) {
+    // Liga a rede guardada; update() volta a abrir quando ligar.
+    Sabemos::autoConnectSaved();
+    waitingWifi = true;
+    waitStarted = millis();
+    std::snprintf(errorText, sizeof(errorText), "A ligar a rede guardada...");
+    draw();
+    return;
+  }
+  waitingWifi = false;
   if (!refreshAccessPoint(true, millis())) {
     std::snprintf(errorText, sizeof(errorText), connected
       ? "Nao foi possivel consultar a rede."
@@ -822,6 +836,7 @@ void open() {
 
 void close() {
   learn = Learn::Off;
+  waitingWifi = false;
 #ifdef ARDUINO
   if (csiEnabled || callbackRegistered || powerSaveChanged) release();
 #endif
@@ -914,6 +929,16 @@ void processKeys(const Keyboard_Class::KeysState& keys) {
 
 void update() {
 #ifdef ARDUINO
+  if (waitingWifi) {
+    if (WiFi.status() == WL_CONNECTED) {
+      open();
+    } else if (static_cast<uint32_t>(millis() - waitStarted) >= 20000) {
+      waitingWifi = false;
+      std::snprintf(errorText, sizeof(errorText), "Sem Wi-Fi. Guarde uma rede (W). R: repetir");
+      draw();
+    }
+    return;
+  }
   if (!running) return;
   if (WiFi.status() != WL_CONNECTED) {
     connected = apInfoAvailable = false;

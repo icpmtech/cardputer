@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <vector>
@@ -50,6 +51,15 @@ class Preferences {
     testPreferenceBytes()[prefix_ + key].assign(bytes, bytes + length);
     return length;
   }
+  uint32_t getUInt(const char* key, uint32_t defaultValue = 0) {
+    uint32_t value = defaultValue;
+    auto it = testPreferenceBytes().find(prefix_ + key);
+    if (it != testPreferenceBytes().end() && it->second.size() == sizeof(value)) {
+      std::memcpy(&value, it->second.data(), sizeof(value));
+    }
+    return value;
+  }
+  size_t putUInt(const char* key, uint32_t value) { return putBytes(key, &value, sizeof(value)); }
   bool remove(const char* key) { return testPreferenceBytes().erase(prefix_ + key) > 0; }
 
  private:

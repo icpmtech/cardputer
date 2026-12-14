@@ -3,7 +3,11 @@ param(
     # cardputer-adv-debug: o mesmo firmware com o espelho de depuracao.
     [ValidateSet('cardputer-adv', 'cardputer-adv-debug')][string]$Environment = 'cardputer-adv',
     # Com uma porta (ex.: COM7), grava no aparelho no fim da compilacao.
-    [string]$UploadPort = ''
+    [string]$UploadPort = '',
+    # Grava tambem o bootloader de recuperacao (app Apps). DESLIGADO: com ele,
+    # o firmware deixa de esperar pelo fim das gravacoes na flash (LittleFS
+    # do Meshtastic nao formata, NVS e ota_1 corrompem). Ver bootloader/.
+    [switch]$RecoveryBootloader
 )
 
 # No Windows, a linha de comando que o g++ passa ao cc1plus excede 32767
@@ -48,7 +52,7 @@ try {
             $ErrorActionPreference = $previousPreference
         }
         if ($LASTEXITCODE -ne 0) { throw "Falha na compilacao: codigo $LASTEXITCODE" }
-        if ($UploadPort) {
+        if ($UploadPort -and $RecoveryBootloader) {
             # App "Apps": o instalador so grava apps externas com o bootloader
             # de recuperacao (ligar ou RST volta sempre ao CardputerOS em
             # ota_0). O pio grava o bootloader normal; este substitui-o.
