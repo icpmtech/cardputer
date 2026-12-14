@@ -36,16 +36,22 @@
 #include "../../CardputerOS/Navigation.h"
 #include "../../CardputerOS/Sabemos.h"
 #include "../../CardputerOS/Sensors.h"
+#include "../../CardputerOS/SensorApps.h"
 #include "../../CardputerOS/Cc1101.h"
 #include "../../CardputerOS/SubGhz.h"
 #include "../../CardputerOS/AppStore.h"
 #include "../../CardputerOS/FirmwareInstall.h"
+#include "../../CardputerOS/Tempo.h"
 #ifdef EMULATOR_MESH
 #include "../../CardputerOS/MeshUi.h"
+#include "../../CardputerOS/Market.h"
+#include "../../CardputerOS/WifiCsi.h"
+#include "../../CardputerOS/Gps.h"
 #include "MeshtasticSim.h"
 #else
 #include "../../CardputerOS/Market.h"
 #include "../../CardputerOS/WifiCsi.h"
+#include "../../CardputerOS/Gps.h"
 #include <esp_wifi.h>
 #endif
 #include <M5Cardputer.h>
@@ -115,6 +121,10 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::SubGhz: return "SubGhz";
     case Screen::Apps: return "Apps";
     case Screen::Tempo: return "Tempo";
+    case Screen::Level: return "Level";
+    case Screen::SoundMeter: return "SoundMeter";
+    case Screen::Battery: return "Battery";
+    case Screen::Ultrasonic: return "Ultrasonic";
   }
   return "Unknown";
 }
@@ -223,11 +233,16 @@ void tick(uint32_t ms) {
 #ifdef EMULATOR_MESH
   testMillis += ms;
   CardputerOS::Sensors::updateSensors();
+  CardputerOS::SensorApps::background();
+  CardputerOS::SensorApps::update();
   CardputerOS::Sabemos::updateSabemos();
   CardputerOS::MeshUi::update();
-  if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz) {
-    CardputerOS::SubGhz::update();
-  }
+  const CardputerOS::Screen screen = CardputerOS::currentScreen();
+  if (screen == CardputerOS::Screen::SubGhz) CardputerOS::SubGhz::update();
+  if (screen == CardputerOS::Screen::Market) CardputerOS::Market::update();
+  if (screen == CardputerOS::Screen::WifiCsi) CardputerOS::WifiCsi::update();
+  if (screen == CardputerOS::Screen::Gps) CardputerOS::Gps::update();
+  if (screen == CardputerOS::Screen::Tempo) CardputerOS::Tempo::update();
   CardputerOS::FirmwareInstall::update();
   CardputerOS::AppStore::update();
 #else
@@ -242,12 +257,20 @@ void tick(uint32_t ms) {
   }
   testMillis += ms;
   CardputerOS::Sensors::updateSensors();
+  CardputerOS::SensorApps::background();
+  CardputerOS::SensorApps::update();
   CardputerOS::Sabemos::updateSabemos();
   if (CardputerOS::currentScreen() == CardputerOS::Screen::Market) {
     CardputerOS::Market::update();
   }
   if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz) {
     CardputerOS::SubGhz::update();
+  }
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::Tempo) {
+    CardputerOS::Tempo::update();
+  }
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::Gps) {
+    CardputerOS::Gps::update();
   }
   // Instalador e app Apps (descargas, gravacao), como no loop() real.
   CardputerOS::FirmwareInstall::update();

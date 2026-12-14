@@ -21,5 +21,11 @@ void update();
 // sem Meshtastic, pedido daqui; o arranque seguinte volta ao normal.
 bool takeInstallerBoot();  // chamar uma vez no arranque
 bool installerMode();
+// App a abrir no arranque em modo instalador (Apps ou Tempo).
+Screen bootTarget();
+// Reinicia sem Meshtastic e abre "target" (tambem usado pela app Tempo).
+void restartWithoutMesh(Screen target);
+// Sai do modo instalador: reinicia com Meshtastic.
+void leaveInstallerMode();
 }
 }

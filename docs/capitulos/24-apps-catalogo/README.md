@@ -181,7 +181,40 @@ Um reinicio **por software** (o `ESP.restart()` do instalador) segue o
 arranca o CardputerOS. O instalador so grava se o bootloader em 0x0 tiver o
 SHA-256 esperado
 ([RecoveryFingerprint.generated.h](../../../CardputerOS/RecoveryFingerprint.generated.h));
-`scripts/Build-CardputerAdv.ps1 -UploadPort COMx` grava-o depois do firmware.
+`scripts/Build-CardputerAdv.ps1 -UploadPort COMx -RecoveryBootloader` grava-o
+depois do firmware.
+
+### Aviso: o bootloader de recuperacao esta desligado
+
+No aparelho, este bootloader mostrou um defeito grave: com ele em 0x0, o
+firmware **deixa de esperar pelo fim das gravacoes na flash**. O registo
+mostrava:
+
+```text
+E esp_littlefs: Corrupted dir pair at {0x0, 0x1}
+E esp_littlefs: Failed to format filesystem
+```
+
+e as definicoes do Meshtastic nunca ficavam guardadas. Como se chegou a
+causa, passo a passo (um bom exemplo de depuracao):
+
+1. **Ler a flash por fora.** `esptool read_flash 0x670000 0x3000` mostrou um
+   superbloco LittleFS valido, escrito pelo proprio firmware.
+2. **Montar a imagem no PC** com `littlefs-python`: montou sem erros. Os
+   dados estavam bem; era o firmware que os lia mal.
+3. **Trocar so o bootloader.** Com o bootloader normal do Arduino em 0x0, o
+   mesmo firmware montou o LittleFS a primeira. Com o de recuperacao voltou
+   a falhar, tanto por RST como por `ESP.restart()`.
+4. **Medir.** Escrever 512 bytes e ler logo a seguir devolvia `ff ff ff ff`,
+   e apagar 1,5 MB "terminava" em 0,6 s (o chip demora segundos). O
+   controlador da flash dava as operacoes por acabadas antes de o chip
+   acabar.
+
+Por isso `-RecoveryBootloader` e opcional e vem desligado, e o instalador
+recusa gravar sem ele ("Falta o bootloader de recuperacao."). O catalogo, as
+descargas para o microSD e a verificacao das imagens continuam a funcionar.
+Corrigir este bootloader (por exemplo, compila-lo com as mesmas opcoes do
+bootloader do Arduino) fica como exercicio avancado.
 
 ## 7. Cuidados
 

@@ -35,19 +35,33 @@ constexpr AppEntry APPS[] = {
   {"Tempo", Screen::Tempo, 't', 0},
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
+#ifdef CARDPUTER_OS_NO_MESH
+  {"GPS", Screen::Gps, '9', 0},
+#else
   {"GPS", Screen::Gps, 'g', 0},
 #endif
+#endif
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+#ifdef CARDPUTER_OS_NO_MESH
+  {"Wi-Fi CSI", Screen::WifiCsi, '8', 0},
+#else
   {"Wi-Fi CSI", Screen::WifiCsi, 'c', 0},
+#endif
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   {"Sub-GHz", Screen::SubGhz, 'r', 0},
   {"Ouvir", Screen::SubGhz, 'o', 'o'},
   {"Raposa", Screen::SubGhz, 'x', 'c'},
+  {"Radioamador", Screen::SubGhz, 'h', 'l'},
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   {"Apps", Screen::Apps, 'a', 0},
 #endif
+  // Uma app por sensor (a app Sensores fica como vista geral).
+  {"Nivel", Screen::Level, 'n', 0},
+  {"Som", Screen::SoundMeter, 's', 0},
+  {"Bateria", Screen::Battery, 'b', 0},
+  {"Ultrassom", Screen::Ultrasonic, 'u', 0},
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 constexpr int PAGE_SIZE = 6;
@@ -118,10 +132,22 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawCircle(x + 8, y + 8, 7, color);
     display.drawCircle(x + 8, y + 8, 4, color);
     display.fillRect(x + 7, y + 7, 3, 3, color);
+  } else if (APPS[appIndex].launchKey == 'l') {
+    // Radio portatil (antena, corpo e grelha do altifalante).
+    display.fillRect(x + 4, y, 2, 6, color);
+    display.fillRoundRect(x + 3, y + 5, 10, 11, 2, color);
+    display.fillRect(x + 5, y + 7, 6, 3, background);
+    display.fillRect(x + 5, y + 11, 6, 1, background);
+    display.fillRect(x + 5, y + 13, 6, 1, background);
   } else if (APPS[appIndex].screen == Screen::Tempo) {
     // Sol atras de uma nuvem.
-    display.drawCircle(x + 10, y + 5, 4, color);
-    display.fillRoundRect(x + 1, y + 8, 13, 6, 3, color);
+    display.drawCircle(x + 5, y + 5, 3, color);
+    display.drawLine(x + 5, y, x + 5, y + 1, color);
+    display.drawLine(x, y + 5, x + 1, y + 5, color);
+    display.drawLine(x + 1, y + 1, x + 2, y + 2, color);
+    display.drawLine(x + 9, y + 1, x + 8, y + 2, color);
+    display.fillRoundRect(x + 4, y + 8, 12, 6, 3, color);
+    display.fillRoundRect(x + 7, y + 5, 6, 5, 2, color);
   } else if (APPS[appIndex].screen == Screen::SubGhz) {
     // Antena com ondas.
     display.fillRect(x + 7, y + 6, 2, 9, color);
@@ -134,6 +160,31 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.fillRect(x + 7, y + 1, 2, 8, color);
     display.drawLine(x + 4, y + 6, x + 8, y + 10, color);
     display.drawLine(x + 11, y + 6, x + 7, y + 10, color);
+  } else if (APPS[appIndex].screen == Screen::Level) {
+    // Nivel de bolha: tubo com bolha ao centro.
+    display.drawRect(x + 1, y + 5, 15, 7, color);
+    display.fillRoundRect(x + 6, y + 6, 5, 5, 2, color);
+    display.drawLine(x + 5, y + 3, x + 5, y + 13, color);
+    display.drawLine(x + 11, y + 3, x + 11, y + 13, color);
+  } else if (APPS[appIndex].screen == Screen::SoundMeter) {
+    // Microfone.
+    display.fillRoundRect(x + 5, y + 1, 6, 9, 3, color);
+    display.drawLine(x + 3, y + 7, x + 3, y + 9, color);
+    display.drawLine(x + 13, y + 7, x + 13, y + 9, color);
+    display.drawLine(x + 3, y + 10, x + 7, y + 12, color);
+    display.drawLine(x + 13, y + 10, x + 9, y + 12, color);
+    display.fillRect(x + 7, y + 12, 2, 3, color);
+    display.fillRect(x + 4, y + 14, 8, 1, color);
+  } else if (APPS[appIndex].screen == Screen::Battery) {
+    display.drawRect(x + 1, y + 4, 13, 8, color);
+    display.fillRect(x + 14, y + 6, 2, 4, color);
+    display.fillRect(x + 3, y + 6, 6, 4, color);
+  } else if (APPS[appIndex].screen == Screen::Ultrasonic) {
+    // Dois transdutores (os "olhos" do Ranger) e ondas.
+    display.drawCircle(x + 4, y + 8, 3, color);
+    display.drawCircle(x + 12, y + 8, 3, color);
+    display.drawLine(x + 2, y + 2, x + 14, y + 2, color);
+    display.drawLine(x + 4, y + 14, x + 12, y + 14, color);
   } else if (APPS[appIndex].screen == Screen::Market) {
     display.fillRect(x + 2, y + 9, 3, 5, color);
     display.fillRect(x + 7, y + 5, 3, 9, color);

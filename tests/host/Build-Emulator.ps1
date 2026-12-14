@@ -18,9 +18,9 @@ $build = Join-Path $root '.pio\host-tests'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
+             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
              'FirmwareInstall', 'CsiSignal', 'CsiPlaces', 'WifiCsi', 'WifiDiagnostics', 'Gps',
-             'Cc1101', 'SubGhz', 'FirmwareImage', 'AppCatalog', 'AppStore', 'TempoIpma', 'Tempo') |
+             'Cc1101', 'SubGhz', 'RadioChannels', 'FirmwareImage', 'AppCatalog', 'AppStore', 'TempoIpma', 'Tempo') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache', 'MarketAlerts') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
@@ -30,8 +30,8 @@ $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlu
 if ($Variant -eq 'mesh') {
     $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_mesh.exe' }
     $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-                     'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi',
-                     'WifiDiagnostics', 'Market', 'Cc1101', 'SubGhz',
+                     'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi',
+                     'WifiDiagnostics', 'Market', 'Cc1101', 'SubGhz', 'RadioChannels',
                      'FirmwareInstall', 'FirmwareImage', 'AppCatalog', 'AppStore',
                      'CsiSignal', 'CsiPlaces', 'WifiCsi', 'Gps', 'TempoIpma', 'Tempo') |
         ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }

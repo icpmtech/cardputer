@@ -130,6 +130,8 @@ void Reader::value(const char* text, bool isString) {
     if (isString && std::strcmp(key_, "name") == 0) copy(entry_.name, sizeof(entry_.name), text);
     else if (isString && std::strcmp(key_, "author") == 0)
       copy(entry_.author, sizeof(entry_.author), text);
+    else if (isString && std::strcmp(key_, "cover") == 0)
+      copy(entry_.cover, sizeof(entry_.cover), text);
     else if (isString && std::strcmp(key_, "category") == 0)
       copy(entryCategory_, sizeof(entryCategory_), text);
     else if (!isString && std::strcmp(key_, "download") == 0)

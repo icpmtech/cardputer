@@ -26,9 +26,11 @@ constexpr uint32_t STALE_MS = 3000;
 constexpr uint32_t DRAW_MS = 500;
 CsiSignal::Detector detector;
 bool running = false;
+#ifdef ARDUINO
 // A espera da rede guardada (Sabemos::autoConnectSaved), ate 20 s.
 bool waitingWifi = false;
 uint32_t waitStarted = 0;
+#endif
 bool connected = false;
 bool apInfoAvailable = false;
 bool receivedSample = false;
@@ -836,8 +838,8 @@ void open() {
 
 void close() {
   learn = Learn::Off;
-  waitingWifi = false;
 #ifdef ARDUINO
+  waitingWifi = false;
   if (csiEnabled || callbackRegistered || powerSaveChanged) release();
 #endif
 }
@@ -934,7 +936,7 @@ void update() {
       open();
     } else if (static_cast<uint32_t>(millis() - waitStarted) >= 20000) {
       waitingWifi = false;
-      std::snprintf(errorText, sizeof(errorText), "Sem Wi-Fi. Guarde uma rede (W). R: repetir");
+      std::snprintf(errorText, sizeof(errorText), "Sem Wi-Fi: a rede guardada nao ligou.");
       draw();
     }
     return;

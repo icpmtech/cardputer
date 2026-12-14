@@ -8,6 +8,7 @@
 #include "../../CardputerOS/Sabemos.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"
+#include "../../CardputerOS/SensorApps.cpp"
 #include "../../CardputerOS/Storage.cpp"
 #include "../../CardputerOS/Settings.cpp"
 #include "../../CardputerOS/CsiSignal.cpp"

@@ -6,12 +6,22 @@
 #include "../../CardputerOS/CsiPlaces.cpp"
 #include "../../CardputerOS/WifiCsi.cpp"
 
+// Sem Wi-Fi, a app pede a ligacao a rede guardada (Sabemos).
+namespace CardputerOS {
+namespace Sabemos {
+int autoConnectCalls = 0;
+void autoConnectSaved() { ++autoConnectCalls; }
+}  // namespace Sabemos
+}  // namespace CardputerOS
+
 int main() {
   using namespace CardputerOS::WifiCsi;
   wifiStatus = 0;
   open();
   assert(!running);
+  assert(CardputerOS::Sabemos::autoConnectCalls == 1);
   assert(M5Cardputer.Display.lines[21].find("desligado") != std::string::npos);
+  assert(M5Cardputer.Display.lines[49].find("A ligar a rede guardada") != std::string::npos);
 
   wifiStatus = WL_CONNECTED;
   std::memcpy(fakeAp.ssid, "RedeTeste", 10);

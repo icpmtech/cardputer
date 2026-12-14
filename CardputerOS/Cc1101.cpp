@@ -218,10 +218,11 @@ bool setDemod(Demod mode) {
     radio->standby();
     // Taxa de dados alta: no modo assincrono o fatiador segue o audio.
     radio->setBitRate(38.4f);
-    if (mode == Demod::Fm) {
+    if (mode == Demod::Fm || mode == Demod::FmWide) {
       radio->setOOK(false);
-      radio->setFrequencyDeviation(2.5f);
-      radio->setRxBandwidth(58.0f);
+      const bool wide = mode == Demod::FmWide;
+      radio->setFrequencyDeviation(wide ? 5.0f : 2.5f);
+      radio->setRxBandwidth(wide ? 102.0f : 58.0f);
     } else {
       radio->setOOK(true);
       radio->setRxBandwidth(static_cast<float>(BANDWIDTHS[bandwidth].khz));

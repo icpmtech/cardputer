@@ -3,6 +3,7 @@
 #include "Ui.h"
 #include "Storage.h"
 #include "Sensors.h"
+#include "SensorApps.h"
 #include "KeyboardTest.h"
 #include "Sabemos.h"
 #ifndef CARDPUTER_OS_NO_MESH
@@ -99,6 +100,8 @@ void handleEnter() {
     } else if (screen == Screen::Sensors) {
       Ui::frame("SENSORES", "BACKSPACE: menu");
       Sensors::updateSensors(true);
+    } else if (SensorApps::owns(screen)) {
+      SensorApps::open(screen);
     } else if (screen == Screen::KeyboardTest) {
       KeyboardTest::clearKeyboardText();
       KeyboardTest::drawKeyboardTest();
@@ -185,6 +188,8 @@ void handleKey(char key) {
     Storage::handleKey(key);
   } else if (screen == Screen::Settings) {
     Settings::handleKey(key);
+  } else if (SensorApps::owns(screen)) {
+    SensorApps::handleKey(key);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   } else if (screen == Screen::WifiCsi) {
     WifiCsi::handleKey(key);
@@ -211,7 +216,10 @@ void handleKey(char key) {
 }
 
 void handleBack() {
-  if (screen == Screen::Sabemos) {
+  if (SensorApps::owns(screen)) {
+    SensorApps::close();
+    showMenu();
+  } else if (screen == Screen::Sabemos) {
     Sabemos::handleSabemosBack();
 #ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
@@ -233,8 +241,10 @@ void handleBack() {
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   } else if (screen == Screen::SubGhz) {
-    SubGhz::close();
-    showMenu();
+    if (!SubGhz::handleBack()) {
+      SubGhz::close();
+      showMenu();
+    }
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
   } else if (screen == Screen::Tempo) {
@@ -319,6 +329,9 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
   textInput = textInput || (screen == Screen::Meshtastic && MeshUi::wantsTextInput());
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  textInput = textInput || (screen == Screen::SubGhz && SubGhz::wantsTextInput());
 #endif
   if (pressed && !keys.fn) {
     if (keys.enter) Sound::select();
@@ -408,6 +421,12 @@ void setup() {
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   if (installerBoot) {
+#ifdef CARDPUTER_TEMPO_EXPERIMENTAL
+    if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::Tempo) {
+      CardputerOS::setScreen(CardputerOS::Screen::Tempo);
+      CardputerOS::Tempo::open();
+    } else
+#endif
     CardputerOS::AppStore::open();
   } else
 #endif
@@ -439,6 +458,8 @@ void loop() {
   }
   CPOS_STAGE(12);
   Sensors::updateSensors();
+  SensorApps::background();
+  SensorApps::update();
   CPOS_STAGE(13);
   Sabemos::updateSabemos();
   CPOS_STAGE(14);

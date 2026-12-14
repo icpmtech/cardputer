@@ -74,7 +74,9 @@ double readRssi();
 // Desmodulador cujo sinal sai no GDO0 (G15), para ouvir: OOK/AM (comandos,
 // sensores) ou FM estreito +-2,5 kHz com filtro de 58 kHz (walkie-talkies
 // LPD433). So muda a rececao; o CC1101 nunca transmite.
-enum class Demod : uint8_t { Ook, Fm };
+// Fm: FM estreito (canais de 12,5 kHz: repetidores, PMR446);
+// FmWide: FM largo (canais de 25 kHz); Ook: AM/OOK.
+enum class Demod : uint8_t { Ook, Fm, FmWide };
 bool setDemod(Demod mode);
 Demod demod();
 

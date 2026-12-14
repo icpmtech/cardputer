@@ -3,7 +3,7 @@
 #include "Ui.h"
 #include <M5Cardputer.h>
 
-#ifndef CARDPUTER_OS_NO_MESH
+#if defined(MESHTASTIC_OS_INTEGRATION) && !defined(CARDPUTER_OS_NO_MESH)
 // Com Meshtastic, o core ja le o GPS do Cap LoRa-1262 (UART em G15/G13): a
 // app mostra a posicao do core em vez de abrir a mesma UART.
 #include "MeshtasticApp.h"

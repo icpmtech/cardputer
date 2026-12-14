@@ -175,22 +175,42 @@ size_t parse(const char* text, Place* out, size_t capacity, char* bssidOut,
   return parsed;
 }
 
+namespace {
+// Buffers de leitura/gravacao so durante load/save (~6 KB): fora disso a RAM
+// fica livre para o Wi-Fi e o HTTPS.
+template <typename T>
+struct HeapArray {
+  explicit HeapArray(size_t count) : data(static_cast<T*>(std::calloc(count, sizeof(T)))) {}
+  ~HeapArray() { std::free(data); }
+  HeapArray(const HeapArray&) = delete;
+  HeapArray& operator=(const HeapArray&) = delete;
+  T* data;
+};
+}  // namespace
+
 LoadResult load(const char* bssid) {
   clear();
   if (!SdBus::mount()) return LoadResult::NoCard;
   if (!SD.exists(PLACES_PATH)) return LoadResult::NoFile;
   File file = SD.open(PLACES_PATH, FILE_READ);
   if (!file || file.isDirectory()) return LoadResult::Corrupt;
-  static char text[FILE_CAPACITY];
+  HeapArray<char> buffer(FILE_CAPACITY);
+  HeapArray<Place> loadedBuffer(MAX_PLACES);
+  if (!buffer.data || !loadedBuffer.data) {
+    file.close();
+    CPOS_LOGW("csi", "sem memoria para ler os lugares");
+    return LoadResult::Corrupt;
+  }
+  char* text = buffer.data;
+  Place* loaded = loadedBuffer.data;
   size_t length = 0;
-  while (length + 1 < sizeof(text) && file.available()) {
+  while (length + 1 < FILE_CAPACITY && file.available()) {
     const int character = file.read();
     if (character < 0) break;
     text[length++] = static_cast<char>(character);
   }
   file.close();
   text[length] = '\0';
-  static Place loaded[MAX_PLACES];
   char fileBssid[24];
   const size_t parsed = parse(text, loaded, MAX_PLACES, fileBssid, sizeof(fileBssid));
   if (std::strncmp(text, "cardputer-lugares v1 ", 21) != 0) return LoadResult::Corrupt;
@@ -209,8 +229,13 @@ bool save(const char* bssid) {
     CPOS_LOGW("csi", "microSD indisponivel: lugares so em memoria");
     return false;
   }
-  static char text[FILE_CAPACITY];
-  const size_t length = serialize(places, placeCount, bssid, text, sizeof(text));
+  HeapArray<char> buffer(FILE_CAPACITY);
+  if (!buffer.data) {
+    CPOS_LOGW("csi", "sem memoria para gravar os lugares");
+    return false;
+  }
+  char* text = buffer.data;
+  const size_t length = serialize(places, placeCount, bssid, text, FILE_CAPACITY);
   File file = SD.open(PLACES_PATH, FILE_WRITE);
   if (!file || file.isDirectory()) {
     CPOS_LOGE("csi", "nao foi possivel gravar %s", PLACES_PATH);

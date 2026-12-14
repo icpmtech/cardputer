@@ -257,6 +257,10 @@ const char* screenName(Screen screen) {
     case Screen::SubGhz: return "SubGhz";
     case Screen::Apps: return "Apps";
     case Screen::Tempo: return "Tempo";
+    case Screen::Level: return "Level";
+    case Screen::SoundMeter: return "SoundMeter";
+    case Screen::Battery: return "Battery";
+    case Screen::Ultrasonic: return "Ultrasonic";
   }
   return "Unknown";
 }

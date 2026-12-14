@@ -43,6 +43,11 @@ void update();
 void handleDirection(Direction direction);
 void handleKey(char key);
 void handleEnter();
+// BACKSPACE: apaga no campo de texto ou volta da Sintonia a lista de
+// canais. false = sair da app.
+bool handleBack();
+// A juntar um canal: ; , . / sao texto (frequencia com ponto).
+bool wantsTextInput();
 // Antena que o utilizador indicou (tecla a): 868, 433 ou 315.
 uint16_t currentAntenna();
 // Caca a raposa: intervalo (ms) e tom (Hz) do bip para uma margem em dB

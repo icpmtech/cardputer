@@ -23,6 +23,8 @@ struct Entry {
   char author[20];
   char version[20];
   char file[44];
+  // Imagem da app no M5Burner (".../cover/<cover>"): PNG, JPG, GIF ou WebP.
+  char cover[40];
   uint32_t downloads;
 };
 

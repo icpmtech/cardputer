@@ -7,7 +7,9 @@
 #include <cstring>
 
 #include "../../CardputerOS/Cc1101.h"
+#include "../../CardputerOS/RadioChannels.h"
 #include "../../CardputerOS/SubGhz.h"
+#include "SD.h"
 #include "M5Cardputer.h"
 
 using namespace CardputerOS;
@@ -107,9 +109,23 @@ int main() {
   assert(Cc1101::demod() == Cc1101::Demod::Fm);
   assert(screenHas("FM"));
   SubGhz::update();
-  SubGhz::handleKey('s');  // squelch desligado
-  assert(screenHas("FM sq-"));
+  assert(screenHas("FM sq-"));  // squelch desligado por omissao: ouve-se logo
   SubGhz::handleKey('s');
+  SubGhz::update();
+  assert(!screenHas("FM sq-"));
+  SubGhz::handleKey('s');
+  // Modos de audio: filtro (m) e volume (- =) aparecem na linha de baixo.
+  assert(screenHas("Vol  86%") && screenHas("m normal"));
+  SubGhz::handleKey('m');
+  assert(screenHas("m cru"));
+  SubGhz::handleKey('m');
+  assert(screenHas("m suave"));
+  SubGhz::handleKey('-');
+  assert(screenHas("Vol  72%"));
+  SubGhz::handleKey('=');
+  SubGhz::handleKey('o');  // FM largo (25 kHz)
+  assert(Cc1101::demod() == Cc1101::Demod::FmWide);
+  assert(screenHas("WFM"));
   SubGhz::handleKey('o');
   assert(Cc1101::demod() == Cc1101::Demod::Ook);
   assert(screenHas("AM"));
@@ -141,6 +157,105 @@ int main() {
   SubGhz::handleKey('v');
   SubGhz::handleKey('v');
   SubGhz::close();
+
+  // Canais: texto, frequencias e lista base.
+  {
+    RadioChannels::Channel c{};
+    assert(RadioChannels::parseMhz("439.425") == 439425000u);
+    assert(RadioChannels::parseMhz("438,2375") == 438237500u);
+    assert(RadioChannels::parseMhz("446.00625") == 446006250u);
+    assert(RadioChannels::parseMhz("88") == 0 && RadioChannels::parseMhz("x") == 0);
+    char mhz[16];
+    RadioChannels::formatMhz(438237500u, mhz, sizeof(mhz));
+    assert(std::strcmp(mhz, "438.2375") == 0);
+    RadioChannels::formatMhz(446006250u, mhz, sizeof(mhz));
+    assert(std::strcmp(mhz, "446.00625") == 0);
+    assert(!RadioChannels::parseLine("# comentario", c));
+    assert(!RadioChannels::parseLine("sem frequencia", c));
+    assert(RadioChannels::parseLine("CQ0UPRT Gaia\t439.4250\tT123.0\r", c));
+    assert(std::strcmp(c.name, "CQ0UPRT Gaia") == 0 && c.hz == 439425000u &&
+           std::strcmp(c.note, "T123.0") == 0);
+    char line[96];
+    assert(RadioChannels::formatLine(c, line, sizeof(line)) > 0);
+    assert(std::strcmp(line, "CQ0UPRT Gaia\t439.4250\tT123.0\n") == 0);
+    RadioChannels::Channel list[RadioChannels::MAX_CHANNELS];
+    const size_t count = RadioChannels::defaults(list, RadioChannels::MAX_CHANNELS);
+    assert(count == 41);
+    assert(std::strstr(list[0].name, "Gaia") && list[0].hz == 439425000u);
+    assert(std::strstr(list[1].name, "Porto"));
+    assert(list[count - 1].hz == 446193750u);  // PMR446 canal 16
+    for (size_t i = 0; i < count; ++i) assert(Cc1101::validFrequency(list[i].hz / 1e6));
+  }
+  // Vista Canais: cria /radio/canais.tsv, varre, ouve canal a canal, junta e apaga.
+  SD.present = true;
+  if (!SD.files.count("/")) SD.add("/", true);
+  SubGhz::open();
+  SubGhz::handleKey('l');
+  assert(screenHas("SUB-GHZ | CANAIS"));
+  assert(screenHas("CQ0UPRT Gaia") && screenHas("439.4250"));
+  assert(SD.exists(RadioChannels::PATH));
+  SubGhz::handleKey('s');
+  for (int i = 0; i < 60; ++i) SubGhz::update();
+  assert(screenHas("Mais forte:"));
+  SubGhz::handleDirection(Direction::Up);  // volta ao fim da lista? nao: anterior
+  SubGhz::handleDirection(Direction::Left);
+  SubGhz::handleDirection(Direction::Left);
+  SubGhz::handleDirection(Direction::Left);
+  SubGhz::handleDirection(Direction::Left);
+  SubGhz::handleDirection(Direction::Left);
+  SubGhz::handleDirection(Direction::Left);
+  assert(screenHas(">CQ0UPRT Gaia"));
+  SubGhz::handleEnter();  // ouvir
+  assert(screenHas("SUB-GHZ | SINTONIA"));
+  assert(screenHas("439.425 MHz"));
+  assert(Cc1101::demod() == Cc1101::Demod::Fm);
+  SubGhz::handleDirection(Direction::Down);  // canal seguinte
+  assert(screenHas("438.700 MHz"));
+  SubGhz::handleDirection(Direction::Up);
+  assert(screenHas("439.425 MHz"));
+  assert(SubGhz::handleBack());  // volta a lista e cala o altifalante
+  assert(screenHas("SUB-GHZ | CANAIS"));
+  assert(Cc1101::demod() == Cc1101::Demod::Ook);
+  // Juntar 433,500 MHz com nome.
+  SubGhz::handleKey('a');
+  assert(SubGhz::wantsTextInput());
+  for (char k : std::string("433.5")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  assert(screenHas("Frequencia 433.5000 MHz"));
+  for (char k : std::string("simplex")) SubGhz::handleKey(k);
+  assert(SubGhz::handleBack());  // apaga um caracter
+  SubGhz::handleKey('x');
+  SubGhz::handleEnter();
+  assert(!SubGhz::wantsTextInput());
+  assert(screenHas("Guardado em /radio/canais.tsv"));
+  {
+    File file = SD.open(RadioChannels::PATH, FILE_READ);
+    std::string content;
+    int ch;
+    while ((ch = file.read()) >= 0) content += static_cast<char>(ch);
+    assert(content.find("simplex\t433.5000\tjuntado") != std::string::npos);
+    assert(content.find("PMR446 16\t446.19375") != std::string::npos);
+  }
+  // Frequencia fora do CC1101 (FM comercial): recusada.
+  SubGhz::handleKey('a');
+  for (char k : std::string("98.5")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  assert(screenHas("Fora de 300-348/387-464/779-928"));
+  while (SubGhz::wantsTextInput()) SubGhz::handleBack();
+  // Apagar pede confirmacao.
+  SubGhz::handleKey('d');
+  assert(screenHas("D de novo apaga simplex"));
+  SubGhz::handleKey('d');
+  assert(screenHas("Apagado."));
+  SubGhz::close();
+  // Ao reabrir le o ficheiro (41 canais).
+  SubGhz::open();
+  SubGhz::handleKey('l');
+  SubGhz::handleDirection(Direction::Up);
+  assert(screenHas("41/41 uso livre"));
+  assert(!SubGhz::handleBack());  // na lista: BACKSPACE sai da app
+  SubGhz::close();
+  SD.present = false;
 
   // Sem CAP: explica e nao rebenta.
   Cc1101::simulateMissing(true);

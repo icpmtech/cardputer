@@ -1,5 +1,11 @@
 #include "Tempo.h"
 #include "DebugLog.h"
+#if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+// Com Meshtastic nao ha memoria para Wi-Fi + HTTPS: a app reinicia sem a
+// malha (o "modo instalador" da app Apps) e volta ao normal no fim.
+#include "AppStore.h"
+#define CPOS_TEMPO_NEEDS_RESTART 1
+#endif
 #include "Sabemos.h"
 #include "TempoIpma.h"
 #include "Ui.h"
@@ -62,7 +68,7 @@ constexpr uint32_t MIN_BLOCK = 20 * 1024;
 constexpr size_t FORECAST_CAPACITY = 4096;
 constexpr int ROWS_LOCAIS = 9;
 
-enum class View : uint8_t { Previsao, Locais, Avisos };
+enum class View : uint8_t { Previsao, Locais, Avisos, Confirmar };
 enum class Phase : uint8_t { Idle, WaitWifi, Fetch, Error };
 
 View view = View::Previsao;
@@ -280,8 +286,23 @@ void drawAvisos() {
   d.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
 }
 
+void drawConfirmar() {
+  Ui::frame("TEMPO", "Y reiniciar  N cancelar");
+  auto& d = M5Cardputer.Display;
+  const char* lines[] = {"Com o Meshtastic a correr nao ha",
+                         "memoria para Wi-Fi + HTTPS.", "",
+                         "Reiniciar sem Meshtastic e abrir",
+                         "o Tempo? BACKSPACE no fim volta",
+                         "ao normal (reinicia de novo)."};
+  for (int i = 0; i < 6; ++i) {
+    d.setCursor(3, 26 + i * 13);
+    d.print(lines[i]);
+  }
+}
+
 void draw() {
-  if (view == View::Locais) drawLocais();
+  if (view == View::Confirmar) drawConfirmar();
+  else if (view == View::Locais) drawLocais();
   else if (view == View::Avisos) drawAvisos();
   else drawPrevisao();
 }
@@ -295,6 +316,14 @@ void fail(const char* text) {
 }
 
 void startFetch() {
+#ifdef CPOS_TEMPO_NEEDS_RESTART
+  if (!AppStore::installerMode()) {
+    view = View::Confirmar;
+    phase = Phase::Idle;
+    draw();
+    return;
+  }
+#endif
   view = View::Previsao;
   phase = Phase::WaitWifi;
   phaseStarted = millis();
@@ -444,6 +473,21 @@ void update() {
 }
 
 void handleKey(char key) {
+  if (view == View::Confirmar) {
+#ifdef CPOS_TEMPO_NEEDS_RESTART
+    if (key == 'y') {
+      AppStore::restartWithoutMesh(Screen::Tempo);
+      // So chega aqui no emulador (no aparelho reinicia).
+      if (AppStore::installerMode()) startFetch();
+      return;
+    }
+#endif
+    if (key == 'n') {
+      view = View::Previsao;
+      draw();
+    }
+    return;
+  }
   if (phase == Phase::WaitWifi || phase == Phase::Fetch) return;
   if (key == 'r') {
     startFetch();
@@ -496,6 +540,10 @@ bool handleBack() {
     draw();
     return true;
   }
+#ifdef CPOS_TEMPO_NEEDS_RESTART
+  // Sair do Tempo em modo instalador reinicia com Meshtastic.
+  AppStore::leaveInstallerMode();
+#endif
   return false;
 }
 }  // namespace Tempo
