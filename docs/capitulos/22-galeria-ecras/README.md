@@ -1,6 +1,6 @@
 # Capitulo 22 - Galeria de ecras das aplicacoes
 
-[Anterior](../21-som-alertas-redes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../21-som-alertas-redes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../23-sub-ghz-cc1101/README.md)
 
 ## O que vai encontrar
 
@@ -142,4 +142,4 @@ em `N` e compare com a figura 21.6.
 **Projeto:** acrescente uma captura nova ao livro: escolha um ecra que ainda
 nao aparece, capture-o no emulador e escreva a legenda numerada.
 
-[Anterior](../21-som-alertas-redes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../21-som-alertas-redes/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../23-sub-ghz-cc1101/README.md)

@@ -56,7 +56,9 @@
 #define SX126X_RESET LORA_RESET
 
 #define SX126X_DIO2_AS_RF_SWITCH
-#define SX126X_DIO3_TCXO_VOLTAGE 1.8
+// 3,0 V como no exemplo oficial da M5Stack para o Cap LoRa-1262 / LoRa868
+// (radio.begin(..., 3.0, true) em docs.m5stack.com/en/arduino/projects/cap/cap_lora868).
+#define SX126X_DIO3_TCXO_VOLTAGE 3.0
 #define TCXO_OPTIONAL
 
 #undef GPS_RX_PIN
@@ -67,7 +69,12 @@
 #define GPS_BAUDRATE 115200
 
 // audio codec ES8311
+// No Cardputer OS o altifalante e do M5Unified (Sound.cpp). Se o core tambem
+// tocar o toque das mensagens pelo AudioThread (I2S nos mesmos pinos), os dois
+// controladores disputam o I2S e o ESP32 reinicia (LoadProhibited no core 0).
+#ifndef MESHTASTIC_OS_INTEGRATION
 #define HAS_I2S
+#endif
 #define DAC_I2S_BCK 41
 #define DAC_I2S_WS 43
 #define DAC_I2S_DOUT 42

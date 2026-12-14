@@ -57,8 +57,10 @@ $env:EMULATOR_EXE = "C:\temp\emu2.exe"; node tools\emulador\server.js
 **Duas variantes e skins.** `Build-Emulator.ps1 -Variant mesh` compila
 tambem o emulador do Mesh Kit (`emulator_mesh.exe`, ou `EMULATOR_MESH_EXE`).
 Na pagina, **Firmware simulado** troca entre as variantes sem reiniciar o
-servidor (`POST /variant`) e **Skin** muda o aspeto do aparelho: ADV branco,
-ADV grafite ou Mesh Kit. O capitulo 16 mostra as tres skins.
+servidor (`POST /variant`), **Skin** muda a caixa (ADV branco ou grafite) e
+**CAP encaixado** desenha o Cap LoRa-1262, o Cap CC1101 ou nenhum, e poe a
+simulacao igual (so um CAP de cada vez). O capitulo 16 mostra o Mesh Kit e o
+capitulo 23 o Cap CC1101.
 
 ## 3. O protocolo do espelho
 

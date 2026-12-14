@@ -233,6 +233,8 @@ const server = http.createServer(async (req, res) => {
       else if (body.type === 'tick') line = 'TICK ' + (body.value || 1000);
       else if (body.type === 'csi' && /^\w+$/.test(body.value || '')) line = 'CSI ' + body.value;
       else if (body.type === 'mesh' && /^\w+$/.test(body.value || '')) line = 'MESH ' + body.value;
+      else if (body.type === 'cc1101' && /^(present|missing)$/.test(body.value || '')) line = 'CC1101 ' + body.value;
+      else if (body.type === 'wifi' && /^(on|off)$/.test(body.value || '')) line = 'WIFI ' + body.value;
       else if (body.type === 'mod') line = 'MOD ' + body.name + ' ' + (body.on ? 'on' : 'off');
       const result = await sendCommand(line);
       res.writeHead(200, { 'Content-Type': 'application/json' });

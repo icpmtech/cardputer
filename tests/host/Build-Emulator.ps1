@@ -7,9 +7,11 @@ param([string]$Cxx = 'g++', [string]$Output = '', [ValidateSet('lite', 'mesh')][
 # por tools/emulador/server.js.
 #
 # -Variant lite (omissao): como cardputer-os-experimental (Wi-Fi CSI, GPS,
-#   Mercado, instalador), sem Meshtastic.
+#   Mercado, Sub-GHz com o Cap CC1101 simulado, instalador), sem Meshtastic.
 # -Variant mesh: como cardputer-adv (Mesh Kit): app Meshtastic com o core
-#   simulado (emulator_fakes/MeshtasticSim.cpp), sem as apps experimentais.
+#   simulado (emulator_fakes/MeshtasticSim.cpp) e Mercado; sem Wi-Fi CSI,
+#   GPS nem instalador. A escolha de rede Wi-Fi do firmware nao e simulada
+#   (tal como na variante lite).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $build = Join-Path $root '.pio\host-tests'
@@ -17,7 +19,8 @@ New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
              'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
-             'FirmwareInstall', 'CsiSignal', 'CsiPlaces', 'WifiCsi', 'WifiDiagnostics', 'Gps') |
+             'FirmwareInstall', 'CsiSignal', 'CsiPlaces', 'WifiCsi', 'WifiDiagnostics', 'Gps',
+             'Cc1101', 'SubGhz', 'FirmwareImage', 'AppCatalog', 'AppStore') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache', 'MarketAlerts') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
@@ -27,13 +30,17 @@ $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlu
 if ($Variant -eq 'mesh') {
     $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_mesh.exe' }
     $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-                     'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi') |
+                     'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi',
+                     'WifiDiagnostics', 'Market', 'Cc1101', 'SubGhz',
+                     'FirmwareInstall', 'FirmwareImage', 'AppCatalog', 'AppStore') |
         ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
     & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DMESHTASTIC_OS_INTEGRATION=1 `
         -DEMULATOR_MESH=1 -DCPOS_HAS_SERIAL_LOG=1 `
+        -DCARDPUTER_MARKET_EXPERIMENTAL=1 -DCARDPUTER_SUBGHZ_EXPERIMENTAL=1 `
+        -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
         -I (Join-Path $PSScriptRoot 'emulator_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
         (Join-Path $PSScriptRoot 'emulator_server.cpp') (Join-Path $PSScriptRoot 'emulator_fakes\MeshtasticSim.cpp') `
-        $meshModules -o $executable
+        $meshModules $marketModules -o $executable
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o emulador Mesh Kit.' }
     Write-Host "Emulador Mesh Kit compilado: $executable"
     return
@@ -42,6 +49,7 @@ if ($Variant -eq 'mesh') {
 $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_server.exe' }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 `
     -DCARDPUTER_MARKET_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 -DCPOS_HAS_SERIAL_LOG=1 `
+    -DCARDPUTER_SUBGHZ_EXPERIMENTAL=1 `
     -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
     -I (Join-Path $PSScriptRoot 'emulator_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
     -I (Split-Path -Parent $gpsLibrary) `

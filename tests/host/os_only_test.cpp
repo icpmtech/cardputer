@@ -53,5 +53,5 @@ int main() {
   handleBack();
   handleKey('3');
   assert(currentScreen() == Screen::About);
-  assert(M5Cardputer.Display.lines[59].find("Sem Meshtastic") != std::string::npos);
+  assert(M5Cardputer.Display.lines[59].find("Sem LoRa") != std::string::npos);
 }

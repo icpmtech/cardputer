@@ -5,6 +5,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace MeshtasticSim {
@@ -17,6 +18,7 @@ namespace MeshtasticSim {
 //   down      core Meshtastic nao arrancou
 //   wifi      Wi-Fi Meshtastic ativo (bloqueia a app Sabemos)
 //   msg       chega uma mensagem de outro no (mantem o resto do estado)
+//   dm        chega uma mensagem direta de RUI
 //   node      aparece mais um no (ate 8)
 // Devolve false se o nome nao existir.
 bool apply(const std::string& scenario);
@@ -24,6 +26,11 @@ bool apply(const std::string& scenario);
 // Ultima mensagem colocada na fila pela app (vazia se nenhuma).
 const std::string& lastQueued();
 size_t queuedCount();
+// Destino (0xFFFFFFFF = difusao) e canal da ultima mensagem enviada.
+uint32_t lastQueuedTo();
+unsigned lastQueuedChannel();
+// Codigo da regiao LoRa (0 = por definir).
+unsigned region();
 void reset();
 
 }  // namespace MeshtasticSim

@@ -3,6 +3,7 @@
 #include "esp_flash.h"
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 using esp_ota_handle_t = int;
@@ -43,4 +44,12 @@ inline esp_err_t esp_ota_write(esp_ota_handle_t, const void* data, size_t size) 
 inline esp_err_t esp_ota_end(esp_ota_handle_t) { ++testEndCalls; return testEndResult; }
 inline esp_err_t esp_ota_abort(esp_ota_handle_t) { ++testAbortCalls; return ESP_OK; }
 inline esp_err_t esp_ota_set_boot_partition(const esp_partition_t*) { ++testBootCalls; return testBootResult; }
-inline esp_err_t esp_ota_get_partition_description(const esp_partition_t*, esp_app_desc_t*) { return ESP_OK; }
+inline esp_err_t testDescriptionResult = ESP_OK;
+inline esp_err_t esp_ota_get_partition_description(const esp_partition_t*, esp_app_desc_t* desc) {
+  if (testDescriptionResult != ESP_OK) return testDescriptionResult;
+  *desc = {};
+  desc->magic_word = ESP_APP_DESC_MAGIC_WORD;
+  std::snprintf(desc->project_name, sizeof(desc->project_name), "instalada");
+  std::snprintf(desc->version, sizeof(desc->version), "9.9");
+  return ESP_OK;
+}

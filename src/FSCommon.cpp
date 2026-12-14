@@ -11,6 +11,9 @@
 #include "FSCommon.h"
 #include "SPILock.h"
 #include "configuration.h"
+#if defined(ARCH_ESP32)
+#include <esp_partition.h>
+#endif
 
 // Software SPI is used by MUI so disable SD card here until it's also implemented
 #if defined(HAS_SDCARD) && !defined(SDCARD_USE_SOFT_SPI)
@@ -366,6 +369,18 @@ void fsInit()
     if (!FSBegin()) {
         LOG_ERROR("Filesystem mount failed");
         // assert(0); This auto-formats the partition, so no need to fail here.
+#if defined(ARCH_ESP32)
+        // Cardputer: another firmware sharing this partition (e.g. one built with a newer
+        // littlefs) can leave a filesystem this littlefs can neither mount nor format over.
+        // Erase the whole partition and let the auto-format start from blank flash.
+        const esp_partition_t *partition =
+            esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_DATA_SPIFFS, nullptr);
+        if (partition && esp_partition_erase_range(partition, 0, partition->size) == ESP_OK && FSBegin()) {
+            LOG_WARN("Filesystem erased and formatted (settings reset)");
+        } else {
+            LOG_ERROR("Filesystem still unavailable after erase");
+        }
+#endif
     }
 #if defined(ARCH_ESP32)
     LOG_DEBUG("Filesystem files (%d/%d Bytes):", FSCom.usedBytes(), FSCom.totalBytes());

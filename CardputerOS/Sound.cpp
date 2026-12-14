@@ -104,6 +104,12 @@ void alert() {
   play(1568, 120, true);
 }
 
+void message() {
+  if (!navigationOn) return;
+  play(1319, 60);
+  play(1760, 90, true);
+}
+
 #ifndef ARDUINO
 const uint32_t* testTones(size_t& count) {
   count = toneCount;

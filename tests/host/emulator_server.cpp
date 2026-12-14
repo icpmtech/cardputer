@@ -22,6 +22,8 @@
 //   MESH <cenario> so na variante Mesh Kit (EMULATOR_MESH): muda o estado do
 //                  Meshtastic simulado (noregion, ready, nocap, txoff, down,
 //                  wifi, msg, node; ver emulator_fakes/MeshtasticSim.h)
+//   CC1101 <estado> nas duas variantes: present (omissao) ou missing, o
+//                  Cap CC1101 simulado da app Sub-GHz (ver CardputerOS/Cc1101.cpp)
 //   STATE          so devolve o estado atual, sem alterar nada
 //   QUIT           termina o processo
 #include <cmath>
@@ -34,6 +36,10 @@
 #include "../../CardputerOS/Navigation.h"
 #include "../../CardputerOS/Sabemos.h"
 #include "../../CardputerOS/Sensors.h"
+#include "../../CardputerOS/Cc1101.h"
+#include "../../CardputerOS/SubGhz.h"
+#include "../../CardputerOS/AppStore.h"
+#include "../../CardputerOS/FirmwareInstall.h"
 #ifdef EMULATOR_MESH
 #include "../../CardputerOS/MeshUi.h"
 #include "MeshtasticSim.h"
@@ -84,6 +90,7 @@ const char* opKindName(TestDisplay::DrawOp::Kind kind) {
     case Kind::Circle: return "circle";
     case Kind::Line: return "line";
     case Kind::Text: return "text";
+    case Kind::Outline: return "outline";
   }
   return "unknown";
 }
@@ -105,6 +112,8 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::WifiCsi: return "WifiCsi";
     case Screen::Gps: return "Gps";
     case Screen::Market: return "Market";
+    case Screen::SubGhz: return "SubGhz";
+    case Screen::Apps: return "Apps";
   }
   return "Unknown";
 }
@@ -133,6 +142,8 @@ Keyboard_Class::KeysState baseKeys() {
 // Escreve uma linha de JSON com o nome do ecra atual e todas as operacoes
 // de desenho registadas desde o ultimo fillScreen (ver TestDisplay::DrawOp
 // em tests/host/fakes/M5Cardputer.h).
+bool cc1101Present = true;  // Cap CC1101 simulado (comando CC1101)
+
 void printState() {
   auto& display = M5Cardputer.Display;
   std::ostringstream out;
@@ -141,7 +152,13 @@ void printState() {
 #ifdef EMULATOR_MESH
       << "\", \"meshQueued\": " << MeshtasticSim::queuedCount()
       << ", \"meshLast\": \"" << jsonEscape(MeshtasticSim::lastQueued())
+      << "\", \"meshTo\": " << MeshtasticSim::lastQueuedTo()
+      << ", \"meshChannel\": " << MeshtasticSim::lastQueuedChannel()
+      << ", \"meshRegion\": " << MeshtasticSim::region() << ", \"meshPad\": \"x"
 #endif
+      << "\", \"cc1101\": " << (cc1101Present ? "true" : "false")
+      << ", \"subghzAntenna\": " << CardputerOS::SubGhz::currentAntenna()
+      << ", \"pad\": \"x"
       << "\", \"width\": " << display.width() << ", \"height\": " << display.height()
       << ", \"wifi\": " << (wifiStatus == WL_CONNECTED ? "true" : "false")
       << ", \"mods\": {\"ctrl\": " << (modCtrl ? "true" : "false")
@@ -207,6 +224,11 @@ void tick(uint32_t ms) {
   CardputerOS::Sensors::updateSensors();
   CardputerOS::Sabemos::updateSabemos();
   CardputerOS::MeshUi::update();
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz) {
+    CardputerOS::SubGhz::update();
+  }
+  CardputerOS::FirmwareInstall::update();
+  CardputerOS::AppStore::update();
 #else
   if (CardputerOS::currentScreen() == CardputerOS::Screen::WifiCsi) {
     // Uma amostra CSI a cada 50 ms (20/s, como os pings no aparelho).
@@ -223,6 +245,12 @@ void tick(uint32_t ms) {
   if (CardputerOS::currentScreen() == CardputerOS::Screen::Market) {
     CardputerOS::Market::update();
   }
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz) {
+    CardputerOS::SubGhz::update();
+  }
+  // Instalador e app Apps (descargas, gravacao), como no loop() real.
+  CardputerOS::FirmwareInstall::update();
+  CardputerOS::AppStore::update();
 #endif
 }
 
@@ -334,7 +362,20 @@ int main() {
       MeshtasticSim::apply(scenario);
       // Redesenha ja a vista principal (MeshUi so redesenha 1x por segundo).
       tick(1000);
-#else
+#endif
+    } else if (command == "WIFI") {
+      // Rede simulada (como a guardada no microSD do aparelho): as apps
+      // que precisam de Wi-Fi (Apps, Mercado) passam a "ter rede".
+      std::string mode;
+      iss >> mode;
+      wifiStatus = mode == "off" ? WL_DISCONNECTED : WL_CONNECTED;
+      tick(100);
+    } else if (command == "CC1101") {
+      std::string mode;
+      iss >> mode;
+      CardputerOS::Cc1101::simulateMissing(mode == "missing");
+      cc1101Present = mode != "missing";
+#ifndef EMULATOR_MESH
     } else if (command == "CSI") {
       std::string mode;
       iss >> mode;

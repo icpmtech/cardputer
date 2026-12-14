@@ -114,6 +114,8 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [20](docs/capitulos/20-espelho-depuracao/README.md) | Espelho de depuracao e emulador | Ver ecra e registos do aparelho real no PC |
 | [21](docs/capitulos/21-som-alertas-redes/README.md) | Som, alertas e redes cifradas | Sons configuraveis, alertas de preco e cofre Wi-Fi AES-GCM |
 | [22](docs/capitulos/22-galeria-ecras/README.md) | Galeria de ecras | Capturas numeradas de todas as apps |
+| [23](docs/capitulos/23-sub-ghz-cc1101/README.md) | Sub-GHz com o Cap CC1101 | Espectro, cascata e sintonia; antenas 868/433/315; CAP no emulador |
+| [24](docs/capitulos/24-apps-catalogo/README.md) | Apps: catalogo online e instalador | Catalogo M5Burner, instalar .bin em ota_1 e voltar com RST |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 

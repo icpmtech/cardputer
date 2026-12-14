@@ -231,9 +231,118 @@ extern RadioLibHal *RadioLibHAL;
 extern SPIClass SPI1;
 #endif
 
+#if MESHTASTIC_OS_INTEGRATION && defined(ARCH_ESP32) && defined(LORA_CS)
+#include "SPILock.h"
+// Cardputer OS: o Cap CC1101 (app Sub-GHz) usa o mesmo CS (G5) do Cap
+// LoRa-1262. Sem esta verificacao, cada tentativa SX126x espera 10 s pelo
+// BUSY (G6, que no Cap CC1101 e o CS do NFC) e o arranque demora minutos.
+// So le os registos de estado PARTNUM e VERSION (nunca transmite).
+static void cc1101WaitReady()
+{
+    // o CC1101 baixa o SO quando o oscilador esta pronto (tambem ao acordar do SLEEP)
+    const uint32_t start = micros();
+    while (digitalRead(LORA_MISO) == HIGH && micros() - start < 3000) {
+    }
+}
+
+static uint8_t cc1101ReadStatus(uint8_t address)
+{
+    digitalWrite(LORA_CS, LOW);
+    cc1101WaitReady();
+    SPI.transfer(address | 0xC0); // leitura em rajada = registo de estado
+    const uint8_t value = SPI.transfer(0x00);
+    digitalWrite(LORA_CS, HIGH);
+    return value;
+}
+
+static void cc1101Write(uint8_t address, uint8_t value)
+{
+    digitalWrite(LORA_CS, LOW);
+    cc1101WaitReady();
+    SPI.transfer(address);
+    SPI.transfer(value);
+    digitalWrite(LORA_CS, HIGH);
+}
+
+static void cc1101Strobe(uint8_t command)
+{
+    digitalWrite(LORA_CS, LOW);
+    cc1101WaitReady();
+    SPI.transfer(command);
+    digitalWrite(LORA_CS, HIGH);
+}
+
+static bool cc1101Probe()
+{
+    pinMode(6, INPUT_PULLUP); // CS do NFC no Cap CC1101 (BUSY no Cap LoRa): nunca conduzir
+    // O microSD partilha o MISO: CS (G12) em alto para nao responder por cima.
+    pinMode(12, OUTPUT);
+    digitalWrite(12, HIGH);
+    pinMode(LORA_CS, OUTPUT);
+    digitalWrite(LORA_CS, HIGH);
+    if (spiLock)
+        spiLock->lock();
+    SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+    uint8_t partnum = 0xFF;
+    uint8_t version = 0xFF;
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        // O CAP fica ligado quando o ESP32 reinicia: o CC1101 pode estar a
+        // dormir ou a meio de uma rececao. SRES (0x30, so reset) poe-no no
+        // estado inicial; o SX1262 nao tem o comando 0x30.
+        digitalWrite(LORA_CS, LOW);
+        cc1101WaitReady();
+        SPI.transfer(0x30);
+        digitalWrite(LORA_CS, HIGH);
+        delay(1);
+        partnum = cc1101ReadStatus(0x30);
+        version = cc1101ReadStatus(0x31);
+        if (partnum == 0x00 && (version == 0x04 || version == 0x14 || version == 0x17))
+            break;
+    }
+    const bool found = partnum == 0x00 && (version == 0x04 || version == 0x14 || version == 0x17);
+    if (found) {
+        // Depois do SRES o GDO0 (G15) emite um relogio de ~135 kHz e G15 e o RX
+        // do GPS do core: GDO0 em alta impedancia e o chip a dormir ate a app
+        // Sub-GHz o acordar.
+        cc1101Write(0x02, 0x2E); // IOCFG0 = alta impedancia
+        cc1101Strobe(0x39);      // SPWD
+    }
+    SPI.endTransaction();
+    if (spiLock)
+        spiLock->unlock();
+    if (found) {
+        // CS do NFC do mesmo CAP sempre em alto: senao o ST25R3916 pode ocupar
+        // o MISO partilhado com o microSD.
+        pinMode(6, OUTPUT);
+        digitalWrite(6, HIGH);
+    } else {
+        pinMode(6, INPUT);
+    }
+    LOG_DEBUG("Cap CC1101? PARTNUM=0x%02x VERSION=0x%02x", partnum, version);
+    return found;
+}
+
+// Resultado guardado: o main pergunta antes de criar o GPS e o initLoRa
+// depois; o CAP nao muda com o aparelho ligado.
+bool cc1101CapPresent()
+{
+    static int state = -1;
+    if (state < 0)
+        state = cc1101Probe() ? 1 : 0;
+    return state == 1;
+}
+#endif
+
 std::unique_ptr<RadioInterface> initLoRa()
 {
     std::unique_ptr<RadioInterface> rIf = nullptr;
+
+#if MESHTASTIC_OS_INTEGRATION && defined(ARCH_ESP32) && defined(LORA_CS)
+    if (cc1101CapPresent()) {
+        LOG_WARN("Cap CC1101 no lugar do Cap LoRa: LoRa desligado (app Sub-GHz)");
+        return nullptr;
+    }
+#endif
 
 #if ARCH_PORTDUINO
     SPISettings loraSpiSettings(portduino_config.spiSpeed, MSBFIRST, SPI_MODE0);

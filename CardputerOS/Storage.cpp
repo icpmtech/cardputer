@@ -35,6 +35,13 @@ size_t selectedExplorerEntry = 0;
 String explorerPath = "/";
 String explorerMessage;
 bool explorerTruncated = false;
+// Criar pasta (N) e apagar (D) no explorador.
+enum class ExplorerMode { Browse, NewFolder, ConfirmDelete };
+ExplorerMode explorerMode = ExplorerMode::Browse;
+constexpr size_t MAX_FOLDER_NAME = 24;
+char folderName[MAX_FOLDER_NAME + 1] = {};
+size_t folderNameLength = 0;
+bool explorerUnavailable = false;  // microSD nao montou
 Screen readerReturn = Screen::Library;
 File book;
 std::vector<uint32_t> pageOffsets;
@@ -115,8 +122,10 @@ void loadExplorer(bool remount) {
   selectedExplorerEntry = 0;
   explorerTruncated = false;
   explorerMessage = "";
+  explorerUnavailable = false;
   if (remount) {
     if (!SdBus::mount(true)) {
+      explorerUnavailable = true;
       explorerMessage = "microSD nao responde. Reinsira e R.";
       CPOS_LOGE("microsd", "explorador: falha ao montar o cartao");
       return;
@@ -148,12 +157,33 @@ void loadExplorer(bool remount) {
 }
 
 void drawExplorer() {
-#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  frame("MICROSD", "setas ENTER abrir I app R atualizar");
-#else
-  frame("MICROSD", "setas mover ENTER abrir R atualizar");
-#endif
   auto& display = M5Cardputer.Display;
+  if (explorerMode == ExplorerMode::NewFolder) {
+    frame("NOVA PASTA", "ENTER criar  BACKSPACE apagar");
+    display.setCursor(3, 25);
+    display.print(displayName(explorerPath, 38));
+    display.setCursor(3, 45);
+    display.print("Nome: ");
+    display.print(folderName);
+    display.print("_");
+    display.setCursor(3, 65);
+    display.print("Letras, numeros, - e _ (max 24).");
+    display.setCursor(3, 80);
+    display.print("BACKSPACE com o nome vazio: sair.");
+    return;
+  }
+  if (explorerMode == ExplorerMode::ConfirmDelete && selectedExplorerEntry < explorerCount) {
+    const ExplorerEntry& entry = explorerEntries[selectedExplorerEntry];
+    frame("APAGAR", "Y apagar  N cancelar");
+    display.setCursor(3, 28);
+    display.print(entry.directory ? "Apagar a pasta (vazia):" : "Apagar o ficheiro:");
+    display.setCursor(3, 44);
+    display.print(displayName(entry.name, 38));
+    display.setCursor(3, 64);
+    display.print("Nao pode ser desfeito.");
+    return;
+  }
+  frame("MICROSD", "ENTER abrir N pasta D apagar R");
   display.setCursor(3, 21);
   display.print(displayName(explorerPath, 38));
   const size_t first = (selectedExplorerEntry / 7) * 7;
@@ -166,7 +196,11 @@ void drawExplorer() {
   display.setCursor(3, 105);
   if (explorerMessage.length()) display.print(explorerMessage);
   else if (explorerTruncated) display.print("Limite: primeiros 40 itens");
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  else display.print("I: app instalada  BACKSPACE: voltar");
+#else
   else display.print("BACKSPACE: voltar");
+#endif
 }
 void readerError(const char* message) {
   frame("ERRO DE LEITURA", "BACKSPACE: voltar");
@@ -285,6 +319,7 @@ void nextPage() {
 void openLibrary() { loadLibrary(); drawLibrary(); }
 
 void openExplorer() {
+  explorerMode = ExplorerMode::Browse;
   explorerPath = "/";
   loadExplorer(true);
   drawExplorer();
@@ -297,7 +332,103 @@ void returnToExplorer() {
 }
 #endif
 
+String explorerChildPath(const String& name) {
+  String path = explorerPath;
+  if (!(path == "/")) path = path + "/";
+  return path + name;
+}
+
+void createFolder() {
+  if (!folderNameLength) return;
+  const String path = explorerChildPath(folderName);
+  if (SD.exists(path.c_str())) {
+    explorerMessage = "Ja existe com esse nome.";
+  } else if (SD.mkdir(path.c_str())) {
+    CPOS_LOGI("microsd", "pasta criada: %s", path.c_str());
+    explorerMode = ExplorerMode::Browse;
+    loadExplorer(false);
+    for (size_t i = 0; i < explorerCount; ++i) {
+      if (explorerEntries[i].name == folderName) selectedExplorerEntry = i;
+    }
+    explorerMessage = "Pasta criada.";
+    drawExplorer();
+    return;
+  } else {
+    explorerMessage = "Nao foi possivel criar a pasta.";
+    CPOS_LOGE("microsd", "falha ao criar %s", path.c_str());
+  }
+  explorerMode = ExplorerMode::Browse;
+  drawExplorer();
+}
+
+void deleteSelected() {
+  explorerMode = ExplorerMode::Browse;
+  if (selectedExplorerEntry >= explorerCount) return;
+  const ExplorerEntry entry = explorerEntries[selectedExplorerEntry];
+  const String path = explorerChildPath(entry.name);
+  bool ok;
+  if (entry.directory) {
+    File directory = SD.open(path.c_str());
+    File child = directory ? directory.openNextFile() : File();
+    const bool empty = directory && !child;
+    child.close();
+    directory.close();
+    if (!empty) {
+      explorerMessage = "A pasta nao esta vazia.";
+      drawExplorer();
+      return;
+    }
+    ok = SD.rmdir(path.c_str());
+  } else {
+    ok = SD.remove(path.c_str());
+  }
+  if (ok) {
+    CPOS_LOGI("microsd", "apagado: %s", path.c_str());
+    const size_t keep = selectedExplorerEntry;
+    loadExplorer(false);
+    selectedExplorerEntry = explorerCount ? (keep < explorerCount ? keep : explorerCount - 1) : 0;
+    explorerMessage = "Apagado.";
+  } else {
+    explorerMessage = "Nao foi possivel apagar.";
+    CPOS_LOGE("microsd", "falha ao apagar %s", path.c_str());
+  }
+  drawExplorer();
+}
+
 void handleKey(char key) {
+  if (currentScreen() == Screen::Explorer && explorerMode == ExplorerMode::NewFolder) {
+    if (key == ' ') key = '_';
+    const bool allowed = (key >= 'a' && key <= 'z') || (key >= '0' && key <= '9') ||
+                         key == '-' || key == '_';
+    if (allowed && folderNameLength < MAX_FOLDER_NAME) {
+      folderName[folderNameLength++] = key;
+      folderName[folderNameLength] = '\0';
+      drawExplorer();
+    }
+    return;
+  }
+  if (currentScreen() == Screen::Explorer && explorerMode == ExplorerMode::ConfirmDelete) {
+    if (key == 'y') {
+      deleteSelected();
+    } else if (key == 'n') {
+      explorerMode = ExplorerMode::Browse;
+      drawExplorer();
+    }
+    return;
+  }
+  if (currentScreen() == Screen::Explorer && key == 'n' && !explorerUnavailable) {
+    explorerMode = ExplorerMode::NewFolder;
+    folderName[0] = '\0';
+    folderNameLength = 0;
+    drawExplorer();
+    return;
+  }
+  if (currentScreen() == Screen::Explorer && key == 'd' && explorerCount &&
+      selectedExplorerEntry < explorerCount) {
+    explorerMode = ExplorerMode::ConfirmDelete;
+    drawExplorer();
+    return;
+  }
   if (currentScreen() == Screen::Library) {
     if (key == 'r') {
       loadLibrary();
@@ -328,6 +459,7 @@ void handleDirection(Direction direction) {
       drawLibrary();
     }
   } else if (currentScreen() == Screen::Explorer) {
+    if (explorerMode != ExplorerMode::Browse) return;
     if (direction == Direction::Up && selectedExplorerEntry > 0) {
       --selectedExplorerEntry;
       explorerMessage = "";
@@ -356,11 +488,23 @@ void handleEnter() {
       drawLibrary();
     }
   } else if (currentScreen() == Screen::Explorer) {
-    openExplorerEntry();
+    if (explorerMode == ExplorerMode::NewFolder) createFolder();
+    else if (explorerMode == ExplorerMode::Browse) openExplorerEntry();
   }
 }
 
 bool handleBack() {
+  if (currentScreen() == Screen::Explorer && explorerMode == ExplorerMode::NewFolder) {
+    if (folderNameLength) folderName[--folderNameLength] = '\0';
+    else explorerMode = ExplorerMode::Browse;
+    drawExplorer();
+    return true;
+  }
+  if (currentScreen() == Screen::Explorer && explorerMode == ExplorerMode::ConfirmDelete) {
+    explorerMode = ExplorerMode::Browse;
+    drawExplorer();
+    return true;
+  }
   if (currentScreen() == Screen::Reader) {
     book.close();
     setScreen(readerReturn);

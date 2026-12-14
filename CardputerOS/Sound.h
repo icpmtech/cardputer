@@ -26,6 +26,9 @@ void quoteDown();
 void quoteSame();
 void alert();
 
+// Mensagem Meshtastic recebida (respeita navigationEnabled()).
+void message();
+
 #ifndef ARDUINO
 // Apenas para testes no PC: frequencias tocadas desde o ultimo clear.
 const uint32_t* testTones(size_t& count);

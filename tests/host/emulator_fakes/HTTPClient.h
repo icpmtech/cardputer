@@ -178,8 +178,74 @@ inline const CannedResponse& pickNews(const std::string& lowerUrl) {
   return NEWS_EMPTY;
 }
 
+// App Apps: catalogo M5Burner recortado (mesmo formato da API real, campos
+// que o leitor usa e alguns que ignora) e imagens de firmware geradas.
+inline const CannedResponse M5BURNER_CATALOG{200,
+  "[{\"_id\":\"a1\",\"name\":\"M5Launcher Cardputer & ADV\",\"description\":\"Launcher\","
+  "\"category\":\"cardputer\",\"tags\":[],\"author\":\"bmorcelli\",\"download\":128210,"
+  "\"versions\":[{\"version\":\"2.9.1\",\"file\":\"launcher.bin\",\"published\":true}]},"
+  "{\"name\":\"Bruce for Cardputer & ADV\",\"category\":\"cardputer\",\"author\":\"owner\","
+  "\"download\":119181,\"versions\":[{\"version\":\"1.16.1\",\"file\":\"bruce.bin\","
+  "\"published\":true,\"change_log\":\"{x}\"}]},"
+  "{\"name\":\"Outro aparelho\",\"category\":\"stickc\",\"author\":\"x\",\"download\":999999,"
+  "\"versions\":[{\"version\":\"1\",\"file\":\"x.bin\",\"published\":true}]},"
+  "{\"name\":\"UIFlow2.0\",\"category\":\"cardputer\",\"author\":\"M5Stack\",\"download\":48309,"
+  "\"versions\":[{\"version\":\"v2.5.5\",\"file\":\"uiflow.bin\",\"published\":true}]},"
+  "{\"name\":\"Doom for Cardputer\",\"category\":\"cardputer\",\"author\":\"romalik\","
+  "\"download\":39228,\"versions\":[{\"version\":\"0.1\",\"file\":\"doom.bin\",\"published\":true}]},"
+  "{\"name\":\"Cardputer-Adv User Demo\",\"category\":\"cardputer\",\"author\":\"M5Stack\","
+  "\"download\":24890,\"versions\":[{\"version\":\"v0.3\",\"file\":\"demo.bin\",\"published\":true}]}]"};
+
+inline void putLe32(std::string& image, size_t at, uint32_t value) {
+  for (int i = 0; i < 4; ++i) image[at + i] = static_cast<char>(value >> (8 * i));
+}
+
+// Imagem completa (bootloader + tabela + app ESP32-S3 em 0x10000) com uma
+// app de `appBytes` bytes, como as do CDN do M5Burner.
+inline std::string mergedFirmware(const char* project, const char* version, uint32_t appBytes) {
+  std::string image(0x10000, static_cast<char>(0xFF));
+  image[0] = static_cast<char>(0xE9);
+  image[0x8000] = static_cast<char>(0xAA);
+  image[0x8001] = 0x50;
+  image[0x8002] = 0;
+  image[0x8003] = 0;
+  putLe32(image, 0x8004, 0x10000);
+  putLe32(image, 0x8008, 0x600000);
+  std::string app(24, '\0');
+  app[0] = static_cast<char>(0xE9);
+  app[1] = 1;
+  app[12] = 9;
+  app[23] = 1;
+  const uint32_t segment = appBytes > 128 ? appBytes - 80 : 64;
+  app.resize(24 + 8 + segment, 'a');
+  putLe32(app, 24, 0x3C000020);
+  putLe32(app, 28, segment);
+  std::memset(&app[32], 0, 80);
+  putLe32(app, 32, 0xABCD5432);
+  std::memcpy(&app[32 + 16], version, std::strlen(version));
+  std::memcpy(&app[32 + 48], project, std::strlen(project));
+  const size_t end = (app.size() + 1 + 15) & ~static_cast<size_t>(15);
+  app.resize(end + 32, 'h');
+  return image + app;
+}
+
+inline const CannedResponse& pickFirmware(const std::string& lowerUrl) {
+  // A app do Bruce real tem ~4,3 MB: nao cabe na particao ota_1 (3,2 MB).
+  static const CannedResponse BRUCE{200, mergedFirmware("bruce", "1.16.1", 4498720)};
+  static const CannedResponse DEMO{200, mergedFirmware("cardputer-adv", "v0.3", 2624944)};
+  static const CannedResponse SMALL{200, mergedFirmware("app", "1.0", 300000)};
+  if (lowerUrl.find("/bruce.bin") != std::string::npos) return BRUCE;
+  if (lowerUrl.find("/demo.bin") != std::string::npos) return DEMO;
+  if (lowerUrl.find("/x.bin") != std::string::npos) return NOT_FOUND;
+  return SMALL;
+}
+
 inline const CannedResponse& pickResponse(const std::string& url) {
   const std::string lowerUrl = toLower(url);
+  if (lowerUrl.find("m5burner-api.m5stack.com/api/firmware") != std::string::npos)
+    return M5BURNER_CATALOG;
+  if (lowerUrl.find("m5burner-cdn.m5stack.com/firmware/") != std::string::npos)
+    return pickFirmware(lowerUrl);
   if (lowerUrl.find("/finance/search") != std::string::npos) return pickSearch(lowerUrl);
   if (lowerUrl.find("/finance/chart/") != std::string::npos) return pickChart(lowerUrl);
   if (lowerUrl.find("/rss/2.0/headline") != std::string::npos) return pickNews(lowerUrl);
@@ -195,6 +261,8 @@ struct WiFiClient {
   size_t available() {
     return response->body.size() > position ? response->body.size() - position : 0;
   }
+  int read(uint8_t* dst, size_t count) { return readBytes(reinterpret_cast<char*>(dst), count); }
+  bool connected() const { return position < response->body.size(); }
   int readBytes(char* dst, size_t count) {
     const size_t toCopy = std::min(count, response->body.size() - position);
     std::memcpy(dst, response->body.data() + position, toCopy);
@@ -216,6 +284,8 @@ class HTTPClient {
   void addHeader(const char*, const char*) {}
   void setFollowRedirects(followRedirects_t) {}
   void setTimeout(uint32_t) {}
+  void useHTTP10(bool) {}
+  void setUserAgent(const char*) {}
   int GET() { return selected_->status; }
   int getSize() { return static_cast<int>(selected_->body.size()); }
   static String errorToString(int code) { return String(code == -1 ? "connection refused" : "erro HTTP"); }

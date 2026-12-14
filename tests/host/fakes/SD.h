@@ -75,10 +75,47 @@ struct TestSD {
   std::map<std::string, std::shared_ptr<TestFileNode>> files;
   void end() {}
   template <class SPIType>
-  bool begin(int, SPIType&, int) { return present; }
+  bool begin(int, SPIType&, int, const char* = "/sd", uint8_t = 5) { return present; }
   int cardType() const { return present ? 1 : CARD_NONE; }
   bool exists(const char* path) const { return present && files.count(path) > 0; }
-  bool remove(const char* path) { return present && files.erase(path) > 0; }
+  bool remove(const char* path) {
+    if (!present || !files.count(path)) return false;
+    detach(path);
+    return files.erase(path) > 0;
+  }
+  bool mkdir(const char* path) {
+    if (!present || files.count(path)) return false;
+    add(path, true);
+    return true;
+  }
+  bool rmdir(const char* path) {
+    auto it = files.find(path);
+    if (!present || it == files.end() || !it->second->directory || !it->second->children.empty()) {
+      return false;
+    }
+    detach(path);
+    files.erase(it);
+    return true;
+  }
+  bool rename(const char* from, const char* to) {
+    auto it = files.find(from);
+    if (!present || it == files.end() || files.count(to)) return false;
+    const std::string content = it->second->content;
+    const bool directory = it->second->directory;
+    remove(from);
+    add(to, directory, content);
+    return true;
+  }
+  void detach(const std::string& path) {
+    const auto slash = path.find_last_of('/');
+    if (path == "/" || slash == std::string::npos) return;
+    const auto parent = slash == 0 ? std::string("/") : path.substr(0, slash);
+    auto it = files.find(parent);
+    auto node = files.find(path);
+    if (it == files.end() || node == files.end()) return;
+    auto& children = it->second->children;
+    children.erase(std::remove(children.begin(), children.end(), node->second), children.end());
+  }
   File open(const char* path, const char* mode = "r") {
     if (!present) return {};
     auto it = files.find(path);

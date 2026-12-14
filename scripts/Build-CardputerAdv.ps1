@@ -48,6 +48,24 @@ try {
             $ErrorActionPreference = $previousPreference
         }
         if ($LASTEXITCODE -ne 0) { throw "Falha na compilacao: codigo $LASTEXITCODE" }
+        if ($UploadPort) {
+            # App "Apps": o instalador so grava apps externas com o bootloader
+            # de recuperacao (ligar ou RST volta sempre ao CardputerOS em
+            # ota_0). O pio grava o bootloader normal; este substitui-o.
+            $recovery = Join-Path $root 'bootloader\.pio\build\recovery\bootloader-normalized.bin'
+            if (-not (Test-Path -LiteralPath $recovery)) {
+                Write-Warning 'Bootloader de recuperacao em falta: corra scripts\Build-Experimental.ps1. A app Apps fica sem instalar.'
+            } else {
+                $python = Join-Path (Split-Path -Parent $packages) 'penv\Scripts\python.exe'
+                $esptool = Join-Path $link 'tool-esptoolpy\esptool.py'
+                $ErrorActionPreference = 'Continue'
+                & $python $esptool --chip esp32s3 --port $UploadPort --before default_reset `
+                    --after watchdog_reset write_flash 0x0 $recovery 2>&1 | ForEach-Object { "$_" }
+                $ErrorActionPreference = $previousPreference
+                if ($LASTEXITCODE -ne 0) { throw "Falha ao gravar o bootloader de recuperacao: $LASTEXITCODE" }
+                Write-Output 'Bootloader de recuperacao gravado em 0x0.'
+            }
+        }
     } finally {
         Pop-Location
     }

@@ -12,6 +12,7 @@
 #include "Settings.h"
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
 #include "FirmwareInstall.h"
+#include "AppStore.h"
 #endif
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 #include "WifiCsi.h"
@@ -22,6 +23,9 @@
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
 #include "Market.h"
 #endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+#include "SubGhz.h"
+#endif
 #ifdef CARDPUTER_DEBUG_MIRROR
 #include "DebugMirror.h"
 #define CPOS_STAGE(n) (cpos_stage = (n))
@@ -29,10 +33,19 @@
 #define CPOS_STAGE(n) ((void)0)
 #endif
 #include "BoardPins.h"
+#include "DebugLog.h"
 #include "SdBus.h"
 #include "Sound.h"
 #include <M5Cardputer.h>
 #include <SPI.h>
+
+// Montagem do microSD para o adaptador Meshtastic (mapas), que nao pode
+// incluir SdBus.h por causa das macros de pinos da variante do core.
+namespace CardputerOS {
+namespace SdBus {
+bool mountShared() { return mount(false); }
+}
+}
 
 namespace CardputerOS {
 namespace {
@@ -52,12 +65,26 @@ void drawAbout() {
   display.setCursor(3, 27);
   display.print("Cardputer OS - v0.3");
   display.setCursor(3, 43);
-  display.print("Apps: livros, sensores, teclado.");
+  display.print("Livros, microSD, sensores, teclado.");
   display.setCursor(3, 59);
 #ifdef CARDPUTER_OS_NO_MESH
-  display.print("Wi-Fi: Sabemos. Sem Meshtastic.");
+  display.print("Sem LoRa (versao Lite).");
 #else
-  display.print("Wi-Fi: Sabemos; LoRa: Meshtastic.");
+  display.print("LoRa: Meshtastic (Cap LoRa-1262).");
+#endif
+  display.setCursor(3, 75);
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  display.print("Wi-Fi: Sabemos e Mercado.");
+#else
+  display.print("Wi-Fi: Sabemos.");
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  display.setCursor(3, 91);
+  display.print("Cap CC1101: Sub-GHz (so rececao).");
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  display.setCursor(3, 107);
+  display.print("Apps: catalogo e instalar do SD.");
 #endif
 }
 
@@ -76,6 +103,14 @@ void handleEnter() {
       Sabemos::openSabemos();
 #ifndef CARDPUTER_OS_NO_MESH
     } else if (screen == Screen::Meshtastic) {
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+      // Modo instalador: a malha nao arrancou; a app Apps explica e
+      // BACKSPACE la reinicia com Meshtastic.
+      if (AppStore::installerMode()) {
+        AppStore::open();
+        return;
+      }
+#endif
       MeshUi::open();
 #endif
     } else if (screen == Screen::Explorer) {
@@ -92,7 +127,20 @@ void handleEnter() {
 #endif
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
     } else if (screen == Screen::Market) {
+#ifndef CARDPUTER_OS_NO_MESH
+      // Com Meshtastic o Wi-Fi so liga quando uma app o pede: o Mercado
+      // tenta a rede guardada (desliga o BLE ate reiniciar, como Sabemos).
+      Sabemos::autoConnectSaved();
+#endif
       Market::open();
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+    } else if (screen == Screen::SubGhz) {
+      SubGhz::open();
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+    } else if (screen == Screen::Apps) {
+      AppStore::open();
 #endif
     } else {
       drawAbout();
@@ -104,6 +152,12 @@ void handleEnter() {
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::FirmwareInstall) {
     FirmwareInstall::handleEnter();
+  } else if (screen == Screen::Apps) {
+    AppStore::handleEnter();
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  } else if (screen == Screen::SubGhz) {
+    SubGhz::handleEnter();
 #endif
   }
 }
@@ -124,10 +178,16 @@ void handleKey(char key) {
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::FirmwareInstall) {
     FirmwareInstall::handleKey(key);
+  } else if (screen == Screen::Apps) {
+    AppStore::handleKey(key);
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
     MeshUi::handleMeshtasticKey(key);
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  } else if (screen == Screen::SubGhz) {
+    SubGhz::handleKey(key);
 #endif
   }
 }
@@ -153,9 +213,16 @@ void handleBack() {
     Gps::close();
     showMenu();
 #endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  } else if (screen == Screen::SubGhz) {
+    SubGhz::close();
+    showMenu();
+#endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   } else if (screen == Screen::FirmwareInstall) {
     if (!FirmwareInstall::handleBack()) showMenu();
+  } else if (screen == Screen::Apps) {
+    if (!AppStore::handleBack()) showMenu();
 #endif
   } else if (screen != Screen::Menu) {
     showMenu();
@@ -180,6 +247,14 @@ void handleDirection(Direction direction) {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   } else if (screen == Screen::Market) {
     Market::handleDirection(direction);
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  } else if (screen == Screen::SubGhz) {
+    SubGhz::handleDirection(direction);
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  } else if (screen == Screen::Apps) {
+    AppStore::handleDirection(direction);
 #endif
   }
 }
@@ -212,6 +287,9 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 #endif
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   textInput = textInput || (screen == Screen::WifiCsi && WifiCsi::wantsTextInput());
+#endif
+#ifndef CARDPUTER_OS_NO_MESH
+  textInput = textInput || (screen == Screen::Meshtastic && MeshUi::wantsTextInput());
 #endif
   if (pressed && !keys.fn) {
     if (keys.enter) Sound::select();
@@ -287,8 +365,22 @@ void setup() {
   CardputerOS::Sabemos::autoConnectSaved();
 #endif
   CPOS_STAGE(5);
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  // Arranque pedido pela app Apps (modo instalador): sem Meshtastic, para
+  // haver memoria para Wi-Fi + HTTPS; abre logo a app.
+  const bool installerBoot = CardputerOS::AppStore::takeInstallerBoot();
+#else
+  const bool installerBoot = false;
+#endif
+  (void)installerBoot;
 #ifndef CARDPUTER_OS_NO_MESH
-  MeshtasticApp::begin();
+  if (!installerBoot) MeshtasticApp::begin();
+  else CPOS_LOGI("arranque", "modo instalador, Meshtastic parado");
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  if (installerBoot) {
+    CardputerOS::AppStore::open();
+  } else
 #endif
   CardputerOS::Launcher::drawMenu();
   CPOS_STAGE(6);
@@ -330,8 +422,12 @@ void loop() {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   if (currentScreen() == Screen::Market) Market::update();
 #endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  if (currentScreen() == Screen::SubGhz) SubGhz::update();
+#endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   FirmwareInstall::update();
+  AppStore::update();
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
   MeshUi::update();

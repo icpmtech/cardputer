@@ -23,6 +23,7 @@ inline wl_status_t wifiStatus = WL_DISCONNECTED;
 struct FakeWiFi {
   bool persistent(bool) { return true; }
   bool mode(wifi_mode_t) { return true; }
+  wifi_mode_t getMode() { return WIFI_OFF; }
   wl_status_t begin(const char*, const char* = nullptr) {
     wifiStatus = WL_CONNECTED;
     return wifiStatus;

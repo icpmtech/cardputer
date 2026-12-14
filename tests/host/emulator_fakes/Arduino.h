@@ -18,5 +18,6 @@ inline EmulatorSerial Serial;
 struct EmulatorEsp {
   void restart() { std::fprintf(stderr, "ESP.restart ignorado no emulador\n"); }
   uint32_t getMaxAllocHeap() const { return 160000; }
+  uint32_t getFreeHeap() const { return 200000; }
 };
 inline EmulatorEsp ESP;

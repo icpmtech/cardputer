@@ -10,4 +10,10 @@ struct esp_image_header_t {
   uint16_t chip_id;
 };
 struct esp_image_segment_header_t { uint32_t data_len; };
-struct esp_app_desc_t { uint32_t magic_word; };
+struct esp_app_desc_t {
+  uint32_t magic_word;
+  uint32_t secure_version;
+  uint32_t reserv1[2];
+  char version[32];
+  char project_name[32];
+};

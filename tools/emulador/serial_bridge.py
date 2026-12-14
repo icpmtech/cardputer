@@ -17,6 +17,7 @@ Linhas de estado proprias comecam por "@@BRIDGE ". Se a porta desaparecer
 tenta voltar a abri-la a cada 500 ms, sem terminar.
 """
 import json
+import os
 import sys
 import threading
 import time
@@ -26,10 +27,26 @@ import serial.tools.list_ports
 
 ESPRESSIF_VID = 0x303A
 
+# O servidor (device.js) le o stdout em UTF-8. No Windows o stdout de um
+# processo filho usa a pagina de codigo do sistema (cp1252) e qualquer
+# caracter fora dela (os registos do Meshtastic trazem, por exemplo, U+FFFD)
+# matava a thread de leitura com UnicodeEncodeError.
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except AttributeError:
+        pass
+
 
 def emit(text):
-    sys.stdout.write(text + "\n")
-    sys.stdout.flush()
+    try:
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        # O servidor que lancou a ponte desapareceu (stdout partido): sai ja,
+        # para o sistema fechar a porta COM em vez de a deixar presa por um
+        # processo orfao.
+        os._exit(0)
 
 
 def list_ports():
@@ -145,6 +162,10 @@ def main():
     reader = threading.Thread(target=bridge.read_loop, daemon=True)
     reader.start()
     bridge.write_loop()
+    # stdin fechado (@@BYE ou servidor terminado): fecha a porta e sai sem
+    # esperar pela thread de leitura.
+    bridge.drop("stdin fechado")
+    os._exit(0)
 
 
 if __name__ == "__main__":

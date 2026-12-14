@@ -21,6 +21,15 @@ constexpr AppEntry APPS[] = {
   {"Meshtastic", Screen::Meshtastic, '6'},
   {"microSD", Screen::Explorer, '7'},
   {"Definicoes", Screen::Settings, '8'},
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  {"Mercado", Screen::Market, 'm'},
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  {"Sub-GHz", Screen::SubGhz, 'r'},
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  {"Apps", Screen::Apps, 'a'},
+#endif
 #else
   {"microSD", Screen::Explorer, '6'},
   {"Definicoes", Screen::Settings, '7'},
@@ -32,6 +41,12 @@ constexpr AppEntry APPS[] = {
 #endif
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   {"Mercado", Screen::Market, 'm'},
+#endif
+#ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
+  {"Sub-GHz", Screen::SubGhz, 'r'},
+#endif
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  {"Apps", Screen::Apps, 'a'},
 #endif
 #endif
 };
@@ -89,6 +104,18 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawCircle(x + 8, y + 7, 6, color);
     display.fillRect(x + 7, y + 1, 2, 13, color);
     display.fillRect(x + 2, y + 6, 12, 2, color);
+  } else if (APPS[appIndex].screen == Screen::SubGhz) {
+    // Antena com ondas.
+    display.fillRect(x + 7, y + 6, 2, 9, color);
+    display.drawCircle(x + 8, y + 5, 2, color);
+    display.drawLine(x + 3, y + 1, x + 3, y + 9, color);
+    display.drawLine(x + 13, y + 1, x + 13, y + 9, color);
+  } else if (APPS[appIndex].screen == Screen::Apps) {
+    // Caixa com seta para baixo (instalar).
+    display.drawRect(x + 1, y + 8, 14, 7, color);
+    display.fillRect(x + 7, y + 1, 2, 8, color);
+    display.drawLine(x + 4, y + 6, x + 8, y + 10, color);
+    display.drawLine(x + 11, y + 6, x + 7, y + 10, color);
   } else if (APPS[appIndex].screen == Screen::Market) {
     display.fillRect(x + 2, y + 9, 3, 5, color);
     display.fillRect(x + 7, y + 5, 3, 9, color);
@@ -127,7 +154,14 @@ void drawMenu() {
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 104);
-#if defined(CARDPUTER_MARKET_EXPERIMENTAL)
+#if defined(CARDPUTER_MARKET_EXPERIMENTAL) && defined(CARDPUTER_SUBGHZ_EXPERIMENTAL) && \
+    !defined(CARDPUTER_OS_NO_MESH)
+  display.print("1-8, M, R: acesso rapido");
+#elif defined(CARDPUTER_MARKET_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+  display.print("1-8, M: acesso rapido");
+#elif defined(CARDPUTER_MARKET_EXPERIMENTAL) && defined(CARDPUTER_SUBGHZ_EXPERIMENTAL)
+  display.print("1-9, M, R: acesso rapido");
+#elif defined(CARDPUTER_MARKET_EXPERIMENTAL)
   display.print("1-9, M: acesso rapido");
 #elif defined(CARDPUTER_GPS_EXPERIMENTAL)
   display.print("1-9: acesso rapido");

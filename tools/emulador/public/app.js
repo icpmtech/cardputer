@@ -50,6 +50,11 @@
       } else if (op.kind === 'rect') {
         targetCtx.fillStyle = cssColor(op.color);
         targetCtx.fillRect(op.x * scale, op.y * scale, op.w * scale, op.h * scale);
+      } else if (op.kind === 'outline') {
+        // drawRect: so o contorno de 1 px, como no ecra do aparelho.
+        targetCtx.strokeStyle = cssColor(op.color);
+        targetCtx.lineWidth = scale;
+        targetCtx.strokeRect((op.x + 0.5) * scale, (op.y + 0.5) * scale, (op.w - 1) * scale, (op.h - 1) * scale);
       } else if (op.kind === 'roundRect') {
         targetCtx.fillStyle = cssColor(op.color);
         const x = op.x * scale, y = op.y * scale, w = op.w * scale, h = op.h * scale;
@@ -294,7 +299,8 @@
     if (event.key === 'Escape') return; // deixa o Esc fechar o ecra grande
     event.preventDefault();
     if (event.key === 'Enter') { sendSpecial('ENTER'); return; }
-    if (event.key === 'Backspace') { sendSpecial('DEL'); return; }
+    if (event.key === 'Backspace') { sendSpecial(event.ctrlKey || event.altKey ? 'FN_DEL' : 'DEL'); return; }
+    if (event.key === 'Tab') { sendSpecial('TAB'); return; }
     if (event.key === 'ArrowUp') { sendSpecial('UP'); return; }
     if (event.key === 'ArrowDown') { sendSpecial('DOWN'); return; }
     if (event.key === 'ArrowLeft') { sendSpecial('LEFT'); return; }
@@ -330,7 +336,11 @@
   const skinSelect = document.getElementById('skinSelect');
   const deviceFrame = document.querySelector('.device-frame');
   const meshQueueEl = document.getElementById('meshQueue');
-  const SKINS = ['adv', 'graphite', 'meshkit'];
+  const capSelect = document.getElementById('capSelect');
+  const SKINS = ['adv', 'graphite'];
+  const CAPS = ['none', 'lora', 'cc1101'];
+  const ccBand = document.querySelector('.cc1101-layer .cc-band');
+  deviceFrame.dataset.antenna = '868';
   let currentVariant = null;
 
   function applySkin(skin) {
@@ -339,16 +349,36 @@
     skinSelect.value = skin;
     try { localStorage.setItem('cardputer-skin', skin); } catch (e) { /* sem armazenamento */ }
   }
+  // So um CAP de cada vez (mesmo conector, mesmo CS G5). So desenha; a
+  // simulacao muda em chooseCap.
+  function showCap(cap) {
+    if (!CAPS.includes(cap)) cap = 'none';
+    for (const name of CAPS) deviceFrame.classList.toggle('cap-' + name, name === cap);
+    capSelect.value = cap;
+  }
+  // Encaixar um CAP: desenha-o e poe a simulacao igual ao aparelho real.
+  function chooseCap(cap) {
+    showCap(cap);
+    sendAction({ type: 'cc1101', value: cap === 'cc1101' ? 'present' : 'missing' }, 'CAP: ' + cap);
+    if (currentVariant === 'mesh') {
+      sendAction({ type: 'mesh', value: cap === 'lora' ? 'ready' : 'nocap' }, 'CAP: ' + cap);
+    }
+  }
   function syncVariant(state) {
+    // Skin Cap CC1101: a antena desenhada segue a tecla a da app Sub-GHz.
+    if (state.subghzAntenna && String(state.subghzAntenna) !== deviceFrame.dataset.antenna) {
+      deviceFrame.dataset.antenna = String(state.subghzAntenna);
+    }
+    if (ccBand) ccBand.textContent = state.cc1101 === false ? 'sem CAP' : 'ANT ' + deviceFrame.dataset.antenna;
     if (state.variant !== currentVariant) {
       currentVariant = state.variant;
       variantSelect.value = state.variant;
       document.querySelectorAll('[data-variant]').forEach((el) => {
         el.hidden = !el.dataset.variant.split(' ').includes(state.variant);
       });
-      // O Mesh Kit tem o CAP LoRa; o firmware Lite corre num ADV sem CAP.
-      if (state.variant === 'mesh') applySkin('meshkit');
-      else if (skinSelect.value === 'meshkit') applySkin('adv');
+      // O Mesh Kit traz o Cap LoRa; o Lite nao usa o LoRa.
+      if (state.variant === 'mesh') showCap('lora');
+      else showCap(state.cc1101 ? 'cc1101' : 'none');
     }
     if (state.variant === 'mesh') {
       meshQueueEl.textContent = state.meshQueued
@@ -359,7 +389,9 @@
   let savedSkin = 'adv';
   try { savedSkin = localStorage.getItem('cardputer-skin') || 'adv'; } catch (e) { /* idem */ }
   applySkin(savedSkin);
+  showCap('none');
   skinSelect.addEventListener('change', () => applySkin(skinSelect.value));
+  capSelect.addEventListener('change', () => chooseCap(capSelect.value));
   variantSelect.addEventListener('change', async () => {
     const name = variantSelect.value;
     log('A mudar o firmware simulado para ' + name + '...');
@@ -379,7 +411,22 @@
     log('Firmware ' + name + ' -> ' + state.screen);
   });
   document.querySelectorAll('button[data-mesh]').forEach((button) => {
-    button.addEventListener('click', () => sendAction({ type: 'mesh', value: button.dataset.mesh }, 'malha: ' + button.textContent));
+    button.addEventListener('click', () => {
+      // "Regiao + radio" e o Cap LoRa a responder; "Sem CAP" tira-o.
+      if (button.dataset.mesh === 'ready') showCap('lora');
+      else if (button.dataset.mesh === 'nocap' && capSelect.value === 'lora') showCap('none');
+      sendAction({ type: 'mesh', value: button.dataset.mesh }, 'malha: ' + button.textContent);
+    });
+  });
+  document.querySelectorAll('button[data-cc1101]').forEach((button) => {
+    button.addEventListener('click', () => {
+      // CAP presente encaixa o Cap CC1101 (e tira o LoRa); ausente tira-o.
+      if (button.dataset.cc1101 === 'present') chooseCap('cc1101');
+      else {
+        if (capSelect.value === 'cc1101') showCap('none');
+        sendAction({ type: 'cc1101', value: 'missing' }, 'Cap CC1101: ' + button.textContent);
+      }
+    });
   });
 
   // "Ecra grande": mostra so o ecra simulado, muito ampliado, por cima de

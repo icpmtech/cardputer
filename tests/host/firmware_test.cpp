@@ -43,12 +43,7 @@ void reset() {
   std::memset(sabemosInput, 0, sizeof(sabemosInput));
   sabemosInputLength = 0;
   sabemosError[0] = '\0';
-  meshtasticUiMode = MeshtasticUiMode::Overview;
-  meshtasticTextLength = 0;
-  meshtasticText[0] = '\0';
-  meshtasticNotice[0] = '\0';
-  meshtasticSelectedNode = 0;
-  lastMeshtasticDraw = 0;
+  CardputerOS::MeshUi::close();
   lastImuRead = lastBatteryRead = 0;
   testMillis = 0;
   clearKeyboardText();

@@ -9,9 +9,10 @@ microSD e compreender os limites de compatibilidade e recuperacao.
 
 ![Cartao microSD e duas areas da flash](../../imagens/17-instalar-apps-microsd.svg)
 
-**Experimental:** esta funcionalidade e o bootloader de recuperacao foram
-compilados, mas ainda nao foram testados num Cardputer ADV fisico. Nao utilize
-estes passos como procedimento de recuperacao ate essa validacao.
+**Atualizado:** o instalador evoluiu para a app **Apps** do
+[capitulo 24](../24-apps-catalogo/README.md): aceita tambem imagens completas
+(extrai a app), tem catalogo online, existe no firmware Meshtastic e foi
+testado no Cardputer ADV. Este capitulo fica como introducao ao conceito.
 
 ## Firmware nao e uma app isolada
 

@@ -24,14 +24,39 @@ function findPython() {
   for (const candidate of candidates) if (fs.existsSync(candidate)) return candidate;
   return IS_WIN ? 'python' : 'python3';
 }
-const PYTHON = process.env.DEVICE_PYTHON || findPython();
+// No Windows, penv\Scripts\python.exe e um lancador que arranca o Python
+// base como processo filho. Ao terminar a ponte, o filho podia ficar orfao
+// com a porta COM aberta ("Access is denied" na ligacao seguinte). Por isso
+// usamos diretamente o Python base (pyvenv.cfg "home") com o site-packages do
+// PlatformIO no PYTHONPATH: um so processo, que o killTree termina.
+function resolvePython() {
+  const utf8 = { PYTHONIOENCODING: 'utf-8' };
+  if (process.env.DEVICE_PYTHON) return { exe: process.env.DEVICE_PYTHON, env: Object.assign({}, process.env, utf8) };
+  if (IS_WIN) {
+    try {
+      const cfg = fs.readFileSync(path.join(PIO_HOME, 'penv', 'pyvenv.cfg'), 'utf8');
+      const home = /^home\s*=\s*(.+)$/m.exec(cfg)[1].trim();
+      const base = path.join(home, 'python.exe');
+      const site = path.join(PIO_HOME, 'penv', 'Lib', 'site-packages');
+      if (fs.existsSync(base) && fs.existsSync(site)) {
+        const extra = process.env.PYTHONPATH ? path.delimiter + process.env.PYTHONPATH : '';
+        return { exe: base, env: Object.assign({}, process.env, utf8, { PYTHONPATH: site + extra }) };
+      }
+    } catch (error) {
+      // Sem pyvenv.cfg legivel: usa o lancador do venv.
+    }
+  }
+  return { exe: findPython(), env: Object.assign({}, process.env, utf8) };
+}
+const PY = resolvePython();
+const PYTHON = PY.exe;
 const ESPTOOL = path.join(PIO_HOME, 'packages', 'tool-esptoolpy', 'esptool.py');
 const ADDR2LINE = path.join(PIO_HOME, 'packages', 'toolchain-xtensa-esp32s3', 'bin',
   'xtensa-esp32s3-elf-addr2line' + (IS_WIN ? '.exe' : ''));
 
 function findElf() {
   if (process.env.DEVICE_ELF) return process.env.DEVICE_ELF;
-  for (const env of ['cardputer-os-debug', 'cardputer-os-experimental', 'cardputer-os']) {
+  for (const env of ['cardputer-os-debug', 'cardputer-adv-debug', 'cardputer-os-experimental', 'cardputer-os', 'cardputer-adv']) {
     const elf = path.join(ROOT, '.pio', 'build', env, 'firmware.elf');
     if (fs.existsSync(elf)) return elf;
   }
@@ -259,7 +284,10 @@ function createDevice(broadcast) {
   function handleLine(rawLine) {
     const line = rawLine.replace(/\r$/, '');
     if (!line) return;
-    if (!line.startsWith('@@BRIDGE ')) state.lastLineAt = Date.now();
+    if (!line.startsWith('@@BRIDGE ')) {
+      state.lastLineAt = Date.now();
+      if (line.startsWith('@@')) state.mirrorSeen = true;
+    }
     if (line.startsWith('@@FB') || line.startsWith('@@FR') || line.startsWith('@@FE')) {
       handleFrameLine(line);
       return;
@@ -367,7 +395,7 @@ function createDevice(broadcast) {
   function bootToApp(target) {
     const attempt = (n) => new Promise((resolve) => {
       execFile(PYTHON, [ESPTOOL, '--port', target, '--before', 'default_reset', '--after', 'watchdog_reset',
-        '--connect-attempts', '3', 'chip_id'], { timeout: 40000 }, (err, stdout, stderr) => {
+        '--connect-attempts', '3', 'chip_id'], { timeout: 40000, env: PY.env }, (err, stdout, stderr) => {
         const out = (stdout || '') + (stderr || '');
         if (/watchdog/i.test(out) && /MAC:/.test(out)) { resolve({ ok: true }); return; }
         if (n > 1 && /busy|denied/i.test(out)) { setTimeout(() => attempt(n - 1).then(resolve), 1500); return; }
@@ -389,7 +417,7 @@ function createDevice(broadcast) {
     state.recoveries = (state.recoveries || 0) + 1;
     if (state.recoveries > 3) {
       addIssue('error', 'serie', 'O aparelho nao responde pela USB depois de 3 recuperacoes',
-        'Ultimo motivo: ' + reason + '. Confirme que tem o firmware cardputer-os-debug.');
+        'Ultimo motivo: ' + reason + '. Confirme que tem o firmware cardputer-os-debug ou cardputer-adv-debug.');
       return;
     }
     addLog('warn', 'Sem resposta do aparelho (' + reason + '); a recuperar pela via esptool');
@@ -430,8 +458,9 @@ function createDevice(broadcast) {
     state._waitLogged = false;
     state.writeTimeoutLogged = false;
     state.openedAt = Date.now();
+    state.mirrorSeen = false;
     const args = ['-u', BRIDGE, port];
-    const bridge = spawn(PYTHON, args, { cwd: __dirname, stdio: ['pipe', 'pipe', 'pipe'] });
+    const bridge = spawn(PYTHON, args, { cwd: __dirname, env: PY.env, stdio: ['pipe', 'pipe', 'pipe'] });
     state.bridge = bridge;
     let buffer = '';
     bridge.stdout.on('data', (chunk) => {
@@ -464,7 +493,14 @@ function createDevice(broadcast) {
       send('@@PING');
       const now = Date.now();
       const lastData = Math.max(state.lastLineAt || 0, state.openedAt || 0);
-      if (now - lastData > 7000) {
+      // No arranque (antes do primeiro @@ do espelho) o firmware completo com
+      // Meshtastic pode ficar mais de 10 s calado (procura de I2C, radio,
+      // BLE); so depois de o espelho responder vale o limite curto.
+      // O firmware Mesh Kit ("debug mesh") pode bloquear varios segundos
+      // depois do arranque (deteccao do GPS, inicio do BLE NimBLE).
+      const meshFirmware = Boolean(state.info && /mesh/.test(state.info.fw || ''));
+      const silenceLimit = !state.mirrorSeen ? 45000 : meshFirmware ? 30000 : 7000;
+      if (now - lastData > silenceLimit) {
         scheduleRecovery('sem dados ha ' + Math.round((now - lastData) / 1000) + ' s');
         return;
       }
@@ -506,7 +542,7 @@ function createDevice(broadcast) {
 
   function listPorts() {
     return new Promise((resolve) => {
-      execFile(PYTHON, [BRIDGE, '--list'], { timeout: 8000 }, (err, stdout, stderr) => {
+      execFile(PYTHON, [BRIDGE, '--list'], { timeout: 8000, env: PY.env }, (err, stdout, stderr) => {
         if (err) {
           resolve({ error: 'Falha a listar portas com ' + PYTHON + ': ' + (stderr || err.message).trim() });
           return;

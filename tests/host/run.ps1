@@ -54,6 +54,12 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do instalador.' }
 & $installerTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do instalador.' }
 
+$appStoreTest = Join-Path $build 'appstore_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'appstore_test.cpp') -o $appStoreTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da app Apps.' }
+& $appStoreTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da app Apps.' }
+
 $vaultTest = Join-Path $build 'wifi_vault_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'wifi_vault_test.cpp') -o $vaultTest
@@ -108,6 +114,14 @@ $wifiLogTest = Join-Path $build 'wifi_diagnostics_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar diagnostico Wi-Fi.' }
 & $wifiLogTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no diagnostico Wi-Fi.' }
+
+$subGhzTest = Join-Path $build 'subghz_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'subghz_test.cpp') (Join-Path $root 'CardputerOS\Cc1101.cpp') `
+    (Join-Path $root 'CardputerOS\SubGhz.cpp') (Join-Path $root 'CardputerOS\Ui.cpp') -o $subGhzTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar Sub-GHz.' }
+& $subGhzTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no Sub-GHz.' }
 
 $gpsTest = Join-Path $build 'gps_navigation_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `

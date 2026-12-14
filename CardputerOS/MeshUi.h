@@ -11,5 +11,7 @@ void handleDirection(Direction direction);
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys);
 void update();
 void close();
+// Ao escrever uma mensagem ou nome, ; , . / sao texto e nao setas.
+bool wantsTextInput();
 }
 }

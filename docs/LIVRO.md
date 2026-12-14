@@ -40,6 +40,8 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 20 | [Espelho de depuracao e emulador](capitulos/20-espelho-depuracao/README.md) | Depurar o aparelho real a partir do browser |
 | 21 | [Som, alertas de preco e redes Wi-Fi cifradas](capitulos/21-som-alertas-redes/README.md) | Guardar preferencias na NVS e dados cifrados no microSD |
 | 22 | [Galeria de ecras das aplicacoes](capitulos/22-galeria-ecras/README.md) | Reconhecer cada app pelas capturas numeradas |
+| 23 | [Sub-GHz com o Cap CC1101](capitulos/23-sub-ghz-cc1101/README.md) | Analisador de espectro so de rececao, antenas 868/433/315 e os dois CAPs no emulador |
+| 24 | [Apps: catalogo online e instalador](capitulos/24-apps-catalogo/README.md) | Catalogo M5Burner em fluxo, imagens .bin, ota_1, modo instalador e o bootloader de recuperacao |
 
 ## Numeracao
 

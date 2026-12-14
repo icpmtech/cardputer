@@ -26,7 +26,7 @@ struct TestDisplay {
   // real (ver tests/host/ui_snapshot_tool.cpp). Nao substitui os campos
   // acima: e so um registo adicional, nao destrutivo, dos mesmos eventos.
   struct DrawOp {
-    enum Kind { FillScreen, Rect, RoundRect, Circle, Line, Text } kind;
+    enum Kind { FillScreen, Rect, RoundRect, Circle, Line, Text, Outline } kind;
     int x = 0;
     int y = 0;
     int width = 0;
@@ -93,7 +93,7 @@ struct TestDisplay {
   // Contorno: so regista a operacao (nao apaga texto, ao contrario de fillRect).
   void drawRect(int x, int top, int width, int height, int color) {
     DrawOp op;
-    op.kind = DrawOp::Rect;
+    op.kind = DrawOp::Outline;
     op.x = x; op.y = top; op.width = width; op.height = height;
     op.color = static_cast<uint32_t>(color);
     ops.push_back(op);

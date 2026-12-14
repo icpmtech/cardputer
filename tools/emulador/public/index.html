@@ -32,6 +32,33 @@
           <text x="1050" y="117" font-family="Segoe UI, sans-serif" font-size="18" fill="#c9ccd3" text-anchor="middle">GNSS</text>
           <text x="760" y="116" font-family="Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#e6e7ea" text-anchor="middle">CAP LoRa-1262</text>
         </svg>
+        <!-- Skin Cap CC1101: CAP Sub-GHz no topo e a antena RP-SMA que a app
+             Sub-GHz indica (tecla a: 868, 433 ou 315 MHz; maior = frequencia
+             mais baixa). Desenho esquematico (nao e uma fotografia do produto). -->
+        <svg class="cc1101-layer" viewBox="0 0 1536 1024" aria-hidden="true">
+          <g class="cc-ant cc-ant-868">
+            <line x1="1170" y1="112" x2="1354" y2="63" stroke="#15161a" stroke-width="22" stroke-linecap="round"/>
+            <line x1="1225" y1="97" x2="1354" y2="63" stroke="#25272b" stroke-width="26" stroke-linecap="round"/>
+          </g>
+          <g class="cc-ant cc-ant-433">
+            <line x1="1170" y1="112" x2="1445" y2="38" stroke="#15161a" stroke-width="22" stroke-linecap="round"/>
+            <line x1="1253" y1="90" x2="1445" y2="38" stroke="#25272b" stroke-width="26" stroke-linecap="round"/>
+          </g>
+          <g class="cc-ant cc-ant-315">
+            <line x1="1170" y1="112" x2="1513" y2="20" stroke="#15161a" stroke-width="22" stroke-linecap="round"/>
+            <line x1="1273" y1="84" x2="1513" y2="20" stroke="#25272b" stroke-width="26" stroke-linecap="round"/>
+          </g>
+          <rect x="1150" y="92" width="40" height="40" rx="6" fill="#c9a24a" stroke="#7d6326" stroke-width="5"/>
+          <rect x="392" y="78" width="760" height="78" rx="16" fill="#1f3b5c" stroke="#0f1c2c" stroke-width="4"/>
+          <rect x="420" y="92" width="86" height="50" rx="5" fill="#111"/>
+          <text x="463" y="124" font-family="Consolas, monospace" font-size="15" fill="#9aa3ad" text-anchor="middle">CC1101</text>
+          <rect x="526" y="96" width="44" height="22" rx="3" fill="#2f5a87"/>
+          <rect x="526" y="122" width="44" height="22" rx="3" fill="#2f5a87"/>
+          <text x="770" y="116" font-family="Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#e6e7ea" text-anchor="middle">CAP CC1101</text>
+          <text x="770" y="142" font-family="Segoe UI, sans-serif" font-size="17" fill="#b7c3d0" text-anchor="middle">Sub-GHz · so rececao</text>
+          <rect x="980" y="90" width="150" height="40" rx="6" fill="#2a4a6e" stroke="#4d6f96" stroke-width="2"/>
+          <text class="cc-band" x="1055" y="119" font-family="Segoe UI, sans-serif" font-size="24" font-weight="700" fill="#f2c14e" text-anchor="middle">ANT</text>
+        </svg>
         <div class="screen-box">
           <canvas id="screen" width="960" height="540"></canvas>
         </div>
@@ -62,10 +89,17 @@
             <select id="skinSelect" aria-label="Skin do aparelho">
               <option value="adv">Cardputer ADV branco</option>
               <option value="graphite">Cardputer ADV grafite</option>
-              <option value="meshkit">Mesh Kit (ADV + CAP LoRa-1262)</option>
+            </select>
+          </label>
+          <label class="field">CAP encaixado
+            <select id="capSelect" aria-label="CAP encaixado no topo">
+              <option value="none">Nenhum</option>
+              <option value="lora">Cap LoRa-1262 (Mesh Kit)</option>
+              <option value="cc1101">Cap CC1101 (Sub-GHz)</option>
             </select>
           </label>
         </div>
+        <p class="hint">Os dois CAPs usam o mesmo conector e o mesmo CS (G5): so um de cada vez. Escolher um CAP muda tambem a simulacao (radio LoRa pronto ou CC1101 presente).</p>
         <h2>Visualizacao</h2>
         <div class="row">
           <button id="bigScreenBtn">Ecra grande</button>
@@ -97,11 +131,26 @@
           <button data-key="8">8 Wi-Fi CSI</button>
           <button data-key="9">9 GPS</button>
           <button data-key="m">M Mercado</button>
+          <button data-key="r">R Sub-GHz</button>
         </div>
         <div class="row" data-variant="mesh" hidden>
           <button data-key="6">6 Meshtastic</button>
           <button data-key="7">7 microSD</button>
           <button data-key="8">8 Definicoes</button>
+          <button data-key="m">M Mercado</button>
+          <button data-key="r">R Sub-GHz</button>
+        </div>
+        <h2>Sub-GHz (Cap CC1101 simulado, so rececao)</h2>
+        <div class="row" data-variant="lite mesh">
+          <button data-cc1101="present" title="CAP ligado: ruido, 433,92 / 868,35 / 315 MHz simulados">CAP presente</button>
+          <button data-cc1101="missing" class="danger" title="CAP desligado: a app explica e ENTER tenta de novo">CAP ausente</button>
+        </div>
+        <div class="row" data-variant="lite mesh">
+          <button data-key="a" title="Antena enroscada: 868, 433 ou 315 MHz">a Antena</button>
+          <button data-key="v" title="Espectro, Cascata, Sintonia">v Vista</button>
+          <button data-key="p" title="Cursor no pico">p Pico</button>
+          <button data-key="b" title="Largura de banda 58-812 kHz">b Largura</button>
+          <button data-key="h" title="Limpar picos e cascata">h Limpar</button>
         </div>
         <div data-variant="mesh" hidden>
           <h2>Malha simulada (Meshtastic)</h2>
@@ -113,10 +162,13 @@
           </div>
           <div class="row">
             <button data-mesh="msg">Receber mensagem</button>
+            <button data-mesh="dm">Receber mensagem direta</button>
+            <button data-mesh="nogps">Sem GPS</button>
             <button data-mesh="node">Novo no</button>
             <button data-mesh="wifi" title="Wi-Fi Meshtastic ativo: bloqueia Sabemos">Wi-Fi Meshtastic</button>
             <button data-mesh="down" class="danger">Core parado</button>
           </div>
+          <p class="hint">Paginas da app: Inicio, Mensagens, Nos, Radar, Mapa, LoRa, Canais, Memoria (setas esquerda/direita). No Radar e no Mapa, cima/baixo mudam o alcance/zoom; WASD move o mapa. O Cap LoRa "pronto" impede o Sub-GHz (mesmo CS G5): use Sem CAP ou Core parado.</p>
           <p class="hint" id="meshQueue">Fila de envio: vazia.</p>
         </div>
         <h2>Tempo simulado</h2>

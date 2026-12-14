@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <cstdlib>
 
 #ifdef ARDUINO
 #include <HTTPClient.h>
@@ -16,6 +17,19 @@ namespace {
 constexpr size_t MAX_BODY_BYTES = 24576;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 constexpr const char* USER_AGENT = "Mozilla/5.0 (CardputerOS Mercado)";
+
+// Buffer da resposta so durante o pedido. Eram buffers estaticos (48 KB no
+// total) que ficavam sempre reservados; com o core Meshtastic essa memoria
+// faz falta no arranque (a tabela de nos nao cabia e o ESP32 reiniciava).
+struct BodyBuffer {
+  explicit BodyBuffer(size_t bytes)
+    : data(static_cast<char*>(std::malloc(bytes))), size(data ? bytes : 0) {}
+  ~BodyBuffer() { std::free(data); }
+  BodyBuffer(const BodyBuffer&) = delete;
+  BodyBuffer& operator=(const BodyBuffer&) = delete;
+  char* data;
+  size_t size;
+};
 
 // Raiz publica "DigiCert Global Root G2", valida para query1.finance.yahoo.com
 // e feeds.finance.yahoo.com (confirmado na cadeia de certificados dos dois
@@ -47,6 +61,12 @@ const char MARKET_ROOT_CA[] =
 #endif
 }
 
+#ifdef ARDUINO
+const char* digicertGlobalRootG2() { return MARKET_ROOT_CA; }
+#else
+const char* digicertGlobalRootG2() { return ""; }
+#endif
+
 const char* message(Error error) {
   switch (error) {
     case Error::None: return "";
@@ -55,6 +75,7 @@ const char* message(Error error) {
     case Error::HttpError: return "Falha HTTP.";
     case Error::TooLarge: return "Resposta maior do que o limite.";
     case Error::ParseFailed: return "Resposta invalida ou inesperada.";
+    case Error::NoMemory: return "Sem memoria para o pedido.";
   }
   return "Erro desconhecido.";
 }
@@ -171,12 +192,13 @@ Error search(const char* query, Market::SearchResult* out, size_t capacity, size
   std::snprintf(url, sizeof(url),
                 "https://query1.finance.yahoo.com/v1/finance/search?q=%s&quotesCount=%u&newsCount=0",
                 encoded, static_cast<unsigned>(Market::MAX_SEARCH_RESULTS));
-  static char body[8192];
+  BodyBuffer body(8192);
+  if (!body.data) return Error::NoMemory;
   int status = 0;
-  const Error error = httpsGet(url, body, sizeof(body), status);
+  const Error error = httpsGet(url, body.data, body.size, status);
   httpStatus = status;
   if (error != Error::None) return error;
-  count = MarketParser::parseSearchResults(body, out, capacity);
+  count = MarketParser::parseSearchResults(body.data, out, capacity);
   return Error::None;
 #endif
 }
@@ -194,12 +216,13 @@ Error fetchQuote(const char* ticker, Market::Quote& out, int& httpStatus) {
   std::snprintf(url, sizeof(url),
                 "https://query1.finance.yahoo.com/v8/finance/chart/%s?range=1mo&interval=1d",
                 encoded);
-  static char body[MAX_BODY_BYTES];
+  BodyBuffer body(MAX_BODY_BYTES);
+  if (!body.data) return Error::NoMemory;
   int status = 0;
-  const Error error = httpsGet(url, body, sizeof(body), status);
+  const Error error = httpsGet(url, body.data, body.size, status);
   httpStatus = status;
   if (error != Error::None) return error;
-  if (!MarketParser::parseChartQuote(body, out)) return Error::ParseFailed;
+  if (!MarketParser::parseChartQuote(body.data, out)) return Error::ParseFailed;
   return Error::None;
 #endif
 }
@@ -218,14 +241,15 @@ Error fetchNews(const char* ticker, Sabemos::SabemosItem* out, size_t capacity, 
   std::snprintf(url, sizeof(url),
                 "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%s&region=US&lang=en-US",
                 encoded);
-  static char body[16384];
+  BodyBuffer body(16384);
+  if (!body.data) return Error::NoMemory;
   int status = 0;
-  const Error error = httpsGet(url, body, sizeof(body), status, true);
+  const Error error = httpsGet(url, body.data, body.size, status, true);
   httpStatus = status;
   if (error != Error::None) return error;
   // Um feed cortado no limite do buffer termina num <item> incompleto, que o
   // parser ignora: ficam as noticias completas lidas ate ai.
-  count = Sabemos::parseSabemosRss(body, out, capacity);
+  count = Sabemos::parseSabemosRss(body.data, out, capacity);
   return Error::None;
 #endif
 }

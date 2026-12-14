@@ -139,20 +139,24 @@ void marketSearchTask(void*) {
 }
 
 void marketDetailTask(void*) {
-  // "static": a cotacao e ate 8 noticias ocupam quase 4 KB, e esta tarefa
-  // ainda faz dois pedidos HTTPS sequenciais (cada um com o seu proprio
-  // WiFiClientSecure/HTTPClient); na pilha da tarefa, isso esgotava-a e
-  // reiniciava o ESP32 a meio do pedido (ecra preto).
+  // Fora da pilha: a cotacao e ate 8 noticias ocupam quase 4 KB, e esta
+  // tarefa ainda faz dois pedidos HTTPS sequenciais (cada um com o seu
+  // proprio WiFiClientSecure/HTTPClient); na pilha da tarefa, isso
+  // esgotava-a e reiniciava o ESP32 a meio do pedido (ecra preto). As
+  // noticias ficam na heap so durante o pedido, para nao reservar 3,5 KB
+  // para sempre (faz falta ao core Meshtastic no firmware completo).
   static Quote localQuote;
-  static Sabemos::SabemosItem localNews[Sabemos::MAX_SABEMOS_ITEMS];
   localQuote = Quote{};
-  for (Sabemos::SabemosItem& item : localNews) item = Sabemos::SabemosItem{};
+  constexpr size_t newsBytes = sizeof(Sabemos::SabemosItem) * Sabemos::MAX_SABEMOS_ITEMS;
+  auto* localNews = static_cast<Sabemos::SabemosItem*>(std::calloc(1, newsBytes));
   size_t localNewsCount = 0;
   bool localNewsFailed = false;
   char localError[80] = {};
   bool succeeded = false;
   int httpStatus = 0;
-  const MarketApi::Error quoteError = MarketApi::fetchQuote(taskTicker, localQuote, httpStatus);
+  const MarketApi::Error quoteError =
+    localNews ? MarketApi::fetchQuote(taskTicker, localQuote, httpStatus)
+              : MarketApi::Error::NoMemory;
   if (quoteError == MarketApi::Error::None) {
     succeeded = true;
     // As noticias sao um extra: uma falha aqui nao invalida a cotacao obtida.
@@ -172,7 +176,7 @@ void marketDetailTask(void*) {
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
     pendingQuote = localQuote;
-    std::memcpy(pendingNews, localNews, sizeof(localNews));
+    std::memcpy(pendingNews, localNews, newsBytes);
     pendingNewsCount = localNewsCount;
     pendingNewsFailed = localNewsFailed;
   }
@@ -180,6 +184,7 @@ void marketDetailTask(void*) {
   marketFetchSucceeded = succeeded;
   marketFetchFinished = true;
   portEXIT_CRITICAL(&marketFetchMux);
+  std::free(localNews);
   vTaskDelete(nullptr);
 }
 

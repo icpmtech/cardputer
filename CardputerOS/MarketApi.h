@@ -12,10 +12,12 @@
 namespace CardputerOS {
 namespace MarketApi {
 
-enum class Error { None, NoWifi, RequestFailed, HttpError, TooLarge, ParseFailed };
+enum class Error { None, NoWifi, RequestFailed, HttpError, TooLarge, ParseFailed, NoMemory };
 
 // Mensagem fixa, sem o codigo (para quando nao existe nenhum pedido associado).
 const char* message(Error error);
+// Raiz "DigiCert Global Root G2" (Yahoo e tambem M5Burner: API e CDN).
+const char* digicertGlobalRootG2();
 
 // Mensagem que inclui o codigo HTTP (200, 404, ...) ou, se negativo, o codigo
 // interno da biblioteca (por exemplo falha de ligacao). So faz sentido depois

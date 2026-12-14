@@ -579,6 +579,9 @@ void recordWifiOutcome(WifiDiagnostics::Outcome outcome, int status) {
                 WifiDiagnostics::message(result));
 }
 #endif
+constexpr uint32_t WIFI_START_MIN_FREE = 56 * 1024;
+constexpr uint32_t WIFI_START_MIN_BLOCK = 28 * 1024;
+
 bool prepareSabemosWifi() {
 #ifndef CARDPUTER_OS_NO_MESH
   char connectivityError[72] = {};
@@ -589,8 +592,33 @@ bool prepareSabemosWifi() {
     return false;
   }
 #endif
+  // O controlador Wi-Fi precisa de ~55 KB internos para arrancar. Se falhar
+  // por falta de memoria, o ESP-IDF nao devolve o que ja reservou ("Failed
+  // to deinit Wi-Fi"): cada nova tentativa perdia mais memoria e o resto do
+  // OS (HTTPS, Mercado) deixava de funcionar. Por isso: verificar antes e
+  // nao repetir depois de uma falha.
+  static bool wifiStartFailed = false;
+  if (WiFi.getMode() == WIFI_OFF) {
+    if (wifiStartFailed) {
+      std::snprintf(sabemosError, sizeof(sabemosError),
+                    "Wi-Fi falhou por falta de memoria. Reinicie o Cardputer.");
+      return false;
+    }
+    const uint32_t freeHeap = ESP.getFreeHeap();
+    const uint32_t block = ESP.getMaxAllocHeap();
+    if (freeHeap < WIFI_START_MIN_FREE || block < WIFI_START_MIN_BLOCK) {
+      std::snprintf(sabemosError, sizeof(sabemosError),
+                    "Pouca memoria para o Wi-Fi: %u KB livres (precisa %u). Feche apps.",
+                    static_cast<unsigned>(freeHeap / 1024),
+                    static_cast<unsigned>(WIFI_START_MIN_FREE / 1024));
+      CPOS_LOGW("wifi", "sem memoria para arrancar: %u livres, bloco %u",
+                static_cast<unsigned>(freeHeap), static_cast<unsigned>(block));
+      return false;
+    }
+  }
   WiFi.persistent(false);
   if (!WiFi.mode(WIFI_STA)) {
+    wifiStartFailed = true;
     std::snprintf(sabemosError, sizeof(sabemosError), "Nao foi possivel iniciar Wi-Fi.");
     return false;
   }
@@ -654,7 +682,7 @@ bool loadLastSavedNetwork() {
     std::snprintf(wifiPassword, sizeof(wifiPassword), "%s", networks[0].password);
     loaded = true;
   } else if (result != WifiVault::Result::NoFile && result != WifiVault::Result::NoCard) {
-    CPOS_LOGW("wifi", "redes guardadas ilegiveis: %s", WifiVault::describe(result));
+    CPOS_LOGW("wifi", "redes guardadas ilegiveis: %s (NVS apagada por outro firmware?); guarde a rede de novo", WifiVault::describe(result));
   }
   volatile char* wipe = reinterpret_cast<volatile char*>(networks);
   for (size_t i = 0; i < sizeof(networks); ++i) wipe[i] = 0;

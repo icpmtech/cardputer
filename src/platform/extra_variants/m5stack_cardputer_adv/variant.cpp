@@ -16,7 +16,13 @@ AudioBoard board(AudioDriverES8311, PinsAudioBoardES8311);
 
 static TwoWire *findLoraCapBus()
 {
+#if MESHTASTIC_OS_INTEGRATION
+    // O expansor esta no barramento interno (G8/G9), como na documentacao da
+    // M5Stack; o Cardputer OS nao inicia o Wire1 (porta Grove).
+    TwoWire *candidates[] = {&Wire};
+#else
     TwoWire *candidates[] = {&Wire1, &Wire};
+#endif
     for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
         candidates[i]->beginTransmission(PI4IO_ADDR);
         if (candidates[i]->endTransmission() == 0) {

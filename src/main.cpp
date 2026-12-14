@@ -310,6 +310,10 @@ void printInfo()
 {
     LOG_INFO("S:B:%d,%s,%s,%s", HW_VENDOR, optstr(APP_VERSION), optstr(APP_ENV), optstr(APP_REPO));
 }
+#if MESHTASTIC_OS_INTEGRATION && defined(ARCH_ESP32)
+bool cc1101CapPresent(); // RadioInterface.cpp
+#endif
+
 #ifndef PIO_UNIT_TESTING
 #if MESHTASTIC_OS_INTEGRATION
 void meshtasticSetup()
@@ -481,7 +485,7 @@ void setup()
     Wire1.setSDA(I2C_SDA1);
     Wire1.setSCL(I2C_SCL1);
     Wire1.begin();
-#elif defined(I2C_SDA1) && !defined(ARCH_RP2040)
+#elif defined(I2C_SDA1) && !defined(ARCH_RP2040) && !MESHTASTIC_OS_INTEGRATION
     Wire1.begin(I2C_SDA1, I2C_SCL1);
 #elif WIRE_INTERFACES_COUNT == 2
     Wire1.begin();
@@ -542,7 +546,11 @@ void setup()
     LOG_INFO("Scan for i2c devices");
 #endif
 
-#if defined(I2C_SDA1) || (defined(NRF52840_XXAA) && (WIRE_INTERFACES_COUNT == 2))
+// Cardputer OS: a porta Grove (I2C_SDA1/SCL1 = G2/G1 no ADV) nao e usada
+// pelo OS e, sem nada ligado, a procura de sensores nesse barramento
+// bloqueava o arranque no aparelho real (ficava em "Scan for I2C devices on
+// port 2"). So o barramento interno (teclado, IMU, audio) e procurado.
+#if (defined(I2C_SDA1) && !MESHTASTIC_OS_INTEGRATION) || (defined(NRF52840_XXAA) && (WIRE_INTERFACES_COUNT == 2))
     i2cScanner->scanPort(ScanI2C::I2CPort::WIRE1);
 #endif
 
@@ -890,7 +898,13 @@ void setup()
 #ifdef SENSOR_GPS_CONFLICT
     if (sensor_detected == false) {
 #endif
+#if MESHTASTIC_OS_INTEGRATION && defined(ARCH_ESP32)
+        // Cardputer OS: o GNSS esta no Cap LoRa-1262. Com o Cap CC1101 os pinos
+        // do GPS (G15/G13) sao o GDO0 e o comutador de antena do CC1101.
+        if (HAS_GPS && !cc1101CapPresent()) {
+#else
         if (HAS_GPS) {
+#endif
             if (config.position.gps_mode != meshtastic_Config_PositionConfig_GpsMode_NOT_PRESENT) {
                 gps = GPS::createGps();
                 if (gps) {
@@ -991,6 +1005,11 @@ void setup()
 #endif
 
     auto rIf = initLoRa();
+    // Sem radio, as tentativas falhadas deixavam RadioLibInterface::instance a
+    // apontar para uma interface ja apagada: o ciclo chamava pollMissedIrqs()
+    // nela e o aparelho reiniciava (InstrFetchProhibited).
+    if (!rIf)
+        RadioLibInterface::instance = nullptr;
 
     lateInitVariant(); // Do board specific init (see extra_variants/README.md for documentation)
 
