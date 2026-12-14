@@ -13,3 +13,4 @@ inline int xTaskCreate(TaskFunction_t fn, const char*, uint32_t, void* arg, int,
   return pdPASS;
 }
 inline void vTaskDelete(TaskHandle_t) {}
+inline uint32_t uxTaskGetStackHighWaterMark(TaskHandle_t) { return 4096; }

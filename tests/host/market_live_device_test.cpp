@@ -2,10 +2,12 @@
 #include <cstring>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/MarketJson.cpp"
 #include "../../CardputerOS/MarketParser.cpp"
 #include "../../CardputerOS/MarketFormat.cpp"
 #include "../../CardputerOS/MarketCache.cpp"
+#include "../../CardputerOS/MarketAlerts.cpp"
 #include "../../CardputerOS/MarketApi.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
 #include "../../CardputerOS/Market.cpp"
@@ -90,7 +92,7 @@ int main() {
   assert(!Market::liveMode);
 
   // O volume aparece formatado de forma compacta no ecra.
-  assert(M5Cardputer.Display.lines[104].find("Vol: 41.3M") != std::string::npos);
+  assert(M5Cardputer.Display.lines[94].find("Vol: 41.3M") != std::string::npos);
 
   // Ligar o modo automatico (L): o primeiro pedido acontece de imediato.
   const int callsBeforeLive = fakeNetworkCallCount;

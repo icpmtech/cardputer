@@ -13,7 +13,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes host.' }
 
 $linkTest = Join-Path $build 'firmware_linkage_test.exe'
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'MeshUi') |
+             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'linkage_test.cpp') $modules -o $linkTest
@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do OS sem Meshtastic.' }
 
 $osOnlyLinkTest = Join-Path $build 'os_only_linkage_test.exe'
 $osOnlyModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-                   'KeyboardTest', 'Sensors', 'Storage', 'Settings') |
+                   'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'linkage_test.cpp') $osOnlyModules -o $osOnlyLinkTest
@@ -53,6 +53,13 @@ $installerTest = Join-Path $build 'firmware_install_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do instalador.' }
 & $installerTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do instalador.' }
+
+$vaultTest = Join-Path $build 'wifi_vault_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'wifi_vault_test.cpp') -o $vaultTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste do cofre Wi-Fi.' }
+& $vaultTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do cofre Wi-Fi.' }
 
 $csiTest = Join-Path $build 'csi_signal_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror `

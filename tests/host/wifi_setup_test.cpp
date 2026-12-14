@@ -2,8 +2,10 @@
 #include <cstring>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/Launcher.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
+#include "../../CardputerOS/WifiVault.cpp"
 #include "../../CardputerOS/Sabemos.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"

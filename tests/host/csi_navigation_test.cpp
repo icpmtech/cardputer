@@ -1,8 +1,10 @@
 #include <cassert>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/Launcher.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
+#include "../../CardputerOS/WifiVault.cpp"
 #include "../../CardputerOS/Sabemos.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"
@@ -22,9 +24,7 @@ int main() {
   CardputerOS::WifiCsi::errorText[0] = '\0';
   CardputerOS::WifiCsi::running = true;
   CardputerOS::WifiCsi::draw();
-  assert(M5Cardputer.Display.circles == 3);
-  assert(M5Cardputer.Display.lines[94].find("Nao identifica") != std::string::npos);
-  assert(M5Cardputer.Display.lines[105].find("objetos/posicao") != std::string::npos);
+  assert(M5Cardputer.Display.lines[105].find("Pessoas: so movimento") != std::string::npos);
   handleBack();
   assert(currentScreen() == Screen::Menu);
   handleKey('6');

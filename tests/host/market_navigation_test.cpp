@@ -1,10 +1,13 @@
 #include <cassert>
+#include <cstring>
 #include <cstdio>
 #include <string>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/Launcher.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
+#include "../../CardputerOS/WifiVault.cpp"
 #include "../../CardputerOS/Sabemos.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"
@@ -14,6 +17,7 @@
 #include "../../CardputerOS/MarketParser.cpp"
 #include "../../CardputerOS/MarketFormat.cpp"
 #include "../../CardputerOS/MarketCache.cpp"
+#include "../../CardputerOS/MarketAlerts.cpp"
 #include "../../CardputerOS/MarketApi.cpp"
 #include "../../CardputerOS/Market.cpp"
 #include "../../CardputerOS/CardputerOS.cpp"
@@ -99,7 +103,7 @@ int main() {
   }
   // Mais itens do que a capacidade: so os primeiros MAX_SABEMOS_ITEMS ficam.
   Market::showDetailForTest(testQuote, testNews, 9);
-  assert(M5Cardputer.Display.lines[115].find("N: noticias (8)") != std::string::npos);
+  assert(M5Cardputer.Display.lines[105].find("N: noticias (8)") != std::string::npos);
   auto press = [&](Keyboard_Class::KeysState pressed) {
     processKeys(pressed, true);
     Keyboard_Class::KeysState released;
@@ -143,7 +147,7 @@ int main() {
   press(keys);
   assert(M5Cardputer.Display.lines[92].find("> Titulo 7") != std::string::npos);
   press(keys);
-  assert(M5Cardputer.Display.lines[115].find("N: noticias (8)") != std::string::npos);
+  assert(M5Cardputer.Display.lines[105].find("N: noticias (8)") != std::string::npos);
   press(keys);
   assert(M5Cardputer.Display.lines[25].find("Nome ou simbolo") != std::string::npos);
 
@@ -154,4 +158,145 @@ int main() {
   press(keys);
   assert(M5Cardputer.Display.lines[36].find("Sem noticias para este simbolo.") !=
          std::string::npos);
+  // Alertas de preco: formato do ficheiro (ida e volta) e limites.
+  {
+    MarketAlerts::resetForTest();
+    MarketAlerts::PriceAlert list[2];
+    std::snprintf(list[0].symbol, sizeof(list[0].symbol), "AAPL");
+    list[0].above = 200.5;
+    list[0].below = 150;
+    list[0].belowTriggered = true;
+    std::snprintf(list[1].symbol, sizeof(list[1].symbol), "BRK.B");
+    list[1].above = 480;
+    char text[256];
+    const size_t length = MarketAlerts::serialize(list, 2, text, sizeof(text));
+    assert(length > 0);
+    assert(std::string(text) ==
+           "cardputer-alertas v1\nAAPL;200.5;150;01\nBRK.B;480;0;00\n");
+    MarketAlerts::PriceAlert parsed[4];
+    assert(MarketAlerts::parse(text, parsed, 4) == 2);
+    assert(std::strcmp(parsed[0].symbol, "AAPL") == 0 && parsed[0].above == 200.5 &&
+           parsed[0].below == 150 && !parsed[0].aboveTriggered && parsed[0].belowTriggered);
+    assert(std::strcmp(parsed[1].symbol, "BRK.B") == 0 && parsed[1].below == 0);
+    // Cabecalho errado ou linhas estragadas: ignoradas, sem inventar alertas.
+    assert(MarketAlerts::parse("outra coisa\nAAPL;1;2;00\n", parsed, 4) == 0);
+    assert(MarketAlerts::parse("cardputer-alertas v1\nlixo\nX;0;0;00\nMSFT;300;0;00\n",
+                               parsed, 4) == 1);
+    assert(std::strcmp(parsed[0].symbol, "MSFT") == 0);
+  }
+
+  // Ecra de alerta: A abre, . e , escrevem o ponto decimal (nao sao setas),
+  // ENTER guarda no microSD e a cotacao seguinte dispara o alerta com som.
+  {
+    MarketAlerts::resetForTest();
+    SD.present = true;
+    testMillis += 20000;
+    SD.files.erase(MarketAlerts::ALERTS_PATH);
+    Market::Quote alertQuote;
+    std::snprintf(alertQuote.symbol, sizeof(alertQuote.symbol), "AAPL");
+    alertQuote.price = 190;
+    Market::showDetailForTest(alertQuote, testNews, 0);
+    assert(M5Cardputer.Display.lines[105].find("A: alerta") != std::string::npos);
+    keys = {};
+    keys.word = {'a'};
+    press(keys);
+    assert(M5Cardputer.Display.lines[22].find("AAPL agora: 190.00") != std::string::npos);
+    for (char c : std::string("200,5")) {
+      keys = {};
+      keys.word = {c};
+      press(keys);
+    }
+    assert(M5Cardputer.Display.lines[65].find("200.5_") != std::string::npos);
+    assert(M5Cardputer.Display.lines[65].find("avisa ao subir") != std::string::npos);
+    keys = {};
+    keys.enter = true;
+    press(keys);
+    assert(M5Cardputer.Display.lines[84].find("Acima de 200.50 guardado.") != std::string::npos);
+    assert(SD.files.count(MarketAlerts::ALERTS_PATH) == 1);
+    assert(SD.files[MarketAlerts::ALERTS_PATH]->content.find("AAPL;200.5;0;00") !=
+           std::string::npos);
+    // Um alvo abaixo do preco atual vira alerta "abaixo de".
+    for (char c : std::string("150")) {
+      keys = {};
+      keys.word = {c};
+      press(keys);
+    }
+    keys = {};
+    keys.enter = true;
+    press(keys);
+    assert(M5Cardputer.Display.lines[84].find("Abaixo de 150.00") != std::string::npos);
+    // BACKSPACE com o campo vazio volta a cotacao, que mostra os alertas.
+    keys = {};
+    keys.del = true;
+    press(keys);
+    assert(M5Cardputer.Display.lines[105].find("A: >200.50 <150.00") != std::string::npos);
+    // Os alertas sobrevivem a um reinicio: voltam a ser lidos do microSD.
+    MarketAlerts::resetForTest();
+    assert(MarketAlerts::load(true));
+    assert(MarketAlerts::find("AAPL") && MarketAlerts::find("AAPL")->above == 200.5);
+    // Cotacao a subir sem chegar ao alvo: som de subida, sem aviso.
+    Sound::clearTestTones();
+    alertQuote.price = 195;
+    Market::receiveQuoteForTest(alertQuote);
+    size_t played = 0;
+    const uint32_t* tones = Sound::testTones(played);
+    assert(played == 2 && tones[0] < tones[1]);
+    assert(M5Cardputer.Display.lines[94].find("ALERTA") == std::string::npos);
+    // O preco passa o alvo: aviso no ecra, melodia de alerta e estado gravado.
+    Sound::clearTestTones();
+    alertQuote.price = 201;
+    Market::receiveQuoteForTest(alertQuote);
+    tones = Sound::testTones(played);
+    assert(played == 3);
+    assert(M5Cardputer.Display.lines[94].find("ALERTA AAPL >= 200.50!") != std::string::npos);
+    assert(M5Cardputer.Display.lines[105].find(">200.50*") != std::string::npos);
+    assert(SD.files[MarketAlerts::ALERTS_PATH]->content.find("AAPL;200.5;150;10") !=
+           std::string::npos);
+    // Ja disparado: nao repete enquanto nao for redefinido.
+    assert(MarketAlerts::check("AAPL", 205) == MarketAlerts::Hit::None);
+    assert(MarketAlerts::check("AAPL", 149) == MarketAlerts::Hit::Below);
+    // Uma tecla limpa o aviso.
+    keys = {};
+    keys.word = {'q'};
+    press(keys);
+    assert(M5Cardputer.Display.lines[94].find("ALERTA") == std::string::npos);
+    // X no ecra de alerta apaga os alertas do simbolo.
+    keys = {};
+    keys.word = {'a'};
+    press(keys);
+    keys = {};
+    keys.word = {'x'};
+    press(keys);
+    assert(M5Cardputer.Display.lines[84].find("Alertas apagados.") != std::string::npos);
+    assert(MarketAlerts::find("AAPL") == nullptr);
+    keys = {};
+    keys.del = true;
+    press(keys);
+  }
+
+  // Som: ENTER/BACKSPACE/setas tocam; desligado nas Definicoes, fica mudo.
+  {
+    Sound::setNavigationEnabled(true);
+    Sound::clearTestTones();
+    keys = {};
+    keys.word = {'n'};
+    press(keys);
+    keys = {};
+    keys.word = {';'};
+    press(keys);
+    size_t toneCount = 0;
+    Sound::testTones(toneCount);
+    assert(toneCount >= 1);
+    Sound::setNavigationEnabled(false);
+    Sound::clearTestTones();
+    keys = {};
+    keys.word = {'.'};
+    press(keys);
+    keys = {};
+    keys.del = true;
+    press(keys);
+    Sound::testTones(toneCount);
+    assert(toneCount == 0);
+    Sound::setNavigationEnabled(true);
+  }
 }

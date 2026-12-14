@@ -1,7 +1,9 @@
 #include "WifiCsi.h"
 #include "CsiSignal.h"
 #include "Ui.h"
+#include "DebugLog.h"
 #include <M5Cardputer.h>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -9,6 +11,9 @@
 #include <WiFi.h>
 #include <esp_wifi.h>
 #include <freertos/FreeRTOS.h>
+#endif
+#ifdef ESP_PLATFORM
+#include <ping/ping_sock.h>
 #endif
 
 namespace CardputerOS {
@@ -29,9 +34,126 @@ char errorText[80] = {};
 uint32_t started = 0;
 uint32_t lastSample = 0;
 uint32_t lastDraw = 0;
+// Amostras por segundo (janela de 1 s), para mostrar se ha trafego suficiente.
+uint32_t rateWindowStart = 0;
+unsigned rateWindowCount = 0;
+unsigned samplesPerSecond = 0;
+bool trafficRunning = false;
+// Vistas (tecla V): radar da intensidade, cascata 3D do sinal, grafico.
+enum class View { Radar, Waterfall, Graph };
+View view = View::Radar;
+constexpr uint32_t ANIMATION_MS = 200;
+
+[[maybe_unused]] uint32_t drawInterval() {
+  return view == View::Graph ? DRAW_MS : ANIMATION_MS;
+}
+// Presenca: uma pessoa a mexer-se altera o canal. Depois do ultimo
+// movimento, a presenca mantem-se "provavel" durante este tempo (alguem
+// parado quase nao altera o CSI).
+constexpr uint32_t PRESENCE_HOLD_MS = 30000;
+uint32_t lastMotionAt = 0;
+bool motionSeen = false;
+unsigned motionEvents = 0;
+bool previousMotion = false;
+
+[[maybe_unused]] void trackPresence(uint32_t now) {
+  const bool motion = detector.calibrated() && detector.motion();
+  if (motion) {
+    lastMotionAt = now;
+    motionSeen = true;
+    if (!previousMotion) {
+      ++motionEvents;
+      CPOS_LOGI("csi", "movimento detetado (evento %u, variacao %.4f)", motionEvents,
+                detector.smoothed());
+    }
+  }
+  previousMotion = motion;
+}
+
+[[maybe_unused]] void countSampleForRate(uint32_t now) {
+  ++rateWindowCount;
+  if (static_cast<uint32_t>(now - rateWindowStart) >= 1000) {
+    samplesPerSecond = rateWindowCount;
+    rateWindowCount = 0;
+    rateWindowStart = now;
+  }
+}
+
+[[maybe_unused]] void decayRate(uint32_t now) {
+  if (static_cast<uint32_t>(now - rateWindowStart) >= 2000) {
+    samplesPerSecond = rateWindowCount;
+    rateWindowCount = 0;
+    rateWindowStart = now;
+  }
+}
+
+#ifdef ESP_PLATFORM
+// O CSI so e medido em tramas recebidas do router. Sem trafego, o router
+// envia pouco (beacons a ~10/s, por vezes filtrados) e a deteccao fica sem
+// amostras: pings ao gateway a 20/s garantem respostas regulares.
+esp_ping_handle_t pingHandle = nullptr;
+volatile uint32_t pingReplies = 0;
+volatile uint32_t pingTimeouts = 0;
+
+void onPingSuccess(esp_ping_handle_t, void*) { ++pingReplies; }
+void onPingTimeout(esp_ping_handle_t, void*) { ++pingTimeouts; }
+
+void startTraffic() {
+  if (pingHandle) return;
+  const IPAddress gateway = WiFi.gatewayIP();
+  if (gateway == IPAddress(0, 0, 0, 0)) {
+    CPOS_LOGW("csi", "sem gateway: sem trafego de pings");
+    return;
+  }
+  esp_ping_config_t config = ESP_PING_DEFAULT_CONFIG();
+  IP_ADDR4(&config.target_addr, gateway[0], gateway[1], gateway[2], gateway[3]);
+  config.count = ESP_PING_COUNT_INFINITE;
+  config.interval_ms = 50;
+  config.timeout_ms = 1000;
+  config.data_size = 8;
+  esp_ping_callbacks_t callbacks = {};
+  callbacks.on_ping_success = onPingSuccess;
+  callbacks.on_ping_timeout = onPingTimeout;
+  pingReplies = pingTimeouts = 0;
+  if (esp_ping_new_session(&config, &callbacks, &pingHandle) != ESP_OK) {
+    pingHandle = nullptr;
+    CPOS_LOGE("csi", "nao foi possivel criar a sessao de ping");
+    return;
+  }
+  if (esp_ping_start(pingHandle) != ESP_OK) {
+    esp_ping_delete_session(pingHandle);
+    pingHandle = nullptr;
+    CPOS_LOGE("csi", "nao foi possivel iniciar os pings");
+    return;
+  }
+  trafficRunning = true;
+  CPOS_LOGI("csi", "pings ao gateway %s a 20/s", gateway.toString().c_str());
+}
+
+void stopTraffic() {
+  if (!pingHandle) return;
+  esp_ping_stop(pingHandle);
+  esp_ping_delete_session(pingHandle);
+  pingHandle = nullptr;
+  trafficRunning = false;
+}
+#else
+[[maybe_unused]] void startTraffic() {}
+[[maybe_unused]] void stopTraffic() {}
+#endif
 
 #ifdef ARDUINO
 portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+// Contadores de diagnostico do callback (porque nao ha amostras?).
+struct CsiCounters {
+  uint32_t total = 0;
+  uint32_t tooShort = 0;
+  uint32_t otherMac = 0;
+  uint32_t wide = 0;
+  uint32_t accepted = 0;
+  uint8_t lastOtherMac[6] = {};
+};
+CsiCounters counters;
 uint8_t apAddress[6] = {};
 int8_t pending[128] = {};
 bool hasPending = false;
@@ -44,20 +166,36 @@ void resetCalibration(uint32_t now) {
   detector.reset();
   portENTER_CRITICAL(&mux);
   hasPending = false;
+  counters = CsiCounters{};
   portEXIT_CRITICAL(&mux);
   receivedSample = false;
   started = now;
+  rateWindowStart = now;
+  rateWindowCount = 0;
+  samplesPerSecond = 0;
+  motionSeen = previousMotion = false;
+  motionEvents = 0;
+  lastMotionAt = 0;
 }
 
+
 void onCsi(void*, wifi_csi_info_t* info) {
-  if (!info || !info->buf || info->len < sizeof(pending) ||
-      info->rx_ctrl.cwb != 0) {
-    return;
-  }
   portENTER_CRITICAL(&mux);
-  if (!hasPending && std::memcmp(info->mac, apAddress, sizeof(apAddress)) == 0) {
-    std::memcpy(pending, info->buf, sizeof(pending));
-    hasPending = true;
+  ++counters.total;
+  if (!info || !info->buf || info->len < sizeof(pending)) {
+    ++counters.tooShort;
+  } else if (std::memcmp(info->mac, apAddress, sizeof(apAddress)) != 0) {
+    ++counters.otherMac;
+    std::memcpy(counters.lastOtherMac, info->mac, sizeof(counters.lastOtherMac));
+  } else {
+    // Canal de 40 MHz (cwb=1): o buffer comeca igualmente pelas 64
+    // subportadoras do LLTF; usam-se essas em vez de deitar a trama fora.
+    if (info->rx_ctrl.cwb != 0) ++counters.wide;
+    ++counters.accepted;
+    if (!hasPending) {
+      std::memcpy(pending, info->buf, sizeof(pending));
+      hasPending = true;
+    }
   }
   portEXIT_CRITICAL(&mux);
 }
@@ -70,6 +208,7 @@ void reportError(const char* operation, esp_err_t error) {
 
 bool release() {
   bool ok = true;
+  stopTraffic();
   if (csiEnabled) {
     esp_err_t result = esp_wifi_set_csi(false);
     if (result != ESP_OK) {
@@ -129,8 +268,132 @@ bool refreshAccessPoint(bool initial, uint32_t now) {
 }
 #endif
 
+void drawHistory(int x, int y, int width, int height) {
+  auto& display = M5Cardputer.Display;
+  display.fillRect(x, y, width, height, Ui::UI_SURFACE);
+  const size_t count = detector.historyCount();
+  if (!count) return;
+  // Escala: o limite fica a meia altura; acima de 2x o limite corta.
+  const float top = detector.calibrated() && detector.threshold() > 0
+    ? detector.threshold() * 2.0f : 0.2f;
+  const int barWidth = width / static_cast<int>(CsiSignal::Detector::HISTORY);
+  for (size_t i = 0; i < count; ++i) {
+    const float value = detector.history(i);
+    int barHeight = static_cast<int>(value / top * static_cast<float>(height));
+    if (barHeight > height) barHeight = height;
+    if (barHeight < 1) barHeight = 1;
+    const bool over = detector.calibrated() && value > detector.threshold();
+    display.fillRect(x + static_cast<int>(i) * barWidth, y + height - barHeight,
+                     barWidth > 1 ? barWidth - 1 : 1, barHeight,
+                     over ? Ui::UI_NEGATIVE : Ui::UI_ACCENT);
+  }
+  if (detector.calibrated()) {
+    display.drawLine(x, y + height / 2, x + width - 1, y + height / 2, Ui::UI_SUBTEXT);
+  }
+}
+
+// Intensidade do movimento relativa ao limite (1 = no limite).
+float intensity() {
+  if (!detector.calibrated() || detector.threshold() <= 0) return 0;
+  return detector.smoothed() / detector.threshold();
+}
+
+void drawPerson(int x, int y, uint16_t color) {
+  auto& display = M5Cardputer.Display;
+  display.drawCircle(x, y - 7, 3, color);
+  display.drawLine(x, y - 4, x, y + 3, color);
+  display.drawLine(x - 4, y - 2, x + 4, y - 2, color);
+  display.drawLine(x, y + 3, x - 3, y + 8, color);
+  display.drawLine(x, y + 3, x + 3, y + 8, color);
+}
+
+// Radar: o CSI de uma so ligacao nao da direcao nem distancia. O raio do eco
+// mostra a INTENSIDADE da alteracao; o varrimento e so animacao.
+void drawRadar(int cx, int cy, int radius) {
+  auto& display = M5Cardputer.Display;
+  display.drawCircle(cx, cy, radius, Ui::UI_SURFACE);
+  display.drawCircle(cx, cy, radius * 2 / 3, Ui::UI_SURFACE);
+  display.drawCircle(cx, cy, radius / 3, Ui::UI_SURFACE);
+  display.drawLine(cx - radius, cy, cx + radius, cy, Ui::UI_SURFACE);
+  display.drawLine(cx, cy - radius, cx, cy + radius, Ui::UI_SURFACE);
+  const float angle = static_cast<float>(millis() % 2400) / 2400.0f * 6.2832f;
+  for (int trail = 3; trail >= 0; --trail) {
+    const float a = angle - static_cast<float>(trail) * 0.12f;
+    display.drawLine(cx, cy, cx + static_cast<int>(std::cos(a) * radius),
+                     cy + static_cast<int>(std::sin(a) * radius),
+                     trail == 0 ? Ui::UI_ACCENT : Ui::UI_SURFACE);
+  }
+  const float level = intensity();
+  const bool motion = detector.motion();
+  int echo = static_cast<int>(level * static_cast<float>(radius) / 2.0f);
+  if (echo > radius) echo = radius;
+  if (echo >= 2) {
+    const uint16_t color = motion ? Ui::UI_NEGATIVE : Ui::UI_POSITIVE;
+    display.drawCircle(cx, cy, echo, color);
+    if (echo > 4) display.drawCircle(cx, cy, echo - 2, color);
+  }
+  if (motion) drawPerson(cx, cy, Ui::UI_NEGATIVE);
+  else display.drawCircle(cx, cy, 1, Ui::UI_ACCENT);
+}
+
+// Cascata 3D: amplitude de cada subportadora (eixo X) ao longo do tempo
+// (profundidade). Uma pessoa a mexer-se faz ondular as linhas da frente.
+void drawWaterfall(int x, int baseY, int maxHeight) {
+  auto& display = M5Cardputer.Display;
+  const size_t rows = detector.profileCount();
+  if (!rows) return;
+  constexpr int STEP_X = 3;
+  constexpr int DEPTH_X = 4;
+  constexpr int DEPTH_Y = 3;
+  const bool motion = detector.motion();
+  // Do mais antigo (atras, acima a direita) para o mais recente (frente).
+  for (size_t row = 0; row < rows; ++row) {
+    const int depth = static_cast<int>(rows - 1 - row);
+    const int ox = x + depth * DEPTH_X;
+    const int oy = baseY - depth * DEPTH_Y;
+    const bool newest = depth == 0;
+    const uint16_t color = newest ? (motion ? Ui::UI_NEGATIVE : Ui::UI_ACCENT)
+                         : depth < 4 ? Ui::UI_TEXT : Ui::UI_SUBTEXT;
+    int previousX = ox;
+    int previousY = oy - detector.profile(row, 0) * maxHeight / 255;
+    for (size_t bin = 1; bin < CsiSignal::Detector::BINS; ++bin) {
+      const int px = ox + static_cast<int>(bin) * STEP_X;
+      const int py = oy - detector.profile(row, bin) * maxHeight / 255;
+      display.drawLine(previousX, previousY, px, py, color);
+      previousX = px;
+      previousY = py;
+    }
+  }
+  // Eixos da frente: subportadoras (X) e tempo (profundidade).
+  const int axisEnd = x + static_cast<int>(CsiSignal::Detector::BINS - 1) * STEP_X;
+  display.drawLine(x, baseY + 2, axisEnd, baseY + 2, Ui::UI_SURFACE);
+  display.drawLine(axisEnd, baseY + 2,
+                   axisEnd + static_cast<int>(CsiSignal::Detector::PROFILE_ROWS - 1) * DEPTH_X,
+                   baseY + 2 - static_cast<int>(CsiSignal::Detector::PROFILE_ROWS - 1) * DEPTH_Y,
+                   Ui::UI_SURFACE);
+}
+
+void drawPresenceText(int x, int y, bool compact) {
+  auto& display = M5Cardputer.Display;
+  const uint32_t sinceMotion = static_cast<uint32_t>(millis() - lastMotionAt);
+  const bool presence = motionSeen && sinceMotion < PRESENCE_HOLD_MS;
+  display.setCursor(x, y);
+  if (detector.motion()) {
+    display.setTextColor(Ui::UI_NEGATIVE, Ui::UI_BACKGROUND);
+    display.print("PESSOA EM MOVIMENTO");
+  } else if (presence) {
+    display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
+    display.printf(compact ? "Presenca (ha %us)" : "Presenca provavel (ha %us)",
+                   static_cast<unsigned>(sinceMotion / 1000));
+  } else {
+    display.setTextColor(Ui::UI_POSITIVE, Ui::UI_BACKGROUND);
+    display.print("Sem movimento");
+  }
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+}
+
 void draw() {
-  Ui::frame("WI-FI CSI | EXPERIMENTAL", "C calibrar R tentar BACK voltar");
+  Ui::frame("WI-FI CSI | EXPERIMENTAL", "V vista C calibrar R tentar BACK");
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 21);
   if (!connected) {
@@ -145,6 +408,7 @@ void draw() {
   display.setCursor(3, 32);
   if (connected && apInfoAvailable) {
     display.printf("Sinal: %d dBm | Canal: %u", signalDbm, channel);
+    if (running) display.printf(" | %u/s", samplesPerSecond);
   } else {
     display.print("Sinal: indisponivel");
   }
@@ -161,51 +425,64 @@ void draw() {
     display.print("CSI indisponivel.");
     return;
   }
-  display.drawCircle(35, 75, 23, Ui::UI_ACCENT);
-  display.drawCircle(35, 75, 15, Ui::UI_ACCENT);
-  display.drawCircle(35, 75, 7, Ui::UI_ACCENT);
-  display.drawLine(12, 75, 58, 75, Ui::UI_ACCENT);
-  display.drawLine(35, 52, 35, 98, Ui::UI_ACCENT);
   const bool fresh = receivedSample &&
     static_cast<uint32_t>(millis() - lastSample) <= STALE_MS;
+  display.setCursor(3, 45);
   if (!apInfoAvailable) {
-    display.setCursor(70, 47);
     display.print("Aguardar rede");
+  } else if (!fresh && !detector.calibrated()) {
+    display.print("Sem amostras CSI");
+    display.setCursor(3, 56);
+    display.print(trafficRunning ? "Router nao responde aos pings."
+                                 : "Gere trafego Wi-Fi.");
   } else if (!detector.calibrated()) {
-    display.setCursor(70, 47);
-    display.print("Calibrar: quieto");
-    display.setCursor(70, 59);
+    const uint32_t elapsed = static_cast<uint32_t>(millis() - started);
+    const unsigned remaining = elapsed >= CALIBRATION_MS
+      ? 0 : static_cast<unsigned>((CALIBRATION_MS - elapsed + 999) / 1000);
+    display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
+    display.printf("A calibrar: %us - fique quieto", remaining);
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 56);
     display.printf("Amostras: %u", detector.samples());
-    display.setCursor(70, 71);
-    display.print(fresh ? "Minimo: 10 s" : "Sem amostras CSI");
-    if (!fresh) {
-      display.setCursor(70, 82);
-      display.print("Gere trafego Wi-Fi");
-    }
+  } else if (!fresh) {
+    display.print("Sem amostras");
+    display.setCursor(3, 56);
+    display.print("Gere trafego Wi-Fi.");
+  } else if (view == View::Radar) {
+    drawRadar(40, 78, 33);
+    drawPresenceText(84, 45, true);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(84, 56);
+    display.printf("Var %.3f Lim %.3f", detector.smoothed(), detector.threshold());
+    display.setCursor(84, 67);
+    display.printf("Eventos: %u", motionEvents);
+    display.setCursor(84, 80);
+    display.print("Raio do eco = forca");
+    display.setCursor(84, 90);
+    display.print("(sem direcao/distancia)");
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    return;
+  } else if (view == View::Waterfall) {
+    drawPresenceText(3, 45, false);
+    drawWaterfall(8, 100, 18);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 105);
+    display.print("3D: subportadoras x tempo");
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    return;
   } else {
-    display.setCursor(70, 47);
-    if (!fresh) {
-      display.print("Sem amostras");
-      display.setCursor(70, 59);
-      display.print("Gere trafego Wi-Fi");
-    } else {
-      display.print(detector.score() > detector.threshold()
-                      ? "Sinal alterado" : "Sinal estavel");
-      display.setCursor(70, 59);
-      display.printf("Variacao: %.3f", detector.score());
-      display.setCursor(70, 71);
-      display.printf("Limite: %.3f", detector.threshold());
-      const float scaled = detector.threshold() > 0
-        ? detector.score() / (2 * detector.threshold()) : 0;
-      const int width = scaled >= 1 ? 120 : static_cast<int>(scaled * 120);
-      display.fillRect(70, 82, 120, 4, Ui::UI_SURFACE);
-      display.fillRect(70, 82, width, 4, Ui::UI_ACCENT);
-    }
+    drawPresenceText(3, 45, false);
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(3, 56);
+    display.printf("Var %.3f Lim %.3f Ev %u", detector.smoothed(), detector.threshold(),
+                   motionEvents);
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
   }
-  display.setCursor(70, 94);
-  display.print("Nao identifica");
-  display.setCursor(70, 105);
-  display.print("objetos/posicao");
+  drawHistory(3, 68, 234, 34);
+  display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+  display.setCursor(3, 105);
+  display.print("Pessoas: so movimento, nao identifica");
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
 }
 }
 
@@ -258,7 +535,9 @@ void open() {
     return;
   }
   running = true;
-  started = lastDraw = millis();
+  started = lastDraw = rateWindowStart = millis();
+  startTraffic();
+  CPOS_LOGI("csi", "ativo no canal %u (%d dBm)", channel, signalDbm);
 #else
   std::snprintf(errorText, sizeof(errorText), "CSI requer o Cardputer.");
 #endif
@@ -278,6 +557,12 @@ void handleKey(char key) {
     return;
   }
 #endif
+  if (key == 'v') {
+    view = view == View::Radar ? View::Waterfall
+         : view == View::Waterfall ? View::Graph : View::Radar;
+    draw();
+    return;
+  }
   if (key != 'c' || !running) return;
 #ifdef ARDUINO
   resetCalibration(millis());
@@ -298,7 +583,7 @@ void update() {
     return;
   }
   const uint32_t now = millis();
-  if (static_cast<uint32_t>(now - lastDraw) >= DRAW_MS) {
+  if (static_cast<uint32_t>(now - lastDraw) >= drawInterval()) {
     refreshAccessPoint(false, now);
   }
   int8_t sample[128];
@@ -313,13 +598,46 @@ void update() {
   if (apInfoAvailable && available && detector.sample(sample, sizeof(sample))) {
     lastSample = now;
     receivedSample = true;
+    countSampleForRate(now);
+    trackPresence(now);
+  } else {
+    decayRate(now);
   }
   if (apInfoAvailable && !detector.calibrated() && receivedSample &&
       static_cast<uint32_t>(now - lastSample) <= STALE_MS &&
       static_cast<uint32_t>(now - started) >= CALIBRATION_MS) {
-    detector.calibrate();
+    if (detector.calibrate()) {
+      CPOS_LOGI("csi", "calibrado: %u amostras, limite %.4f", detector.samples(),
+                detector.threshold());
+    }
   }
-  if (static_cast<uint32_t>(now - lastDraw) >= DRAW_MS) {
+  static uint32_t lastDiagnostic = 0;
+  if (static_cast<uint32_t>(now - lastDiagnostic) >= 5000) {
+    lastDiagnostic = now;
+    CsiCounters snapshot;
+    portENTER_CRITICAL(&mux);
+    snapshot = counters;
+    portEXIT_CRITICAL(&mux);
+#ifdef ESP_PLATFORM
+    const unsigned replies = pingReplies;
+    const unsigned timeouts = pingTimeouts;
+#else
+    const unsigned replies = 0;
+    const unsigned timeouts = 0;
+#endif
+    (void)replies;
+    (void)timeouts;
+    (void)snapshot;
+    CPOS_LOGI("csi", "callbacks %u: aceites %u (40MHz %u), curtos %u, outro MAC %u "
+              "(%02x:%02x:%02x:%02x:%02x:%02x); pings ok %u falhas %u; %u/s",
+              static_cast<unsigned>(snapshot.total), static_cast<unsigned>(snapshot.accepted),
+              static_cast<unsigned>(snapshot.wide), static_cast<unsigned>(snapshot.tooShort),
+              static_cast<unsigned>(snapshot.otherMac), snapshot.lastOtherMac[0],
+              snapshot.lastOtherMac[1], snapshot.lastOtherMac[2], snapshot.lastOtherMac[3],
+              snapshot.lastOtherMac[4], snapshot.lastOtherMac[5], replies, timeouts,
+              samplesPerSecond);
+  }
+  if (static_cast<uint32_t>(now - lastDraw) >= drawInterval()) {
     lastDraw = now;
     draw();
   }

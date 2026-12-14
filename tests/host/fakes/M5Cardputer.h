@@ -89,6 +89,14 @@ struct TestDisplay {
     op.color = static_cast<uint32_t>(color);
     ops.push_back(op);
   }
+  // Contorno: so regista a operacao (nao apaga texto, ao contrario de fillRect).
+  void drawRect(int x, int top, int width, int height, int color) {
+    DrawOp op;
+    op.kind = DrawOp::Rect;
+    op.x = x; op.y = top; op.width = width; op.height = height;
+    op.color = static_cast<uint32_t>(color);
+    ops.push_back(op);
+  }
   void fillRoundRect(int x, int top, int width, int height, int radius, int color) {
     roundedRects.push_back({x, top, width, height, radius, color});
     DrawOp op;
@@ -189,8 +197,20 @@ struct TestM5 {
   TestConfig config() const { return {}; }
 };
 inline TestM5 M5;
+struct TestSpeaker {
+  bool begin() { return true; }
+  void setVolume(uint8_t) {}
+  bool tone(float frequency, uint32_t, int = -1, bool = true) {
+    lastFrequency = frequency;
+    ++tones;
+    return true;
+  }
+  float lastFrequency = 0;
+  int tones = 0;
+};
 struct TestCardputer {
   TestDisplay Display;
+  TestSpeaker Speaker;
   Keyboard_Class Keyboard;
   void begin(TestConfig, bool) {}
   void update() {}

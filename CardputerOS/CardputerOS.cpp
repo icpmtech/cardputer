@@ -30,6 +30,7 @@
 #endif
 #include "BoardPins.h"
 #include "SdBus.h"
+#include "Sound.h"
 #include <M5Cardputer.h>
 #include <SPI.h>
 
@@ -96,6 +97,8 @@ void handleEnter() {
     } else {
       drawAbout();
     }
+  } else if (screen == Screen::Settings) {
+    Settings::handleEnter();
   } else if (screen == Screen::Library || screen == Screen::Explorer) {
     Storage::handleEnter();
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
@@ -160,6 +163,7 @@ void handleBack() {
 }
 
 void handleDirection(Direction direction) {
+  Sound::navigate();
   if (screen == Screen::Menu) {
     Launcher::handleDirection(direction);
   } else if (screen == Screen::Library || screen == Screen::Explorer ||
@@ -200,10 +204,20 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   Keyboard_Class::KeysState filtered = keys;
   filtered.word.clear();
   uint8_t present = 0;
+  // Num campo de texto (pesquisa/alerta do Mercado), ; , . / sao texto:
+  // permite escrever precos decimais e simbolos como BRK.B.
+  bool textInput = false;
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+  textInput = screen == Screen::Market && Market::wantsTextInput();
+#endif
+  if (pressed && !keys.fn) {
+    if (keys.enter) Sound::select();
+    else if (keys.del) Sound::back();
+  }
   for (char key : keys.word) {
     Direction direction = Direction::Up;
     uint8_t bit = 0;
-    if (arrowKey(key, direction, bit)) {
+    if (!textInput && arrowKey(key, direction, bit)) {
       present |= bit;
       if (!(heldArrows & bit) && !keys.del && !keys.enter) {
         handleDirection(direction);
@@ -259,6 +273,12 @@ void setup() {
   Serial.println("[I] arranque: espelho pronto");
 #endif
   CardputerOS::SdBus::begin();
+  CardputerOS::Sound::begin();
+#ifdef CARDPUTER_OS_NO_MESH
+  // Sem Meshtastic, o Wi-Fi pode ligar logo no arranque a rede guardada
+  // (cifrada no microSD); com Meshtastic, so quando uma app o pede.
+  CardputerOS::Sabemos::autoConnectSaved();
+#endif
   CPOS_STAGE(5);
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::begin();

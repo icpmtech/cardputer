@@ -464,12 +464,33 @@
     }
   }
 
+  // Um servidor antigo (arrancado antes do espelho existir) responde 404 com
+  // texto simples as rotas /device e /events: explica isso em vez de um erro
+  // de JSON incompreensivel na consola.
+  const OLD_SERVER_HINT = 'Este servidor nao tem o espelho do aparelho (versao antiga). ' +
+    'Pare-o e volte a correr: node tools/emulador/server.js';
+  let oldServerReported = false;
+  function reportOldServer() {
+    if (oldServerReported) return;
+    oldServerReported = true;
+    appendDeviceLog({ t: Date.now(), level: 'error', text: OLD_SERVER_HINT });
+    log(OLD_SERVER_HINT);
+  }
+  async function readJson(response) {
+    const type = response.headers.get('content-type') || '';
+    if (!type.includes('application/json')) {
+      if (response.status === 404) reportOldServer();
+      throw new Error('HTTP ' + response.status + ' (' + response.url + ')');
+    }
+    return response.json();
+  }
+
   async function deviceRequest(url, body) {
     try {
       const response = await fetch(url, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}),
       });
-      const result = await response.json();
+      const result = await readJson(response);
       if (result.error) appendDeviceLog({ t: Date.now(), level: 'error', text: result.error });
       return result;
     } catch (error) {
@@ -634,8 +655,15 @@
 
   // Controlos ----------------------------------------------------------
   async function refreshPorts() {
-    const response = await fetch('/device/ports');
-    const result = await response.json();
+    let result;
+    try {
+      result = await readJson(await fetch('/device/ports'));
+    } catch (error) {
+      if (!oldServerReported) {
+        appendDeviceLog({ t: Date.now(), level: 'error', text: 'Falha ao listar portas: ' + error.message });
+      }
+      return;
+    }
     const previous = portSelect.value;
     portSelect.innerHTML = '';
     if (result.error) appendDeviceLog({ t: Date.now(), level: 'error', text: result.error });
@@ -743,6 +771,13 @@
     events.addEventListener('device-issues-cleared', () => { issues.clear(); renderIssues(); });
     events.onerror = () => {
       // O EventSource volta a ligar sozinho; o "hello" seguinte repoe tudo.
+      // Num servidor antigo /events nao existe: parar de tentar e explicar.
+      fetch('/device/ports').then((response) => {
+        if (response.status === 404) {
+          events.close();
+          reportOldServer();
+        }
+      }).catch(() => {});
     };
   }
   connectEvents();

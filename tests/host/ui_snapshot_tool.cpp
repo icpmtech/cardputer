@@ -14,10 +14,12 @@
 #include <string>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/MarketJson.cpp"
 #include "../../CardputerOS/MarketParser.cpp"
 #include "../../CardputerOS/MarketFormat.cpp"
 #include "../../CardputerOS/MarketCache.cpp"
+#include "../../CardputerOS/MarketAlerts.cpp"
 #include "../../CardputerOS/MarketApi.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
 #include "../../CardputerOS/Market.cpp"
@@ -231,10 +233,30 @@ int main(int argc, char** argv) {
                 "%s", "Analistas reveem alvo de preco apos anuncio de IA");
   std::snprintf(Market::news[2].title, sizeof(Market::news[2].title),
                 "%s", "Azure cresce dois digitos no ultimo trimestre");
+  std::snprintf(Market::news[1].description, sizeof(Market::news[1].description), "%s",
+                "Varias casas de investimento subiram o preco-alvo da accao depois de a "
+                "empresa ter apresentado novas funcionalidades de IA no Office e no Azure. "
+                "O consenso aponta agora para uma valorizacao de cerca de 12% nos proximos "
+                "doze meses, com risco ligado aos custos dos centros de dados.");
+  std::snprintf(Market::news[1].author, sizeof(Market::news[1].author), "%s", "Reuters");
   tapKey('n');
   assert(Market::showNews);
   capture(outDir, "07-detalhe-noticias");
-  tapKey('n'); // volta a cotacao para os cenarios seguintes
+  // 7b) Seta para baixo escolhe a segunda noticia; ENTER abre o artigo.
+  CardputerOS::Market::handleDirection(CardputerOS::Direction::Down);
+  capture(outDir, "07b-noticias-selecao");
+  sendKeys(enterKey);
+  sendKeys({});
+  assert(Market::newsArticleOpen);
+  capture(outDir, "07c-noticia-artigo");
+  CardputerOS::Market::handleDirection(CardputerOS::Direction::Down);
+  capture(outDir, "07d-noticia-artigo-rolado");
+  Keyboard_Class::KeysState backKey;
+  backKey.del = true;
+  sendKeys(backKey); // artigo -> lista
+  sendKeys({});
+  sendKeys(backKey); // lista -> cotacao
+  sendKeys({});
   assert(!Market::showNews);
 
   // 8) Modo "ao vivo" ligado: mostra o indicador "AUTO Xs".
@@ -242,6 +264,34 @@ int main(int argc, char** argv) {
   assert(Market::liveMode);
   capture(outDir, "08-detalhe-ao-vivo");
   tapKey('l');
+
+  // 8b) Alertas de preco (MSFT a 398.12): alvo abaixo e alvo acima do preco.
+  SD.present = true;
+  tapKey('a');
+  assert(Market::phase == Market::Phase::AlertInput);
+  typeAndEnter("390", /*pressEnter=*/false);
+  capture(outDir, "08b-alerta-entrada");
+  typeAndEnter("");
+  typeAndEnter("400.5", /*pressEnter=*/false);
+  capture(outDir, "08c-alerta-acima");
+  typeAndEnter("");
+  capture(outDir, "08d-alerta-guardado");
+  sendKeys(backKey); // campo vazio: volta a cotacao
+  sendKeys({});
+  assert(Market::phase == Market::Phase::Detail);
+  capture(outDir, "08e-detalhe-com-alertas");
+  // 8f) Nova cotacao acima do alvo: o alerta dispara (aviso no ecra + som).
+  std::string above(CHART_DOWN);
+  for (size_t at = above.find("398.12"); at != std::string::npos; at = above.find("398.12")) {
+    above.replace(at, 6, "401.20");
+  }
+  setScript(above.c_str());
+  Market::startDetail("MSFT");
+  Market::update();
+  assert(Market::phase == Market::Phase::Detail);
+  assert(std::strstr(Market::alertBanner, "ALERTA MSFT") != nullptr);
+  capture(outDir, "08f-alerta-disparado");
+  SD.present = false;
 
   // 9) Sem Wi-Fi.
   Market::close();

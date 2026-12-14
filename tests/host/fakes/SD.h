@@ -78,6 +78,7 @@ struct TestSD {
   bool begin(int, SPIType&, int) { return present; }
   int cardType() const { return present ? 1 : CARD_NONE; }
   bool exists(const char* path) const { return present && files.count(path) > 0; }
+  bool remove(const char* path) { return present && files.erase(path) > 0; }
   File open(const char* path, const char* mode = "r") {
     if (!present) return {};
     auto it = files.find(path);

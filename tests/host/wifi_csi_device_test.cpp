@@ -42,16 +42,53 @@ int main() {
   testMillis = 11000;
   update();
   assert(!detector.calibrated());
-  assert(M5Cardputer.Display.lines[71].find("Sem amostras CSI") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("Sem amostras CSI") != std::string::npos);
+  assert(M5Cardputer.Display.lines[56].find("Gere trafego") != std::string::npos);
   fakeCallback(nullptr, &info);
   update();
   assert(detector.calibrated());
+  testMillis += 500;
+  update();
+  assert(M5Cardputer.Display.lines[45].find("Sem movimento") != std::string::npos);
+  assert(M5Cardputer.Display.lines[32].find("/s") != std::string::npos);
 
+  // Uma pessoa a passar: duas amostras seguidas acima do limite = movimento.
   for (int i = 2; i < 64; ++i) data[i * 2] = i < 15 ? 80 : 5;
+  testMillis += 100;
+  fakeCallback(nullptr, &info);
+  update();
+  assert(!detector.motion());
   testMillis += 500;
   fakeCallback(nullptr, &info);
   update();
-  assert(M5Cardputer.Display.lines[47].find("Sinal alterado") != std::string::npos);
+  assert(detector.motion());
+  assert(M5Cardputer.Display.lines[45].find("PESSOA EM MOVIMENTO") != std::string::npos);
+  assert(M5Cardputer.Display.lines[67].find("Eventos: 1") != std::string::npos);
+  assert(M5Cardputer.Display.lines[90].find("sem direcao") != std::string::npos);
+  // V: cascata 3D (perfis de amplitude) e depois o grafico.
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[105].find("3D: subportadoras") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("PESSOA EM MOVIMENTO") != std::string::npos);
+  assert(detector.profileCount() > 0);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[56].find("Ev 1") != std::string::npos);
+  handleKey('v'); // volta ao radar
+  // A pessoa para: o movimento desliga, mas a presenca fica provavel 30 s.
+  for (int i = 2; i < 64; ++i) data[i * 2] = 20;
+  for (int i = 0; i < 12; ++i) {
+    testMillis += 100;
+    fakeCallback(nullptr, &info);
+    update();
+  }
+  assert(!detector.motion());
+  testMillis += 500;
+  fakeCallback(nullptr, &info);
+  update();
+  assert(M5Cardputer.Display.lines[45].find("Presenca (ha") != std::string::npos);
+  testMillis += 31000;
+  fakeCallback(nullptr, &info);
+  update();
+  assert(M5Cardputer.Display.lines[45].find("Sem movimento") != std::string::npos);
   fakeCallback(nullptr, &info);
   fakeAp.bssid[0] = 2;
   fakeAp.rssi = -70;
@@ -75,7 +112,7 @@ int main() {
   update();
   assert(M5Cardputer.Display.lines[21].find("dados indisponiveis") != std::string::npos);
   assert(M5Cardputer.Display.lines[32].find("indisponivel") != std::string::npos);
-  assert(M5Cardputer.Display.lines[47].find("Aguardar rede") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("Aguardar rede") != std::string::npos);
   assert(detector.samples() == 0);
   fakeApResult = ESP_OK;
   wifiStatus = 0;

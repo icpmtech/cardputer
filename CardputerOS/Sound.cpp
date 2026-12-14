@@ -50,7 +50,9 @@ void savePreference(const char* key, bool value) {
 void begin() {
 #ifdef ARDUINO
   Preferences preferences;
-  if (preferences.begin("cpos", true)) {
+  // Modo de escrita: na primeira utilizacao cria o espaco "cpos" na NVS
+  // (em modo so de leitura, o ESP-IDF regista "nvs_open failed: NOT_FOUND").
+  if (preferences.begin("cpos", false)) {
     navigationOn = preferences.getBool("snd_nav", true);
     quotesOn = preferences.getBool("snd_quote", true);
     preferences.end();

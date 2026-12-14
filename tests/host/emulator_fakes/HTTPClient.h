@@ -218,6 +218,7 @@ class HTTPClient {
   void setTimeout(uint32_t) {}
   int GET() { return selected_->status; }
   int getSize() { return static_cast<int>(selected_->body.size()); }
+  static String errorToString(int code) { return String(code == -1 ? "connection refused" : "erro HTTP"); }
   String getString() { return String(selected_->body.c_str()); }
   WiFiClient* getStreamPtr() { return &stream_; }
   bool connected() { return stream_.position < stream_.response->body.size(); }

@@ -17,5 +17,6 @@ inline EmulatorSerial Serial;
 // No emulador nao ha reinicio real: o pedido fica so no registo de erros.
 struct EmulatorEsp {
   void restart() { std::fprintf(stderr, "ESP.restart ignorado no emulador\n"); }
+  uint32_t getMaxAllocHeap() const { return 160000; }
 };
 inline EmulatorEsp ESP;

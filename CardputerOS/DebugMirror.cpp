@@ -471,10 +471,17 @@ void runSdDiagnostics() {
   digitalWrite(BoardPins::SD_CS, HIGH);
   Serial.printf("[I] sd-diag: MISO livre pull-up=%d pull-down=%d; com CS=0: %d/128 bits a 1\n",
                 idlePullUp, idlePullDown, ones);
-  if (!idlePullUp) {
-    Serial.println("[E] sd-diag: MISO preso em 0 com o barramento livre (curto ou outro dispositivo a puxar a linha)");
-  } else if (idlePullDown) {
-    Serial.println("[W] sd-diag: MISO em 1 mesmo com pull-down: outro dispositivo esta a conduzir a linha");
+  // O veredicto usa a leitura com CS ativo: um cartao saudavel responde 0xFF
+  // (tudo a 1). Com CS inativo, alguns cartoes continuam a conduzir o MISO,
+  // por isso essa leitura e so informativa. Tudo a 0 com CS ativo = cartao
+  // bloqueado (DAT0 "ocupado"), mal inserido ou curto na linha.
+  if (ones == 0) {
+    Serial.println("[E] sd-diag: cartao nao responde (MISO sempre 0 com CS ativo): "
+                   "desligue o aparelho no interruptor e reinsira o cartao");
+  } else if (ones < 128) {
+    Serial.println("[W] sd-diag: resposta irregular no MISO (contactos ou sinal fraco)");
+  } else {
+    Serial.println("[I] sd-diag: cartao responde (0xFF com CS ativo)");
   }
   SdBus::begin();
   static const uint32_t frequencies[] = {400000, 1000000, 4000000, 10000000, 20000000, 25000000};

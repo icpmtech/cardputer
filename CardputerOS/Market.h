@@ -16,10 +16,15 @@ void close();
 void processMarketKeys(const Keyboard_Class::KeysState& keys);
 void handleDirection(Direction direction);
 void update();
+// true enquanto um campo de texto esta ativo (pesquisa, preco do alerta):
+// nessa altura ; , . / sao texto e nao setas.
+bool wantsTextInput();
 #ifndef ARDUINO
 // Apenas para testes no PC: mostra o detalhe com uma cotacao e noticias dadas.
 void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testNews,
                        size_t testNewsCount);
+// Apenas para testes no PC: simula a chegada de uma cotacao nova (som e alertas).
+void receiveQuoteForTest(const Quote& testQuote);
 #endif
 }
 }

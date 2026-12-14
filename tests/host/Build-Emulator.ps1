@@ -11,10 +11,10 @@ $build = Join-Path $root '.pio\host-tests'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Market',
+             'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
              'FirmwareInstall', 'CsiSignal', 'WifiCsi', 'WifiDiagnostics', 'Gps') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
-$marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache') |
+$marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache', 'MarketAlerts') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 # Biblioteca NMEA usada pela app GPS (instalada por cardputer-os-experimental).
 $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlus\src\TinyGPS++.cpp'

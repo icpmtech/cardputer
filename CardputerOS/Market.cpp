@@ -1,12 +1,15 @@
 #include "Market.h"
 #include "MarketApi.h"
 #include "MarketCache.h"
+#include "MarketAlerts.h"
+#include "Sound.h"
 #include "SabemosFeed.h"
 #include "Navigation.h"
 #include "Ui.h"
 #include "DebugLog.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 #ifdef ARDUINO
@@ -23,7 +26,7 @@ namespace {
 constexpr size_t QUERY_CAPACITY = 40;
 constexpr uint32_t LIVE_REFRESH_INTERVAL_MS = 15000;
 enum class Phase {
-  SearchInput, Searching, Results, Loading, Detail, NoWifi, Error
+  SearchInput, Searching, Results, Loading, Detail, AlertInput, NoWifi, Error
 };
 
 Phase phase = Phase::SearchInput;
@@ -49,6 +52,13 @@ size_t newsListTop = 0;
 bool newsArticleOpen = false;
 size_t newsArticleScroll = 0;
 bool newsFailed = false;
+// Alertas de preco: campo de texto do valor-alvo e aviso no ecra quando um
+// alerta dispara (fica visivel ate a tecla seguinte).
+constexpr size_t ALERT_INPUT_CAPACITY = 12;
+char alertInput[ALERT_INPUT_CAPACITY + 1] = {};
+size_t alertInputLength = 0;
+char alertMessage[48] = {};
+char alertBanner[48] = {};
 char errorText[80] = {};
 char activeTicker[TICKER_CAPACITY] = {};
 
@@ -78,6 +88,7 @@ Quote pendingLiveQuote;
 #endif
 
 void draw();
+void onQuoteReceived(const char* previousSymbol, double previousPrice);
 
 // Converte um volume de titulos para um texto compacto (ex: "41.3M").
 // Pura: nao depende do Arduino, para poder ser testada sem hardware.
@@ -208,6 +219,9 @@ void updateLiveRefresh() {
   if (liveFetchInProgress) {
     bool finished = false;
     bool succeeded = false;
+    char previousSymbol[TICKER_CAPACITY];
+    std::snprintf(previousSymbol, sizeof(previousSymbol), "%s", quote.symbol);
+    const double previousPrice = quote.price;
     portENTER_CRITICAL(&liveFetchMux);
     finished = liveFetchFinished;
     succeeded = liveFetchSucceeded;
@@ -217,6 +231,7 @@ void updateLiveRefresh() {
       liveFetchInProgress = false;
       if (succeeded) {
         quoteFromCache = false;
+        onQuoteReceived(previousSymbol, previousPrice);
         MarketCache::save(quote.symbol[0] ? quote.symbol : activeTicker, quote);
         draw();
       }
@@ -343,6 +358,110 @@ void resetNewsNavigation() {
   newsArticleScroll = 0;
 }
 
+// Chamado sempre que chega uma cotacao nova (pedido manual ou automatico):
+// som de subida/descida e verificacao dos alertas de preco do simbolo.
+void onQuoteReceived(const char* previousSymbol, double previousPrice) {
+  const char* symbol = quote.symbol[0] ? quote.symbol : activeTicker;
+  const bool sameInstrument = previousSymbol && previousSymbol[0] &&
+                              std::strcmp(previousSymbol, symbol) == 0 && previousPrice > 0;
+  const MarketAlerts::Hit hit = MarketAlerts::check(symbol, quote.price);
+  if (hit != MarketAlerts::Hit::None) {
+    const MarketAlerts::PriceAlert* alert = MarketAlerts::find(symbol);
+    const double target = !alert ? 0
+                        : hit == MarketAlerts::Hit::Above ? alert->above : alert->below;
+    std::snprintf(alertBanner, sizeof(alertBanner), "ALERTA %s %s %.2f!", symbol,
+                  hit == MarketAlerts::Hit::Above ? ">=" : "<=", target);
+    CPOS_LOGI("alertas", "%s: preco %.4f, alvo %.4f", symbol, quote.price, target);
+    MarketAlerts::save();
+    Sound::alert();
+  } else if (!sameInstrument || quote.price == previousPrice) {
+    Sound::quoteSame();
+  } else if (quote.price > previousPrice) {
+    Sound::quoteUp();
+  } else {
+    Sound::quoteDown();
+  }
+}
+
+void formatAlertSummary(const char* symbol, char* out, size_t capacity) {
+  const MarketAlerts::PriceAlert* alert = MarketAlerts::find(symbol);
+  if (!alert) {
+    std::snprintf(out, capacity, "A: alerta");
+    return;
+  }
+  char above[20] = {};
+  char below[20] = {};
+  if (alert->above > 0) {
+    std::snprintf(above, sizeof(above), ">%.2f%s", alert->above,
+                  alert->aboveTriggered ? "*" : "");
+  }
+  if (alert->below > 0) {
+    std::snprintf(below, sizeof(below), "<%.2f%s", alert->below,
+                  alert->belowTriggered ? "*" : "");
+  }
+  std::snprintf(out, capacity, "A: %s%s%s", above, above[0] && below[0] ? " " : "", below);
+}
+
+void drawAlertInput() {
+  frame("MERCADO | ALERTA", "ENTER guardar X apagar BACK sair");
+  auto& display = M5Cardputer.Display;
+  const char* symbol = quote.symbol[0] ? quote.symbol : activeTicker;
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
+  display.setCursor(3, 22);
+  display.printf("%s agora: %.2f %s", symbol, quote.price, quote.currency);
+  char summary[40];
+  formatAlertSummary(symbol, summary, sizeof(summary));
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 34);
+  display.print(MarketAlerts::find(symbol) ? summary + 3 : "Sem alertas para este simbolo.");
+  display.setCursor(3, 50);
+  display.print("Preco-alvo (acima ou abaixo):");
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
+  display.setCursor(3, 65);
+  display.printf("%s_", alertInput);
+  if (alertInputLength) {
+    const double target = std::strtod(alertInput, nullptr);
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+    display.setCursor(130, 65);
+    if (target > 0 && target != quote.price) {
+      display.print(target > quote.price ? "avisa ao subir" : "avisa ao descer");
+    }
+  }
+  if (alertMessage[0]) {
+    display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+    display.setCursor(3, 84);
+    display.print(alertMessage);
+  }
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 98);
+  display.printf("Guardado em %s", MarketAlerts::ALERTS_PATH);
+}
+
+void openAlertInput() {
+  MarketAlerts::load();
+  alertInput[0] = '\0';
+  alertInputLength = 0;
+  alertMessage[0] = '\0';
+  phase = Phase::AlertInput;
+}
+
+void saveAlertInput() {
+  const char* symbol = quote.symbol[0] ? quote.symbol : activeTicker;
+  const double target = std::strtod(alertInput, nullptr);
+  bool above = false;
+  if (!MarketAlerts::set(symbol, target, quote.price, above)) {
+    std::snprintf(alertMessage, sizeof(alertMessage),
+                  target <= 0 || target == quote.price ? "Preco-alvo invalido."
+                                                      : "Lista de alertas cheia (16).");
+    return;
+  }
+  const bool saved = MarketAlerts::save();
+  std::snprintf(alertMessage, sizeof(alertMessage), "%s %.2f %s", above ? "Acima de" : "Abaixo de",
+                target, saved ? "guardado." : "(so em memoria: sem SD)");
+  alertInput[0] = '\0';
+  alertInputLength = 0;
+}
+
 void drawNewsArticle() {
   frame("MERCADO | NOTICIA", "setas rolar  BACK lista");
   if (selectedNews >= newsCount) return;
@@ -461,13 +580,16 @@ void drawDetail() {
     display.setCursor(175, 32);
     display.printf("AUTO %us", static_cast<unsigned>(remaining));
   }
+  // Dia e 52 semanas na mesma linha: a barra do rodape comeca em y=117 e
+  // a ultima linha de texto tem de acabar antes dela.
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 43);
-  display.printf("Dia: %.2f - %.2f", quote.dayLow, quote.dayHigh);
-  display.setCursor(3, 54);
-  display.printf("52 sem: %.2f - %.2f", quote.weekLow52, quote.weekHigh52);
+  char ranges[48];
+  std::snprintf(ranges, sizeof(ranges), "Dia %.2f-%.2f 52s %.2f-%.2f", quote.dayLow,
+                quote.dayHigh, quote.weekLow52, quote.weekHigh52);
+  display.print(displayName(String(ranges), 39));
 
-  drawChart(40, 64, 193, 34);
+  drawChart(40, 54, 193, 34);
   double minClose = quote.closeCount ? quote.closes[0] : 0.0;
   double maxClose = minClose;
   for (size_t i = 1; i < quote.closeCount; ++i) {
@@ -475,21 +597,33 @@ void drawDetail() {
     if (quote.closes[i] > maxClose) maxClose = quote.closes[i];
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
-  display.setCursor(3, 64);
+  display.setCursor(3, 54);
   display.printf("%.1f", maxClose);
-  display.setCursor(3, 90);
+  display.setCursor(3, 80);
   display.printf("%.1f", minClose);
 
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
-  display.setCursor(3, 104);
-  char volumeText[20];
-  formatVolume(quote.volume, volumeText, sizeof(volumeText));
-  display.printf("Vol: %s", volumeText);
-  display.setCursor(140, 104);
-  display.print(quoteFromCache ? "Dados: em cache" : "Dados: ao vivo");
-  display.setCursor(3, 115);
-  if (newsFailed && !newsCount) display.print("N: noticias (falharam)");
+  display.setCursor(3, 94);
+  if (alertBanner[0]) {
+    // Alerta disparado: substitui a linha do volume ate a tecla seguinte.
+    display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+    display.print(alertBanner);
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  } else {
+    char volumeText[20];
+    formatVolume(quote.volume, volumeText, sizeof(volumeText));
+    display.printf("Vol: %s", volumeText);
+    display.setCursor(140, 94);
+    display.print(quoteFromCache ? "Dados: em cache" : "Dados: ao vivo");
+  }
+  display.setCursor(3, 105);
+  if (newsFailed && !newsCount) display.print("N: noticias (x)");
   else display.printf("N: noticias (%u)", static_cast<unsigned>(newsCount));
+  char alertSummary[28];
+  formatAlertSummary(quote.symbol[0] ? quote.symbol : activeTicker, alertSummary,
+                     sizeof(alertSummary));
+  display.setCursor(237 - static_cast<int>(std::strlen(alertSummary)) * 6, 105);
+  display.print(alertSummary);
 }
 
 void draw() {
@@ -537,6 +671,8 @@ void draw() {
     M5Cardputer.Display.print("A obter cotacao e noticias...");
   } else if (phase == Phase::Detail) {
     drawDetail();
+  } else if (phase == Phase::AlertInput) {
+    drawAlertInput();
   } else if (phase == Phase::NoWifi) {
     frame("MERCADO | SEM WI-FI", "BACKSPACE: pesquisa");
     auto& display = M5Cardputer.Display;
@@ -553,7 +689,12 @@ void draw() {
 
 }
 
+bool wantsTextInput() {
+  return phase == Phase::SearchInput || phase == Phase::AlertInput;
+}
+
 void open() {
+  MarketAlerts::load();
   phase = Phase::SearchInput;
   errorText[0] = '\0';
   liveMode = false;
@@ -565,6 +706,15 @@ void close() {
 }
 
 #ifndef ARDUINO
+void receiveQuoteForTest(const Quote& testQuote) {
+  char previousSymbol[TICKER_CAPACITY];
+  std::snprintf(previousSymbol, sizeof(previousSymbol), "%s", quote.symbol);
+  const double previousPrice = quote.price;
+  quote = testQuote;
+  onQuoteReceived(previousSymbol, previousPrice);
+  draw();
+}
+
 void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testNews,
                        size_t testNewsCount) {
   quote = testQuote;
@@ -581,11 +731,14 @@ void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testN
 
 void update() {
 #ifdef ARDUINO
-  if (phase == Phase::Detail) updateLiveRefresh();
+  if (phase == Phase::Detail || phase == Phase::AlertInput) updateLiveRefresh();
   if (phase != Phase::Searching && phase != Phase::Loading) return;
   bool finished = false;
   bool succeeded = false;
   char error[80] = {};
+  char previousSymbol[TICKER_CAPACITY];
+  std::snprintf(previousSymbol, sizeof(previousSymbol), "%s", quote.symbol);
+  const double previousPrice = quote.price;
   portENTER_CRITICAL(&marketFetchMux);
   finished = marketFetchFinished;
   succeeded = marketFetchSucceeded;
@@ -620,8 +773,10 @@ void update() {
     if (succeeded) {
       quoteFromCache = false;
       showNews = false;
+      alertBanner[0] = '\0';
       MarketCache::save(quote.symbol[0] ? quote.symbol : activeTicker, quote);
       phase = Phase::Detail;
+      onQuoteReceived(previousSymbol, previousPrice);
     } else {
       Quote cached;
       if (MarketCache::load(activeTicker, cached)) {
@@ -671,6 +826,40 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
     else draw();
     return;
   }
+  if (phase == Phase::AlertInput) {
+    for (char character : keys.word) {
+      if (character == ',') character = '.';
+      if (character == 'x' || character == 'X') {
+        const char* symbol = quote.symbol[0] ? quote.symbol : activeTicker;
+        const bool removed = MarketAlerts::clear(symbol);
+        const bool saved = removed && MarketAlerts::save();
+        std::snprintf(alertMessage, sizeof(alertMessage), "%s",
+                      !removed ? "Nao havia alertas." : saved ? "Alertas apagados."
+                                                          : "Apagados (sem SD).");
+        continue;
+      }
+      const bool digit = character >= '0' && character <= '9';
+      const bool point = character == '.' && !std::strchr(alertInput, '.');
+      if ((!digit && !point) || alertInputLength == ALERT_INPUT_CAPACITY) continue;
+      alertInput[alertInputLength++] = character;
+      alertInput[alertInputLength] = '\0';
+      alertMessage[0] = '\0';
+    }
+    if (keys.del) {
+      if (alertInputLength) {
+        alertInput[--alertInputLength] = '\0';
+      } else {
+        phase = Phase::Detail;
+      }
+    } else if (keys.enter && alertInputLength) {
+      saveAlertInput();
+    }
+    draw();
+    return;
+  }
+  if (phase == Phase::Detail && (keys.del || keys.enter || keys.word.size())) {
+    alertBanner[0] = '\0';
+  }
   if (keys.del) {
     if (phase == Phase::Results || phase == Phase::NoWifi || phase == Phase::Error) {
       phase = Phase::SearchInput;
@@ -711,7 +900,11 @@ void processMarketKeys(const Keyboard_Class::KeysState& keys) {
     }
     for (char character : keys.word) {
       if (character >= 'A' && character <= 'Z') character += 'a' - 'A';
-      if (character == 'n') {
+      if (character == 'a' && !showNews) {
+        openAlertInput();
+        draw();
+        return;
+      } else if (character == 'n') {
         showNews = !showNews;
         newsArticleOpen = false;
       } else if (character == 'r') {

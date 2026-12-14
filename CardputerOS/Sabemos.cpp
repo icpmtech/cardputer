@@ -3,6 +3,7 @@
 #include "Navigation.h"
 #include "Ui.h"
 #include "DebugLog.h"
+#include "WifiVault.h"
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 #include "Settings.h"
 #include "WifiDiagnostics.h"
@@ -49,6 +50,9 @@ size_t selectedSabemosItem = 0;
 size_t articleScrollLine = 0;
 char wifiSsid[WIFI_SSID_CAPACITY + 1] = {};
 char wifiPassword[WIFI_PASSWORD_CAPACITY + 1] = {};
+// Ligacao automatica, no arranque, a ultima rede guardada.
+[[maybe_unused]] bool autoConnecting = false;
+[[maybe_unused]] uint32_t autoConnectStarted = 0;
 char sabemosInput[SABEMOS_INPUT_CAPACITY + 1] = {};
 size_t sabemosInputLength = 0;
 #ifdef ARDUINO
@@ -453,7 +457,7 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
     } else if (millis() - lastData > 8000) {
       break;
     } else {
-      vTaskDelay(pdMS_TO_TICKS(5));
+      delay(5);
     }
   }
   body[written] = '\0';
@@ -628,6 +632,35 @@ void startWifiScan() {
 }
 #endif
 
+// Guarda a rede atual no cofre cifrado do microSD (para a proxima vez).
+[[maybe_unused]] void rememberCurrentNetwork() {
+  if (!wifiSsid[0]) return;
+  const WifiVault::Result result = WifiVault::remember(wifiSsid, wifiPassword);
+  if (result == WifiVault::Result::Ok) {
+    CPOS_LOGI("wifi", "rede guardada (cifrada) em %s", WifiVault::VAULT_PATH);
+  } else {
+    CPOS_LOGW("wifi", "rede nao guardada: %s", WifiVault::describe(result));
+  }
+}
+
+// Preenche wifiSsid/wifiPassword com a rede guardada mais recente.
+bool loadLastSavedNetwork() {
+  WifiVault::Network networks[WifiVault::MAX_NETWORKS];
+  size_t count = 0;
+  const WifiVault::Result result = WifiVault::load(networks, WifiVault::MAX_NETWORKS, count);
+  bool loaded = false;
+  if (result == WifiVault::Result::Ok && count) {
+    std::snprintf(wifiSsid, sizeof(wifiSsid), "%s", networks[0].ssid);
+    std::snprintf(wifiPassword, sizeof(wifiPassword), "%s", networks[0].password);
+    loaded = true;
+  } else if (result != WifiVault::Result::NoFile && result != WifiVault::Result::NoCard) {
+    CPOS_LOGW("wifi", "redes guardadas ilegiveis: %s", WifiVault::describe(result));
+  }
+  volatile char* wipe = reinterpret_cast<volatile char*>(networks);
+  for (size_t i = 0; i < sizeof(networks); ++i) wipe[i] = 0;
+  return loaded;
+}
+
 void startSabemosConnection() {
 #ifdef ARDUINO
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
@@ -710,7 +743,7 @@ void openSabemos() {
   if (sabemosPhase == SabemosPhase::Idle) {
     sabemosInputLength = 0;
     sabemosInput[0] = '\0';
-    if (wifiSsid[0]) retrySabemos();
+    if (wifiSsid[0] || loadLastSavedNetwork()) retrySabemos();
     else {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
       startWifiScan();
@@ -735,6 +768,22 @@ void openWifiSettings() {
   }
 }
 #endif
+
+void autoConnectSaved() {
+#ifdef ARDUINO
+  if (WiFi.status() == WL_CONNECTED || wifiSsid[0]) return;
+  if (!loadLastSavedNetwork()) return;
+  if (!prepareSabemosWifi()) {
+    CPOS_LOGW("wifi", "ligacao automatica: %s", sabemosError);
+    sabemosError[0] = '\0';
+    return;
+  }
+  WiFi.begin(wifiSsid, wifiPassword);
+  autoConnecting = true;
+  autoConnectStarted = millis();
+  CPOS_LOGI("wifi", "a ligar a rede guardada...");
+#endif
+}
 
 void updateSabemos() {
 #ifdef ARDUINO
@@ -765,8 +814,18 @@ void updateSabemos() {
     }
   }
 #endif
+  if (autoConnecting) {
+    if (WiFi.status() == WL_CONNECTED) {
+      autoConnecting = false;
+      CPOS_LOGI("wifi", "ligado automaticamente a rede guardada");
+    } else if (static_cast<uint32_t>(millis() - autoConnectStarted) >= WIFI_CONNECT_TIMEOUT_MS) {
+      autoConnecting = false;
+      CPOS_LOGW("wifi", "rede guardada nao ligou (estado %d)", static_cast<int>(WiFi.status()));
+    }
+  }
   if (sabemosPhase == SabemosPhase::Connecting) {
     if (WiFi.status() == WL_CONNECTED) {
+      rememberCurrentNetwork();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
       recordWifiOutcome(WifiDiagnostics::Outcome::Connected, WiFi.status());
       if (wifiSettingsOnly) {
@@ -1029,6 +1088,15 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
       std::snprintf(wifiSsid, sizeof(wifiSsid), "%s",
                     wifiNetworks[selectedWifiNetwork].ssid);
       std::memset(wifiPassword, 0, sizeof(wifiPassword));
+      // Rede ja guardada (cifrada no microSD): liga sem pedir a palavra-passe.
+      WifiVault::Network saved;
+      if (WifiVault::find(wifiSsid, saved)) {
+        std::snprintf(wifiPassword, sizeof(wifiPassword), "%s", saved.password);
+        std::memset(saved.password, 0, sizeof(saved.password));
+        CPOS_LOGI("wifi", "a usar a palavra-passe guardada");
+        startSabemosConnection();
+        return;
+      }
       std::memset(sabemosInput, 0, sizeof(sabemosInput));
       sabemosInputLength = 0;
       wifiSsidFromScan = true;

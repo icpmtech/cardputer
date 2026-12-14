@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 // Sons curtos da interface. Nao bloqueiam: o M5Unified toca-os numa tarefa

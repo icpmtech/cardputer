@@ -9,6 +9,8 @@ void openSabemos();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings();
 #endif
+// Liga, em segundo plano, a ultima rede guardada (cifrada) no microSD.
+void autoConnectSaved();
 void updateSabemos();
 void handleSabemosBack();
 void processSabemosKeys(const Keyboard_Class::KeysState& keys);

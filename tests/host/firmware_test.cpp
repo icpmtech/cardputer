@@ -2,8 +2,10 @@
 #include <limits>
 
 #include "../../CardputerOS/Ui.cpp"
+#include "../../CardputerOS/Sound.cpp"
 #include "../../CardputerOS/Launcher.cpp"
 #include "../../CardputerOS/SabemosFeed.cpp"
+#include "../../CardputerOS/WifiVault.cpp"
 #include "../../CardputerOS/Sabemos.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"
@@ -481,11 +483,25 @@ void testExplorerAndSettings() {
   assert(menuItem == 7);
   assert(hasRect(41, 38, 1, 3, UI_TILE));
   CardputerOS::handleEnter();
-  assert(screen == Screen::Settings && rowContains(30, "100%"));
+  assert(screen == Screen::Settings && rowContains(26, "Brilho") && rowContains(26, "100%"));
   for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Left);
   assert(brightnessPercent == 25 && M5Cardputer.Display.brightness == 63);
   for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Right);
   assert(brightnessPercent == 100 && M5Cardputer.Display.brightness == 255);
+  // Som: baixo escolhe a opcao, direita/ENTER liga e desliga.
+  assert(rowContains(40, "Som ao navegar") && rowContains(40, "SIM"));
+  CardputerOS::handleDirection(Direction::Down);
+  CardputerOS::handleDirection(Direction::Right);
+  assert(!CardputerOS::Sound::navigationEnabled() && rowContains(40, "NAO"));
+  CardputerOS::handleEnter();
+  assert(CardputerOS::Sound::navigationEnabled() && rowContains(40, "SIM"));
+  CardputerOS::handleDirection(Direction::Down);
+  CardputerOS::handleEnter();
+  assert(!CardputerOS::Sound::quotesEnabled() && rowContains(54, "NAO"));
+  CardputerOS::handleEnter();
+  assert(CardputerOS::Sound::quotesEnabled());
+  CardputerOS::handleDirection(Direction::Up);
+  CardputerOS::handleDirection(Direction::Up);
   CardputerOS::handleBack();
   CardputerOS::handleKey('q');
   assert(menuItem == 0);
