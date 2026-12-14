@@ -83,6 +83,64 @@ inline const char* zoneName(Zone zone) {
   }
 }
 
+// Zona das ultimas amostras com movimento: a mais frequente na janela
+// (cerca de 2 s a 20 amostras/s). Segue a pessoa sem piscar a cada amostra.
+class ZoneWindow {
+ public:
+  static constexpr size_t SIZE = 40;
+  void reset() { *this = ZoneWindow{}; }
+  void add(Zone zone) {
+    zones_[next_] = zone;
+    next_ = (next_ + 1) % SIZE;
+    if (count_ < SIZE) ++count_;
+  }
+  size_t count() const { return count_; }
+  Zone current() const {
+    unsigned votes[4] = {};
+    for (size_t i = 0; i < count_; ++i) ++votes[static_cast<int>(zones_[i])];
+    Zone best = Zone::None;
+    unsigned bestVotes = 0;
+    // Em empate ganha a primeira do enum (a linha do router e o indicio
+    // mais especifico).
+    for (int z = 1; z <= 3; ++z) {
+      if (votes[z] > bestVotes) {
+        bestVotes = votes[z];
+        best = static_cast<Zone>(z);
+      }
+    }
+    return best;
+  }
+
+ private:
+  Zone zones_[SIZE] = {};
+  size_t next_ = 0;
+  size_t count_ = 0;
+};
+
+// Posicao desenhada no radar (estimativa continua, nao uma medicao),
+// coerente com a zona escrita no ecra:
+// - angulo (0 = na direcao do router, positivo = para o lado): a partir de
+//   LINE_DROP_DB a pessoa esta na linha (0 a 10 graus); abaixo, fora dela
+//   (35 graus com a queda quase no limite, 75 graus sem queda);
+// - distancia (0 = no Cardputer, 1 = na borda): menor quanto mais forte for
+//   a alteracao do CSI; na linha fica a meio do caminho para o router.
+inline void estimatePosition(float rssiDropDb, float intensity, float& angleDeg,
+                             float& distance) {
+  float strength = intensity <= 1.0f ? 0.0f : (intensity - 1.0f) / (NEAR_INTENSITY * 1.5f);
+  if (strength > 1) strength = 1;
+  if (rssiDropDb >= LINE_DROP_DB) {
+    float beyond = (rssiDropDb - LINE_DROP_DB) / LINE_DROP_DB;
+    if (beyond > 1) beyond = 1;
+    angleDeg = 10.0f - beyond * 10.0f;
+    distance = 0.6f - strength * 0.2f;
+    return;
+  }
+  float line = rssiDropDb / LINE_DROP_DB;
+  if (line < 0) line = 0;
+  angleDeg = 75.0f - line * 40.0f;
+  distance = 0.9f - strength * 0.7f;
+}
+
 // RSSI: media durante a calibracao (base) e media exponencial depois.
 class RssiTracker {
  public:

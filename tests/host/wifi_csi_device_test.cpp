@@ -70,6 +70,18 @@ int main() {
   assert(M5Cardputer.Display.lines[90].find("entre aparelho e router") != std::string::npos);
   assert(M5Cardputer.Display.lines[100].find("RSSI -") != std::string::npos);
   info.rx_ctrl.rssi = -50;
+  // A pessoa continua a mexer-se mas sai da linha (o RSSI recupera): a
+  // zona tem de acompanhar, em vez de ficar presa a "entre".
+  for (int i = 0; i < 45; ++i) {
+    testMillis += 50;
+    fakeCallback(nullptr, &info);
+    update();
+  }
+  assert(detector.motion());
+  testMillis += 500;
+  update();
+  assert(M5Cardputer.Display.lines[90].find("entre aparelho") == std::string::npos);
+  assert(M5Cardputer.Display.lines[90].find("perto do Cardputer") != std::string::npos);
   // V: cascata 3D (perfis de amplitude) e depois o grafico.
   handleKey('v');
   assert(M5Cardputer.Display.lines[105].find("3D: subportadoras") != std::string::npos);
@@ -80,7 +92,7 @@ int main() {
   handleKey('v'); // volta ao radar
   // A pessoa para: o movimento desliga, mas a presenca fica provavel 30 s.
   for (int i = 2; i < 64; ++i) data[i * 2] = 20;
-  for (int i = 0; i < 12; ++i) {
+  for (int i = 0; i < 20; ++i) {
     testMillis += 100;
     fakeCallback(nullptr, &info);
     update();

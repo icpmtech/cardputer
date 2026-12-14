@@ -4,6 +4,7 @@
 
 #include "DebugMirror.h"
 
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 
@@ -657,11 +658,12 @@ void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   if (keys.enter) std::snprintf(text, sizeof(text), "ENTER");
   else if (keys.del) std::snprintf(text, sizeof(text), keys.fn ? "FN_DEL" : "DEL");
   else if (!keys.word.empty()) {
-    // Sabemos e Definicoes pedem SSID e palavra-passe: nunca enviar essas
-    // letras para o registo (fica so "*").
-    const Screen screen = currentScreen();
-    const bool secret = screen == Screen::Sabemos || screen == Screen::Settings;
-    std::snprintf(text, sizeof(text), "%c", secret ? '*' : keys.word.front());
+    // Letras e digitos podem fazer parte de um SSID, palavra-passe ou
+    // pesquisa: nunca vao para o registo (fica "*"). As teclas de
+    // navegacao (; . , /) e outros simbolos continuam visiveis.
+    const char c = keys.word.front();
+    const bool secret = std::isalnum(static_cast<unsigned char>(c)) != 0;
+    std::snprintf(text, sizeof(text), "%c", secret ? '*' : c);
   }
   else return;
   rememberKey(text);

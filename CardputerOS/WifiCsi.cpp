@@ -55,9 +55,19 @@ uint32_t lastMotionAt = 0;
 bool motionSeen = false;
 unsigned motionEvents = 0;
 bool previousMotion = false;
+// Inicio do evento atual: um "movimento" com minutos indica uma sala que
+// mudou desde a calibracao (sugere-se C).
+uint32_t motionSince = 0;
+constexpr uint32_t LONG_MOTION_MS = 120000;
 // Zona estimada (RSSI + forca do CSI); fica com o valor do ultimo movimento.
 CsiSignal::RssiTracker rssiTracker;
 CsiSignal::Zone zone = CsiSignal::Zone::None;
+CsiSignal::ZoneWindow zoneWindow;
+// Posicao desenhada (suavizada): angulo em graus a partir do router e
+// distancia relativa ao raio do radar.
+float personAngle = 75.0f;
+float personDistance = 0.9f;
+bool personPlaced = false;
 
 [[maybe_unused]] void trackPresence(uint32_t now) {
   const bool motion = detector.calibrated() && detector.motion();
@@ -66,6 +76,7 @@ CsiSignal::Zone zone = CsiSignal::Zone::None;
     motionSeen = true;
     if (!previousMotion) {
       ++motionEvents;
+      motionSince = now;
       CPOS_LOGI("csi", "movimento detetado (evento %u, variacao %.4f)", motionEvents,
                 detector.smoothed());
     }
@@ -182,6 +193,8 @@ void resetCalibration(uint32_t now) {
   lastMotionAt = 0;
   rssiTracker.reset();
   zone = CsiSignal::Zone::None;
+  zoneWindow.reset();
+  personPlaced = false;
 }
 
 
@@ -310,30 +323,29 @@ bool presenceActive() {
     static_cast<uint32_t>(millis() - lastMotionAt) < PRESENCE_HOLD_MS;
 }
 
-int zoneRank(CsiSignal::Zone value) {
-  switch (value) {
-    case CsiSignal::Zone::Room: return 1;
-    case CsiSignal::Zone::NearCardputer: return 2;
-    case CsiSignal::Zone::BetweenRouter: return 3;
-    default: return 0;
-  }
-}
-
-// Em cada evento de movimento fica o indicio mais forte (o fim do movimento,
-// com o sinal a decair, nao deve mudar a zona para "na sala").
-unsigned zoneEvent = 0;
-
+// Zona e posicao seguem as ultimas ~2 s de movimento: a zona e a mais
+// frequente na janela; a posicao e suavizada para o boneco deslizar.
 [[maybe_unused]] void updateZone() {
   if (!detector.calibrated() || !detector.motion()) return;
-  CsiSignal::Zone next =
-    CsiSignal::classifyZone(true, rssiTracker.drop(), intensity());
-  if (zoneEvent == motionEvents && zoneRank(next) < zoneRank(zone)) next = zone;
-  zoneEvent = motionEvents;
+  const float drop = rssiTracker.drop();
+  const float force = intensity();
+  zoneWindow.add(CsiSignal::classifyZone(true, drop, force));
+  const CsiSignal::Zone next = zoneWindow.current();
   if (next != zone) {
     CPOS_LOGI("csi", "zona estimada: %s (RSSI %.1f dB abaixo da base, forca %.1fx)",
-              CsiSignal::zoneName(next), rssiTracker.drop(), intensity());
+              CsiSignal::zoneName(next), drop, force);
   }
   zone = next;
+  float angle, distance;
+  CsiSignal::estimatePosition(drop, force, angle, distance);
+  if (!personPlaced) {
+    personAngle = angle;
+    personDistance = distance;
+    personPlaced = true;
+  } else {
+    personAngle += 0.15f * (angle - personAngle);
+    personDistance += 0.15f * (distance - personDistance);
+  }
 }
 
 void drawPerson(int x, int y, uint16_t color) {
@@ -375,21 +387,15 @@ void drawRadar(int cx, int cy, int radius) {
   display.fillRect(cx - 3, cy - radius - 2, 7, 4, Ui::UI_ACCENT);
   display.drawLine(cx, cy - radius - 2, cx, cy - radius - 5, Ui::UI_ACCENT);
   display.fillRect(cx - 2, cy - 1, 5, 3, Ui::UI_TEXT);
-  const CsiSignal::Zone shown = presenceActive() ? zone : CsiSignal::Zone::None;
   const uint16_t personColor = motion ? Ui::UI_NEGATIVE : Ui::UI_ACCENT;
-  switch (shown) {
-    case CsiSignal::Zone::BetweenRouter:
-      drawPerson(cx, cy - radius / 2, personColor);
-      break;
-    case CsiSignal::Zone::NearCardputer:
-      drawPerson(cx + 9, cy + 2, personColor);
-      break;
-    case CsiSignal::Zone::Room:
-      drawPerson(cx + radius * 3 / 5, cy - radius / 3, personColor);
-      break;
-    default:
-      if (motion) drawPerson(cx + 9, cy + 2, personColor);
-      break;
+  if (presenceActive() && personPlaced) {
+    // Angulo 0 = para cima (router); positivo = para a direita.
+    const float radians = personAngle * 3.14159f / 180.0f;
+    const float reach = personDistance * static_cast<float>(radius - 6);
+    drawPerson(cx + static_cast<int>(std::sin(radians) * reach),
+               cy - static_cast<int>(std::cos(radians) * reach), personColor);
+  } else if (motion) {
+    drawPerson(cx + 9, cy + 2, personColor);
   }
 }
 
@@ -512,7 +518,14 @@ void draw() {
     display.setCursor(84, 56);
     display.printf("Var %.3f Lim %.3f", detector.smoothed(), detector.threshold());
     display.setCursor(84, 67);
-    display.printf("Eventos: %u", motionEvents);
+    if (detector.motion() &&
+        static_cast<uint32_t>(millis() - motionSince) >= LONG_MOTION_MS) {
+      display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
+      display.print("Ativo >2 min: C recalibra");
+      display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    } else {
+      display.printf("Eventos: %u", motionEvents);
+    }
     display.setCursor(84, 80);
     display.print("Zona (estimativa):");
     display.setCursor(84, 90);

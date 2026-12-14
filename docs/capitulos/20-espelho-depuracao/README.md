@@ -69,9 +69,9 @@ registos. O servidor separa-as do texto normal:
 | `@@SDDIAG` | PC para aparelho | diagnostico do microSD |
 | `@@REBOOT` | PC para aparelho | reiniciar |
 
-Nas apps Sabemos e Definicoes, onde se escrevem o nome da rede e a
-palavra-passe, os eventos de tecla enviam apenas `*`: as credenciais nunca
-chegam ao registo do PC.
+Os eventos de tecla nunca mostram letras nem digitos: enviam apenas `*`,
+porque podem fazer parte de um nome de rede, de uma palavra-passe ou de uma
+pesquisa. Enter, Backspace e as teclas de navegacao continuam visiveis.
 
 So as linhas do ecra que mudaram sao enviadas, para caber na velocidade da
 porta serie. Os registos usam niveis `[I]`, `[W]` e `[E]`; o painel do

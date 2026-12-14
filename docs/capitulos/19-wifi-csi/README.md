@@ -115,9 +115,13 @@ inline Zone classifyZone(bool active, float rssiDropDb, float intensity) {
 }
 ```
 
-Em cada evento de movimento a app guarda o **indicio mais forte**: quando a
-pessoa para, o sinal decai e passaria por "na sala"; com esta regra a zona
-fica a do momento mais claro do evento. O registo mostra cada mudanca:
+A zona nao vem de uma so amostra. A app guarda as zonas das ultimas 40
+amostras com movimento (cerca de 2 s) e mostra a **mais frequente**. Assim a
+zona segue a pessoa quando ela muda de sitio, sem trocar a cada amostra.
+Uma versao anterior guardava o indicio mais forte de todo o evento. No
+aparelho real isso falhou: com uma pessoa sempre a mexer-se, o evento durou
+minutos e a zona ficou presa em "entre aparelho e router". O registo mostra
+cada mudanca:
 
 ```text
 [I] csi: zona estimada: entre aparelho e router (RSSI 6.0 dB abaixo da base, forca 7.4x)
@@ -140,9 +144,21 @@ flowchart TD
 ## 5. As tres vistas (tecla V)
 
 **Radar.** O Cardputer esta no centro e o router no topo (marca azul). O raio
-do eco mostra a **forca** da alteracao; o varrimento e so animacao. A pessoa
-e desenhada na zona estimada: na linha para o router, junto ao centro, ou ao
-lado. A cor vermelha indica movimento agora; azul, presenca recente.
+do eco mostra a **forca** da alteracao; o varrimento e so animacao. A posicao
+do boneco e uma estimativa continua, coerente com a zona escrita:
+
+- **Angulo:** com uma queda de RSSI de 3 dB ou mais, a pessoa fica na linha
+  do router (0 a 10 graus). Abaixo disso fica ao lado: 35 graus com a queda
+  quase no limite, 75 graus sem queda.
+- **Distancia ao centro:** quanto mais forte a alteracao do CSI, mais perto
+  do Cardputer. Na linha, a pessoa fica a meio do caminho.
+- A posicao e suavizada para o boneco deslizar em vez de saltar. A cor
+  vermelha indica movimento agora; azul, presenca recente.
+
+Se o movimento ficar ativo mais de 2 minutos seguidos, o radar mostra
+"Ativo >2 min: C recalibra". Uma sala que mudou desde a calibracao (porta
+aberta, aparelho mudado de sitio) pode manter a variacao sempre acima do
+limite.
 
 ![Radar com a sala calma](../../imagens/ecras/csi-radar-calmo.png)
 
@@ -219,7 +235,28 @@ verificam a histerese, o limite, o historico, as zonas e o texto no ecra.
 - **Privacidade:** use apenas na sua casa ou com autorizacao. Detetar
   movimento de outras pessoas sem consentimento nao e aceitavel.
 
-## 9. Exercicios
+## 9. Resultado num Cardputer ADV real
+
+Num teste em casa, com o router no canal 1 em modo de 40 MHz:
+
+- Todas as tramas do router chegaram em 40 MHz. Antes de a app aceitar
+  canais largos, isso dava **0 amostras**. Agora sao 15 a 20 amostras por
+  segundo, e todos os pings tiveram resposta.
+- A calibracao de 10 s deu um limite de cerca de 0,19, mais alto do que no
+  emulador, porque uma sala real tem mais ruido.
+- Um movimento ao lado do aparelho deu "na sala, fora da linha", com o RSSI
+  estavel.
+- Uma passagem entre o Cardputer e o router baixou o RSSI 3 dB e deu
+  "entre aparelho e router".
+- Depois, com a pessoa a andar pela sala, a zona voltou a "na sala" e o
+  boneco ficou ao lado, a aproximar-se e a afastar-se do centro conforme a
+  forca do sinal. Dentro da mesma zona so a distancia muda: sem varios
+  recetores nao ha informacao de angulo.
+
+A queda de 3 dB ficou mesmo no limite. Noutra casa pode ser preciso afastar
+mais o aparelho do router para a diferenca ser clara.
+
+## 10. Exercicios
 
 **Basico:** calibre a app com a sala vazia e passe entre o Cardputer e o
 router. Registe a queda de RSSI que aparece no radar.

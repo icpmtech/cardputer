@@ -31,6 +31,10 @@ class Preferences {
     testPreferences()[prefix_ + key] = value;
     return 1;
   }
+  bool isKey(const char* key) {
+    const std::string name = prefix_ + key;
+    return testPreferenceBytes().count(name) || testPreferences().count(name);
+  }
   size_t getBytesLength(const char* key) {
     auto it = testPreferenceBytes().find(prefix_ + key);
     return it == testPreferenceBytes().end() ? 0 : it->second.size();

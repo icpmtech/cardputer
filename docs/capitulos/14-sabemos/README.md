@@ -98,7 +98,7 @@ O parser converte entidades XML e acentos comuns para caracteres que a fonte do 
 - **Resumo curto:** o feed nao contem necessariamente o artigo completo; a app mostra apenas titulo, resumo e metadados disponibilizados.
 - **Sem Internet:** Biblioteca, Sensores, Sobre, Teclado e Meshtastic continuam disponiveis. O leitor Sabemos requer Wi-Fi; BLE so volta depois de reiniciar.
 
-Nao introduza credenciais num firmware de origem desconhecida. Este projeto so as grava cifradas no microSD, mas qualquer firmware controla a sua leitura enquanto estao na RAM. No firmware de depuracao, as teclas escritas no Sabemos e nas Definicoes aparecem no registo apenas como `*`.
+Nao introduza credenciais num firmware de origem desconhecida. Este projeto so as grava cifradas no microSD, mas qualquer firmware controla a sua leitura enquanto estao na RAM. No firmware de depuracao, letras e digitos aparecem no registo apenas como `*`.
 
 ## 6. Exercicios
 

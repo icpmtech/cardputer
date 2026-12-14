@@ -48,7 +48,9 @@ bool deviceKey(uint8_t key[32], bool create) {
 #ifdef ARDUINO
   Preferences preferences;
   if (!preferences.begin("cpos", false)) return false;
-  bool ok = preferences.getBytesLength(KEY_NAME) == 32 &&
+  // isKey primeiro: ler uma chave inexistente regista um erro falso na NVS.
+  bool ok = preferences.isKey(KEY_NAME) &&
+            preferences.getBytesLength(KEY_NAME) == 32 &&
             preferences.getBytes(KEY_NAME, key, 32) == 32;
   if (!ok && create) {
     fillRandom(key, 32);
