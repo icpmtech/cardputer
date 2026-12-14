@@ -115,7 +115,7 @@ void drawSabemosSetup() {
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 25);
-  display.print(passwordEntry ? "Palavra-passe (fica so na RAM):"
+  display.print(passwordEntry ? "Palavra-passe (cifrada no SD):"
                               : "Nome da rede Wi-Fi (SSID):");
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   display.setCursor(3, 43);
@@ -137,10 +137,10 @@ void drawSabemosSetup() {
   if (passwordEntry) {
     display.print(showWifiPassword ? "ATENCAO: texto visivel!" : "Texto oculto.");
   } else {
-    display.print("Credenciais apagadas ao reiniciar.");
+    display.print("Rede guardada cifrada no microSD.");
   }
 #else
-  display.print("Credenciais apagadas ao reiniciar.");
+  display.print("Rede guardada cifrada no microSD.");
 #endif
   display.setCursor(3, 82);
 #ifndef CARDPUTER_OS_NO_MESH

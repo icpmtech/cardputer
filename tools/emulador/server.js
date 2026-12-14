@@ -12,7 +12,9 @@ const { spawn } = require('child_process');
 const { createDevice } = require('./device');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const EXE = path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe');
+// EMULATOR_EXE permite usar outro binario (ex.: enquanto o .exe normal
+// esta bloqueado por outro servidor aberto).
+const EXE = process.env.EMULATOR_EXE || path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe');
 const PORT = process.env.EMULATOR_PORT ? Number(process.env.EMULATOR_PORT) : 4180;
 
 // As DLL do MSYS2/UCRT64 (libstdc++, libgcc, libwinpthread) sao precisas

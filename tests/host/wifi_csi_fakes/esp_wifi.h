@@ -17,7 +17,7 @@ struct wifi_csi_config_t { bool lltf_en = false; };
 struct wifi_csi_info_t {
   int8_t* buf = nullptr;
   uint16_t len = 0;
-  struct { int cwb = 0; } rx_ctrl;
+  struct { int cwb = 0; int rssi = -50; } rx_ctrl;
   uint8_t mac[6] = {};
 };
 using wifi_csi_cb_t = void (*)(void*, wifi_csi_info_t*);

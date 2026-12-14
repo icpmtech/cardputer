@@ -54,6 +54,8 @@ int main() {
 
   // Uma pessoa a passar: duas amostras seguidas acima do limite = movimento.
   for (int i = 2; i < 64; ++i) data[i * 2] = i < 15 ? 80 : 5;
+  // O corpo tapa o caminho direto: o RSSI desce ~6 dB.
+  info.rx_ctrl.rssi = -56;
   testMillis += 100;
   fakeCallback(nullptr, &info);
   update();
@@ -64,7 +66,10 @@ int main() {
   assert(detector.motion());
   assert(M5Cardputer.Display.lines[45].find("PESSOA EM MOVIMENTO") != std::string::npos);
   assert(M5Cardputer.Display.lines[67].find("Eventos: 1") != std::string::npos);
-  assert(M5Cardputer.Display.lines[90].find("sem direcao") != std::string::npos);
+  assert(M5Cardputer.Display.lines[80].find("Zona (estimativa)") != std::string::npos);
+  assert(M5Cardputer.Display.lines[90].find("entre aparelho e router") != std::string::npos);
+  assert(M5Cardputer.Display.lines[100].find("RSSI -") != std::string::npos);
+  info.rx_ctrl.rssi = -50;
   // V: cascata 3D (perfis de amplitude) e depois o grafico.
   handleKey('v');
   assert(M5Cardputer.Display.lines[105].find("3D: subportadoras") != std::string::npos);

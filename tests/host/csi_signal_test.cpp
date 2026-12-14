@@ -66,4 +66,19 @@ int main() {
   detector.reset();
   assert(!detector.calibrated());
   assert(detector.samples() == 0);
+
+  // Zonas: o RSSI que desce >= 3 dB indica o corpo na linha direta.
+  using CardputerOS::CsiSignal::Zone;
+  using CardputerOS::CsiSignal::classifyZone;
+  assert(classifyZone(false, 10, 10) == Zone::None);
+  assert(classifyZone(true, 4, 1.5f) == Zone::BetweenRouter);
+  assert(classifyZone(true, 1, 5) == Zone::NearCardputer);
+  assert(classifyZone(true, 1, 1.5f) == Zone::Room);
+  CardputerOS::CsiSignal::RssiTracker rssi;
+  for (int i = 0; i < 10; ++i) rssi.add(-50, true);
+  assert(!rssi.ready());
+  rssi.add(-50, false);
+  assert(rssi.ready() && rssi.drop() < 0.01f);
+  for (int i = 0; i < 10; ++i) rssi.add(-56, false);
+  assert(rssi.drop() > 5.0f && rssi.drop() < 6.01f);
 }

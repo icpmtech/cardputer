@@ -55,6 +55,9 @@ uint32_t lastMotionAt = 0;
 bool motionSeen = false;
 unsigned motionEvents = 0;
 bool previousMotion = false;
+// Zona estimada (RSSI + forca do CSI); fica com o valor do ultimo movimento.
+CsiSignal::RssiTracker rssiTracker;
+CsiSignal::Zone zone = CsiSignal::Zone::None;
 
 [[maybe_unused]] void trackPresence(uint32_t now) {
   const bool motion = detector.calibrated() && detector.motion();
@@ -156,6 +159,7 @@ struct CsiCounters {
 CsiCounters counters;
 uint8_t apAddress[6] = {};
 int8_t pending[128] = {};
+int pendingRssi = 0;
 bool hasPending = false;
 bool callbackRegistered = false;
 bool csiEnabled = false;
@@ -176,6 +180,8 @@ void resetCalibration(uint32_t now) {
   motionSeen = previousMotion = false;
   motionEvents = 0;
   lastMotionAt = 0;
+  rssiTracker.reset();
+  zone = CsiSignal::Zone::None;
 }
 
 
@@ -194,6 +200,7 @@ void onCsi(void*, wifi_csi_info_t* info) {
     ++counters.accepted;
     if (!hasPending) {
       std::memcpy(pending, info->buf, sizeof(pending));
+      pendingRssi = info->rx_ctrl.rssi;
       hasPending = true;
     }
   }
@@ -298,6 +305,22 @@ float intensity() {
   return detector.smoothed() / detector.threshold();
 }
 
+bool presenceActive() {
+  return motionSeen &&
+    static_cast<uint32_t>(millis() - lastMotionAt) < PRESENCE_HOLD_MS;
+}
+
+[[maybe_unused]] void updateZone() {
+  if (!detector.calibrated() || !detector.motion()) return;
+  const CsiSignal::Zone next =
+    CsiSignal::classifyZone(true, rssiTracker.drop(), intensity());
+  if (next != zone) {
+    CPOS_LOGI("csi", "zona estimada: %s (RSSI %.1f dB abaixo da base, forca %.1fx)",
+              CsiSignal::zoneName(next), rssiTracker.drop(), intensity());
+  }
+  zone = next;
+}
+
 void drawPerson(int x, int y, uint16_t color) {
   auto& display = M5Cardputer.Display;
   display.drawCircle(x, y - 7, 3, color);
@@ -307,8 +330,9 @@ void drawPerson(int x, int y, uint16_t color) {
   display.drawLine(x, y + 3, x + 3, y + 8, color);
 }
 
-// Radar: o CSI de uma so ligacao nao da direcao nem distancia. O raio do eco
-// mostra a INTENSIDADE da alteracao; o varrimento e so animacao.
+// Radar centrado no Cardputer, com o router em cima. O raio do eco mostra a
+// INTENSIDADE da alteracao; a pessoa e desenhada na zona estimada (nao e uma
+// posicao exata: uma so ligacao nao da angulo nem distancia).
 void drawRadar(int cx, int cy, int radius) {
   auto& display = M5Cardputer.Display;
   display.drawCircle(cx, cy, radius, Ui::UI_SURFACE);
@@ -332,8 +356,26 @@ void drawRadar(int cx, int cy, int radius) {
     display.drawCircle(cx, cy, echo, color);
     if (echo > 4) display.drawCircle(cx, cy, echo - 2, color);
   }
-  if (motion) drawPerson(cx, cy, Ui::UI_NEGATIVE);
-  else display.drawCircle(cx, cy, 1, Ui::UI_ACCENT);
+  // Router (topo) e Cardputer (centro).
+  display.fillRect(cx - 3, cy - radius - 2, 7, 4, Ui::UI_ACCENT);
+  display.drawLine(cx, cy - radius - 2, cx, cy - radius - 5, Ui::UI_ACCENT);
+  display.fillRect(cx - 2, cy - 1, 5, 3, Ui::UI_TEXT);
+  const CsiSignal::Zone shown = presenceActive() ? zone : CsiSignal::Zone::None;
+  const uint16_t personColor = motion ? Ui::UI_NEGATIVE : Ui::UI_ACCENT;
+  switch (shown) {
+    case CsiSignal::Zone::BetweenRouter:
+      drawPerson(cx, cy - radius / 2, personColor);
+      break;
+    case CsiSignal::Zone::NearCardputer:
+      drawPerson(cx + 9, cy + 2, personColor);
+      break;
+    case CsiSignal::Zone::Room:
+      drawPerson(cx + radius * 3 / 5, cy - radius / 3, personColor);
+      break;
+    default:
+      if (motion) drawPerson(cx + 9, cy + 2, personColor);
+      break;
+  }
 }
 
 // Cascata 3D: amplitude de cada subportadora (eixo X) ao longo do tempo
@@ -457,9 +499,18 @@ void draw() {
     display.setCursor(84, 67);
     display.printf("Eventos: %u", motionEvents);
     display.setCursor(84, 80);
-    display.print("Raio do eco = forca");
+    display.print("Zona (estimativa):");
     display.setCursor(84, 90);
-    display.print("(sem direcao/distancia)");
+    display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+    display.print(presenceActive() && zone != CsiSignal::Zone::None
+                    ? CsiSignal::zoneName(zone) : "-");
+    display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+    display.setCursor(84, 100);
+    if (rssiTracker.ready()) {
+      display.printf("RSSI %+.1f dB vs base", -rssiTracker.drop());
+    } else {
+      display.print("Router em cima");
+    }
     display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
     return;
   } else if (view == View::Waterfall) {
@@ -587,11 +638,13 @@ void update() {
     refreshAccessPoint(false, now);
   }
   int8_t sample[128];
+  int sampleRssi = 0;
   bool available;
   portENTER_CRITICAL(&mux);
   available = hasPending;
   if (available) {
     std::memcpy(sample, pending, sizeof(sample));
+    sampleRssi = pendingRssi;
     hasPending = false;
   }
   portEXIT_CRITICAL(&mux);
@@ -599,7 +652,9 @@ void update() {
     lastSample = now;
     receivedSample = true;
     countSampleForRate(now);
+    rssiTracker.add(sampleRssi, !detector.calibrated());
     trackPresence(now);
+    updateZone();
   } else {
     decayRate(now);
   }

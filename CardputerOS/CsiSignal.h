@@ -57,5 +57,62 @@ class Detector {
   size_t profileCount_ = 0;
 };
 
+// Zona estimada da pessoa em relacao ao router. Uma so ligacao nao da
+// angulo nem distancia; usa-se o RSSI (sinal direto) e a forca da
+// alteracao do CSI para escolher entre tres zonas aproximadas.
+enum class Zone { None, BetweenRouter, NearCardputer, Room };
+
+// Queda de RSSI (dB) a partir da qual o corpo esta a tapar o caminho
+// direto e intensidade (multiplos do limite) que indica perto do aparelho.
+constexpr float LINE_DROP_DB = 3.0f;
+constexpr float NEAR_INTENSITY = 3.0f;
+
+inline Zone classifyZone(bool active, float rssiDropDb, float intensity) {
+  if (!active) return Zone::None;
+  if (rssiDropDb >= LINE_DROP_DB) return Zone::BetweenRouter;
+  if (intensity >= NEAR_INTENSITY) return Zone::NearCardputer;
+  return Zone::Room;
+}
+
+inline const char* zoneName(Zone zone) {
+  switch (zone) {
+    case Zone::BetweenRouter: return "entre aparelho e router";
+    case Zone::NearCardputer: return "perto do Cardputer";
+    case Zone::Room: return "na sala, fora da linha";
+    default: return "-";
+  }
+}
+
+// RSSI: media durante a calibracao (base) e media exponencial depois.
+class RssiTracker {
+ public:
+  void reset() { *this = RssiTracker{}; }
+  void add(int rssi, bool calibrating) {
+    if (calibrating) {
+      sum_ += rssi;
+      ++count_;
+      current_ = static_cast<float>(sum_) / static_cast<float>(count_);
+      return;
+    }
+    if (!based_ && count_) {
+      base_ = static_cast<float>(sum_) / static_cast<float>(count_);
+      based_ = true;
+    }
+    current_ = based_ ? current_ * 0.7f + static_cast<float>(rssi) * 0.3f
+                      : static_cast<float>(rssi);
+  }
+  bool ready() const { return based_; }
+  float base() const { return base_; }
+  float current() const { return current_; }
+  float drop() const { return based_ ? base_ - current_ : 0.0f; }
+
+ private:
+  long sum_ = 0;
+  unsigned count_ = 0;
+  float base_ = 0;
+  float current_ = 0;
+  bool based_ = false;
+};
+
 }
 }
