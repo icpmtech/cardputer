@@ -328,3 +328,22 @@ select {
   background: #0b0c0f; border: 1px dashed #3a3f47; border-radius: 6px; padding: 0.5rem; font-size: 0.75rem;
   margin-top: 0.5rem; max-height: 12rem; overflow: auto;
 }
+
+/* Skins do aparelho (seletor "Skin"). A camada SVG do CAP LoRa so aparece
+   na skin Mesh Kit; a grafite escurece so a fotografia da caixa. */
+.skin-cap {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: none;
+}
+.device-frame.skin-meshkit .skin-cap { display: block; }
+.device-frame.skin-graphite .device-image { filter: brightness(0.34) contrast(1.15); }
+.device-frame.skin-graphite .kb-key:not(.kb-key-orange):not(.kb-key-teal):not(.kb-key-blue):not(.kb-key-active):not(.kb-key-pressed) { background: #34363c; border-color: #4a4d55; }
+.device-frame.skin-graphite .kb-key:not(.kb-key-orange):not(.kb-key-teal):not(.kb-key-blue):not(.kb-key-active):not(.kb-key-pressed):hover { background: #42454c; }
+.field { display: flex; flex-direction: column; gap: 2px; font-size: 0.85em; }
+.field select { min-width: 13em; }
+.hint { margin: 4px 0 0; font-size: 0.85em; opacity: 0.8; }
+[hidden] { display: none !important; }

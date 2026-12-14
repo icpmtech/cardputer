@@ -19,6 +19,19 @@
       <button id="exitFullscreenBtn" class="exit-fullscreen-btn">&#10005; Sair do ecra inteiro (Esc)</button>
       <div class="device-frame">
         <img src="/device.png" alt="Cardputer" class="device-image">
+        <!-- Skin Mesh Kit: CAP LoRa-1262 encaixado no topo, com antena.
+             Desenho esquematico (nao e uma fotografia do produto). -->
+        <svg class="skin-cap" viewBox="0 0 1536 1024" aria-hidden="true">
+          <line x1="1166" y1="104" x2="1478" y2="22" stroke="#1b1c1f" stroke-width="22" stroke-linecap="round"/>
+          <line x1="1300" y1="69" x2="1478" y2="22" stroke="#2b2d31" stroke-width="26" stroke-linecap="round"/>
+          <circle cx="1166" cy="104" r="20" fill="#c9a24a" stroke="#7d6326" stroke-width="5"/>
+          <rect x="392" y="78" width="760" height="78" rx="16" fill="#2a2c31" stroke="#15161a" stroke-width="4"/>
+          <rect x="420" y="92" width="120" height="34" rx="5" fill="#3b3e45"/>
+          <rect x="560" y="92" width="64" height="34" rx="4" fill="#111"/>
+          <rect x="980" y="90" width="140" height="40" rx="6" fill="#3b3e45" stroke="#4d515a" stroke-width="2"/>
+          <text x="1050" y="117" font-family="Segoe UI, sans-serif" font-size="18" fill="#c9ccd3" text-anchor="middle">GNSS</text>
+          <text x="760" y="116" font-family="Segoe UI, sans-serif" font-size="26" font-weight="600" fill="#e6e7ea" text-anchor="middle">CAP LoRa-1262</text>
+        </svg>
         <div class="screen-box">
           <canvas id="screen" width="960" height="540"></canvas>
         </div>
@@ -37,6 +50,22 @@
           <button id="sourceDeviceBtn" class="source-btn" data-source="device">Dispositivo real</button>
         </div>
         <label class="check"><input type="checkbox" id="keysBothCheck"> Enviar teclas para os dois (comparar)</label>
+        <h2>Firmware simulado e skin</h2>
+        <div class="row">
+          <label class="field">Firmware
+            <select id="variantSelect" aria-label="Firmware simulado">
+              <option value="lite">Lite experimental (CSI, GPS, Mercado)</option>
+              <option value="mesh">Completo cardputer-adv (Meshtastic)</option>
+            </select>
+          </label>
+          <label class="field">Skin
+            <select id="skinSelect" aria-label="Skin do aparelho">
+              <option value="adv">Cardputer ADV branco</option>
+              <option value="graphite">Cardputer ADV grafite</option>
+              <option value="meshkit">Mesh Kit (ADV + CAP LoRa-1262)</option>
+            </select>
+          </label>
+        </div>
         <h2>Visualizacao</h2>
         <div class="row">
           <button id="bigScreenBtn">Ecra grande</button>
@@ -55,19 +84,40 @@
           <button data-special="RIGHT">&#9654;</button>
         </div>
         <h2>Apps (atalhos do launcher)</h2>
-        <div class="row">
+        <div class="row" data-variant="lite mesh">
           <button data-key="1">1 Biblioteca</button>
           <button data-key="2">2 Sensores</button>
           <button data-key="3">3 Sobre</button>
           <button data-key="4">4 Teclado</button>
           <button data-key="5">5 Sabemos</button>
         </div>
-        <div class="row">
+        <div class="row" data-variant="lite">
           <button data-key="6">6 microSD</button>
           <button data-key="7">7 Definicoes</button>
           <button data-key="8">8 Wi-Fi CSI</button>
           <button data-key="9">9 GPS</button>
           <button data-key="m">M Mercado</button>
+        </div>
+        <div class="row" data-variant="mesh" hidden>
+          <button data-key="6">6 Meshtastic</button>
+          <button data-key="7">7 microSD</button>
+          <button data-key="8">8 Definicoes</button>
+        </div>
+        <div data-variant="mesh" hidden>
+          <h2>Malha simulada (Meshtastic)</h2>
+          <div class="row">
+            <button data-mesh="noregion" title="Estado de fabrica: sem regiao LoRa">Sem regiao</button>
+            <button data-mesh="ready" title="Regiao EU_868, radio pronto, TX ativa">Regiao + radio</button>
+            <button data-mesh="nocap" title="Regiao definida mas o CAP nao responde">Sem CAP</button>
+            <button data-mesh="txoff">TX desligada</button>
+          </div>
+          <div class="row">
+            <button data-mesh="msg">Receber mensagem</button>
+            <button data-mesh="node">Novo no</button>
+            <button data-mesh="wifi" title="Wi-Fi Meshtastic ativo: bloqueia Sabemos">Wi-Fi Meshtastic</button>
+            <button data-mesh="down" class="danger">Core parado</button>
+          </div>
+          <p class="hint" id="meshQueue">Fila de envio: vazia.</p>
         </div>
         <h2>Tempo simulado</h2>
         <div class="row">
@@ -87,7 +137,7 @@
   </div>
 
   <section class="device-section" aria-labelledby="deviceTitle">
-    <h2 id="deviceTitle" class="section-title">Dispositivo real <small>(espelho por USB, firmware cardputer-os-debug)</small></h2>
+    <h2 id="deviceTitle" class="section-title">Dispositivo real <small>(espelho por USB, firmware cardputer-os-debug ou cardputer-adv-debug)</small></h2>
     <div class="device-grid">
       <div class="device-mirror">
         <div class="device-connect row">
@@ -100,7 +150,7 @@
         </div>
         <div class="mirror-screen" id="mirrorScreen" tabindex="0" title="Clique e escreva para enviar teclas ao aparelho">
           <canvas id="deviceCanvas" width="720" height="405"></canvas>
-          <div id="mirrorPlaceholder" class="mirror-placeholder">Sem imagem do aparelho.<br>Ligue a porta USB e faca flash de <code>cardputer-os-debug</code>.</div>
+          <div id="mirrorPlaceholder" class="mirror-placeholder">Sem imagem do aparelho.<br>Ligue a porta USB e faca flash de <code>cardputer-os-debug</code> (ou <code>cardputer-adv-debug</code> no Mesh Kit).</div>
         </div>
         <div class="row">
           <button id="mirrorToggleBtn">Pausar espelho</button>

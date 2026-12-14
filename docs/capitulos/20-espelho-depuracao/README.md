@@ -17,8 +17,8 @@ memoria, reinicios, cartao microSD que nao responde e certificados HTTPS.
 
 | | Emulador | Espelho do aparelho |
 | --- | --- | --- |
-| Onde corre | no PC (`emulator_server.exe`) | no Cardputer, firmware `cardputer-os-debug` |
-| Hardware | simulado: ecra, teclado, Wi-Fi, microSD, CSI | real |
+| Onde corre | no PC (`emulator_server.exe` ou `emulator_mesh.exe`) | no Cardputer, firmware `cardputer-os-debug` ou `cardputer-adv-debug` |
+| Hardware | simulado: ecra, teclado, Wi-Fi, microSD, CSI, malha Meshtastic | real |
 | Rede | respostas de demonstracao | Internet real |
 | Bom para | desenho, navegacao, capturas para o livro | memoria, tempo, radio, cartao |
 
@@ -26,7 +26,9 @@ O emulador compila `CardputerOS.cpp` e os modulos **sem alteracoes**; so as
 bibliotecas de hardware sao trocadas por versoes falsas em `tests/host`.
 O espelho usa o firmware real com um modulo extra,
 [DebugMirror.cpp](../../../CardputerOS/DebugMirror.cpp), ativado pela flag
-`CARDPUTER_DEBUG_MIRROR` no ambiente `cardputer-os-debug`.
+`CARDPUTER_DEBUG_MIRROR` nos ambientes `cardputer-os-debug` (Lite
+experimental) e `cardputer-adv-debug` (Mesh Kit, com Meshtastic; ver o
+[capitulo 16](../16-mesh-kit/README.md)).
 
 ## 2. Montar o setup
 
@@ -51,6 +53,12 @@ usar outro binario com `EMULATOR_EXE`:
 ```powershell
 $env:EMULATOR_EXE = "C:\temp\emu2.exe"; node tools\emulador\server.js
 ```
+
+**Duas variantes e skins.** `Build-Emulator.ps1 -Variant mesh` compila
+tambem o emulador do Mesh Kit (`emulator_mesh.exe`, ou `EMULATOR_MESH_EXE`).
+Na pagina, **Firmware simulado** troca entre as variantes sem reiniciar o
+servidor (`POST /variant`) e **Skin** muda o aspeto do aparelho: ADV branco,
+ADV grafite ou Mesh Kit. O capitulo 16 mostra as tres skins.
 
 ## 3. O protocolo do espelho
 

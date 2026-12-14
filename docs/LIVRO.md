@@ -33,7 +33,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 | 13 | [Perifericos, teclado e conectividade](capitulos/13-perifericos-externos/README.md) | CAP LoRa-1262, Meshtastic, Wi-Fi e BLE |
 | 14 | [Noticias no Sabemos](capitulos/14-sabemos/README.md) | Criar um leitor RSS com Wi-Fi e teclado |
 | 15 | [Explorador microSD e definicoes](capitulos/15-microsd-definicoes/README.md) | Navegar nas pastas, abrir TXT e ajustar o brilho |
-| 16 | [Mesh Kit e Meshtastic](capitulos/16-mesh-kit/README.md) | Instalar o OS com a app de malha e configurar o CAP |
+| 16 | [Mesh Kit e Meshtastic](capitulos/16-mesh-kit/README.md) | Instalar o OS com a app de malha, testar no emulador Mesh Kit e no espelho |
 | 17 | [Aplicacoes do microSD no Lite experimental](capitulos/17-instalar-apps-microsd/README.md) | Compreender instalacao e recuperacao de firmware |
 | 18 | [Mercado financeiro (experimental)](capitulos/18-mercado-financeiro/README.md) | Pesquisar cotacoes, ler o grafico e compreender a cache no microSD |
 | 19 | [Wi-Fi CSI: detetar pessoas e estimar a zona](capitulos/19-wifi-csi/README.md) | Ler radar, 3D e grafico; perceber zonas; aprender lugares |

@@ -1,4 +1,15 @@
-param([ValidateRange(1, 8)][int]$Jobs = 4)
+param(
+    [ValidateRange(1, 8)][int]$Jobs = 4,
+    # cardputer-adv-debug: o mesmo firmware com o espelho de depuracao.
+    [ValidateSet('cardputer-adv', 'cardputer-adv-debug')][string]$Environment = 'cardputer-adv',
+    # Com uma porta (ex.: COM7), grava no aparelho no fim da compilacao.
+    [string]$UploadPort = ''
+)
+
+# No Windows, a linha de comando que o g++ passa ao cc1plus excede 32767
+# caracteres com os ~210 caminhos de include da framework ESP32 quando a
+# pasta do PlatformIO esta no perfil do utilizador (erro "CreateProcess: No
+# such file or directory"). Uma junction curta para os pacotes resolve.
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,7 +41,9 @@ try {
         $previousPreference = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         try {
-            & pio run -e cardputer-adv -j $Jobs 2>&1 | ForEach-Object { "$_" }
+            $arguments = @('run', '-e', $Environment, '-j', $Jobs)
+            if ($UploadPort) { $arguments += @('-t', 'upload', '--upload-port', $UploadPort) }
+            & pio @arguments 2>&1 | ForEach-Object { "$_" }
         } finally {
             $ErrorActionPreference = $previousPreference
         }

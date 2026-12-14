@@ -14,6 +14,12 @@
 #include <esp_heap_caps.h>
 #include <esp_system.h>
 #include <driver/gpio.h>
+
+#ifdef CARDPUTER_OS_NO_MESH
+#define CPOS_MIRROR_VARIANT "debug"
+#else
+#define CPOS_MIRROR_VARIANT "debug mesh"
+#endif
 #include <mbedtls/base64.h>
 #if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT
 #include <hal/usb_serial_jtag_ll.h>
@@ -282,7 +288,7 @@ void sendInfo() {
   char line[160];
   const int n = std::snprintf(
       line, sizeof(line),
-      "@@INFO {\"w\":%d,\"h\":%d,\"mirror\":%s,\"shadow\":%s,\"fw\":\"Cardputer OS v0.3 debug\"}\n",
+      "@@INFO {\"w\":%d,\"h\":%d,\"mirror\":%s,\"shadow\":%s,\"fw\":\"Cardputer OS v0.3 " CPOS_MIRROR_VARIANT "\"}\n",
       M5Cardputer.Display.width(), M5Cardputer.Display.height(), mirrorEnabled ? "true" : "false",
       (mirrorPanel && mirrorPanel->shadowActive()) ? "true" : "false");
   writeLine(line, static_cast<size_t>(n));

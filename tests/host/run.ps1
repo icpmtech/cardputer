@@ -194,3 +194,8 @@ $marketLiveTest = Join-Path $build 'market_live_device_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o simulador do modo ao vivo do Mercado.' }
 & $marketLiveTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no simulador do modo ao vivo do Mercado.' }
+
+# Variante Mesh Kit do emulador: app Meshtastic real com o core simulado.
+& (Join-Path $PSScriptRoot 'Build-Emulator.ps1') -Cxx $Cxx -Variant mesh | Out-Null
+node (Join-Path $PSScriptRoot 'emulator_mesh_test.js')
+if ($LASTEXITCODE -ne 0) { throw 'Falha no emulador Mesh Kit.' }

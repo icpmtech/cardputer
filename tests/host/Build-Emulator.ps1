@@ -1,10 +1,15 @@
-param([string]$Cxx = 'g++', [string]$Output = '')
+param([string]$Cxx = 'g++', [string]$Output = '', [ValidateSet('lite', 'mesh')][string]$Variant = 'lite')
 
 # Compila o motor interativo do emulador (tests/host/emulator_server.cpp):
 # o mesmo CardputerOS.cpp e todos os modulos (incluindo a app Mercado),
 # compilados tal como no firmware real, so com o ecra, teclado, Wi-Fi e
 # microSD simulados (ver tests/host/emulator_fakes/). O resultado e pilotado
 # por tools/emulador/server.js.
+#
+# -Variant lite (omissao): como cardputer-os-experimental (Wi-Fi CSI, GPS,
+#   Mercado, instalador), sem Meshtastic.
+# -Variant mesh: como cardputer-adv (Mesh Kit): app Meshtastic com o core
+#   simulado (emulator_fakes/MeshtasticSim.cpp), sem as apps experimentais.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $build = Join-Path $root '.pio\host-tests'
@@ -18,6 +23,21 @@ $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'M
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 # Biblioteca NMEA usada pela app GPS (instalada por cardputer-os-experimental).
 $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlus\src\TinyGPS++.cpp'
+
+if ($Variant -eq 'mesh') {
+    $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_mesh.exe' }
+    $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
+                     'KeyboardTest', 'Sensors', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi') |
+        ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
+    & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DMESHTASTIC_OS_INTEGRATION=1 `
+        -DEMULATOR_MESH=1 -DCPOS_HAS_SERIAL_LOG=1 `
+        -I (Join-Path $PSScriptRoot 'emulator_fakes') -I (Join-Path $PSScriptRoot 'fakes') `
+        (Join-Path $PSScriptRoot 'emulator_server.cpp') (Join-Path $PSScriptRoot 'emulator_fakes\MeshtasticSim.cpp') `
+        $meshModules -o $executable
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o emulador Mesh Kit.' }
+    Write-Host "Emulador Mesh Kit compilado: $executable"
+    return
+}
 
 $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_server.exe' }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 -DCARDPUTER_OS_NO_MESH=1 `

@@ -107,7 +107,7 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [13](docs/capitulos/13-perifericos-externos/README.md) | Perifericos, teclado e conectividade | Extensoes, teclado, LoRa, Wi-Fi e BLE |
 | [14](docs/capitulos/14-sabemos/README.md) | Noticias no Sabemos | Criar um leitor RSS com Wi-Fi e teclado |
 | [15](docs/capitulos/15-microsd-definicoes/README.md) | Explorador microSD e definicoes | Navegar em pastas, abrir TXT e ajustar o brilho |
-| [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
+| [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha, testar no emulador Mesh Kit e no espelho |
 | [17](docs/capitulos/17-instalar-apps-microsd/README.md) | Instalacao experimental no Lite | Firmware de aplicacao e recuperacao |
 | [18](docs/capitulos/18-mercado-financeiro/README.md) | Mercado financeiro (experimental) | Pesquisar cotacoes, ler o grafico e a cache no microSD |
 | [19](docs/capitulos/19-wifi-csi/README.md) | Wi-Fi CSI | Detetar movimento, estimar a zona e aprender lugares da casa |

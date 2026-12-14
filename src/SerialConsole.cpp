@@ -80,6 +80,12 @@ SerialConsole::SerialConsole() : StreamAPI(&Port), RedirectablePrint(&Port), con
 
 int32_t SerialConsole::runOnce()
 {
+#ifdef CARDPUTER_DEBUG_MIRROR
+    // Cardputer OS com espelho de depuracao: a porta USB pertence ao
+    // DebugMirror (comandos @@ e teclas remotas). A consola so escreve os
+    // registos; nao le a entrada, para nao consumir esses comandos.
+    return 1000;
+#endif
 #ifdef HELTEC_MESH_SOLAR
     // After enabling the mesh solar serial port module configuration, command processing is handled by the serial port module.
     if (moduleConfig.serial.enabled && moduleConfig.serial.override_console_serial_port &&

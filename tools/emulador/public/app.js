@@ -101,6 +101,7 @@
 
   function render(state) {
     lastState = state;
+    if (state.variant) syncVariant(state);
     if (source !== 'emulator') return;
     paint(ctx, SCALE, state);
     paint(bigCtx, bigCanvas.width / 240, state);
@@ -320,6 +321,65 @@
     const state = await response.json();
     render(state);
     log('Reiniciado -> ' + state.screen);
+  });
+
+  // Firmware simulado (lite / mesh) e skin do aparelho. O servidor reinicia
+  // o motor com o binario da variante (POST /variant); a skin e so visual e
+  // fica guardada no browser.
+  const variantSelect = document.getElementById('variantSelect');
+  const skinSelect = document.getElementById('skinSelect');
+  const deviceFrame = document.querySelector('.device-frame');
+  const meshQueueEl = document.getElementById('meshQueue');
+  const SKINS = ['adv', 'graphite', 'meshkit'];
+  let currentVariant = null;
+
+  function applySkin(skin) {
+    if (!SKINS.includes(skin)) skin = 'adv';
+    for (const name of SKINS) deviceFrame.classList.toggle('skin-' + name, name === skin);
+    skinSelect.value = skin;
+    try { localStorage.setItem('cardputer-skin', skin); } catch (e) { /* sem armazenamento */ }
+  }
+  function syncVariant(state) {
+    if (state.variant !== currentVariant) {
+      currentVariant = state.variant;
+      variantSelect.value = state.variant;
+      document.querySelectorAll('[data-variant]').forEach((el) => {
+        el.hidden = !el.dataset.variant.split(' ').includes(state.variant);
+      });
+      // O Mesh Kit tem o CAP LoRa; o firmware Lite corre num ADV sem CAP.
+      if (state.variant === 'mesh') applySkin('meshkit');
+      else if (skinSelect.value === 'meshkit') applySkin('adv');
+    }
+    if (state.variant === 'mesh') {
+      meshQueueEl.textContent = state.meshQueued
+        ? 'Fila de envio: ' + state.meshQueued + ' mensagem(ns); ultima: "' + state.meshLast + '"'
+        : 'Fila de envio: vazia.';
+    }
+  }
+  let savedSkin = 'adv';
+  try { savedSkin = localStorage.getItem('cardputer-skin') || 'adv'; } catch (e) { /* idem */ }
+  applySkin(savedSkin);
+  skinSelect.addEventListener('change', () => applySkin(skinSelect.value));
+  variantSelect.addEventListener('change', async () => {
+    const name = variantSelect.value;
+    log('A mudar o firmware simulado para ' + name + '...');
+    const response = await fetch('/variant', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    });
+    const state = await response.json();
+    if (state.error) {
+      log('Erro: ' + state.error);
+      variantSelect.value = currentVariant || 'lite';
+      return;
+    }
+    currentVariant = null;
+    render(state);
+    log('Firmware ' + name + ' -> ' + state.screen);
+  });
+  document.querySelectorAll('button[data-mesh]').forEach((button) => {
+    button.addEventListener('click', () => sendAction({ type: 'mesh', value: button.dataset.mesh }, 'malha: ' + button.textContent));
   });
 
   // "Ecra grande": mostra so o ecra simulado, muito ampliado, por cima de
@@ -753,6 +813,9 @@
       applyFullFrame(snap.frame);
       renderStatus();
       if (!hello.emulator) log('Emulador nao compilado: so o espelho do aparelho esta disponivel.');
+      if (hello.variants) {
+        for (const option of variantSelect.options) option.disabled = !hello.variants.includes(option.value);
+      }
     });
     events.addEventListener('emu-log', (e) => {
       const entry = JSON.parse(e.data);

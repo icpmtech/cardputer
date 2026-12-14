@@ -19,6 +19,9 @@
 //                  (pessoa entre o aparelho e o router: o RSSI desce),
 //                  spotA ou spotB (pessoa parada em dois sitios diferentes,
 //                  para a vista Lugares)
+//   MESH <cenario> so na variante Mesh Kit (EMULATOR_MESH): muda o estado do
+//                  Meshtastic simulado (noregion, ready, nocap, txoff, down,
+//                  wifi, msg, node; ver emulator_fakes/MeshtasticSim.h)
 //   STATE          so devolve o estado atual, sem alterar nada
 //   QUIT           termina o processo
 #include <cmath>
@@ -28,15 +31,26 @@
 #include <sstream>
 #include <string>
 
-#include "../../CardputerOS/Market.h"
 #include "../../CardputerOS/Navigation.h"
 #include "../../CardputerOS/Sabemos.h"
 #include "../../CardputerOS/Sensors.h"
+#ifdef EMULATOR_MESH
+#include "../../CardputerOS/MeshUi.h"
+#include "MeshtasticSim.h"
+#else
+#include "../../CardputerOS/Market.h"
 #include "../../CardputerOS/WifiCsi.h"
+#include <esp_wifi.h>
+#endif
 #include <M5Cardputer.h>
 #include <SD.h>
 #include <WiFi.h>
-#include <esp_wifi.h>
+
+#ifdef EMULATOR_MESH
+constexpr const char* VARIANT = "mesh";
+#else
+constexpr const char* VARIANT = "lite";
+#endif
 
 void setup();
 namespace CardputerOS {
@@ -123,6 +137,11 @@ void printState() {
   auto& display = M5Cardputer.Display;
   std::ostringstream out;
   out << "{\"screen\": \"" << jsonEscape(screenName(CardputerOS::currentScreen()))
+      << "\", \"variant\": \"" << VARIANT
+#ifdef EMULATOR_MESH
+      << "\", \"meshQueued\": " << MeshtasticSim::queuedCount()
+      << ", \"meshLast\": \"" << jsonEscape(MeshtasticSim::lastQueued())
+#endif
       << "\", \"width\": " << display.width() << ", \"height\": " << display.height()
       << ", \"wifi\": " << (wifiStatus == WL_CONNECTED ? "true" : "false")
       << ", \"mods\": {\"ctrl\": " << (modCtrl ? "true" : "false")
@@ -146,6 +165,7 @@ void printState() {
   std::cout << out.str() << std::endl;  // newline + flush: uma resposta por comando
 }
 
+#ifndef EMULATOR_MESH
 // CSI simulado: amplitudes estaveis com ruido pequeno; com uma pessoa, um
 // grupo de subportadoras ondula. No modo "line" o RSSI desce 6 dB.
 enum class CsiMode { Still, Move, Line, SpotA, SpotB };
@@ -177,10 +197,17 @@ void feedCsi() {
   std::memcpy(info.mac, fakeAp.bssid, sizeof(info.mac));
   fakeCallback(nullptr, &info);
 }
+#endif
 
 // Chama o mesmo conjunto de atualizacoes periodicas que o loop() real faz
 // (ver CardputerOS::loop), restrito ao que o ecra atual precisa.
 void tick(uint32_t ms) {
+#ifdef EMULATOR_MESH
+  testMillis += ms;
+  CardputerOS::Sensors::updateSensors();
+  CardputerOS::Sabemos::updateSabemos();
+  CardputerOS::MeshUi::update();
+#else
   if (CardputerOS::currentScreen() == CardputerOS::Screen::WifiCsi) {
     // Uma amostra CSI a cada 50 ms (20/s, como os pings no aparelho).
     for (uint32_t step = 0; step < ms; step += 50) {
@@ -196,6 +223,7 @@ void tick(uint32_t ms) {
   if (CardputerOS::currentScreen() == CardputerOS::Screen::Market) {
     CardputerOS::Market::update();
   }
+#endif
 }
 
 void sendKey(char character) {
@@ -249,12 +277,14 @@ int main() {
   // ligacao (instantanea, com quaisquer credenciais) atraves da app
   // Sabemos ou de "Mercado" + Enter quando ainda sem rede.
   wifiStatus = WL_DISCONNECTED;
+#ifndef EMULATOR_MESH
   // Router simulado (a app Wi-Fi CSI le estes dados do AP).
   const uint8_t bssid[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
   std::memcpy(fakeAp.bssid, bssid, sizeof(bssid));
   std::memcpy(fakeAp.ssid, "RedeDemo", 9);
   fakeAp.primary = 6;
   fakeAp.rssi = -55;
+#endif
   SD.present = true;
   SD.add("/", true);
   SD.add("/books", true);
@@ -297,6 +327,14 @@ int main() {
       uint32_t ms = 1000;
       iss >> ms;
       tick(ms);
+#ifdef EMULATOR_MESH
+    } else if (command == "MESH") {
+      std::string scenario;
+      iss >> scenario;
+      MeshtasticSim::apply(scenario);
+      // Redesenha ja a vista principal (MeshUi so redesenha 1x por segundo).
+      tick(1000);
+#else
     } else if (command == "CSI") {
       std::string mode;
       iss >> mode;
@@ -304,6 +342,7 @@ int main() {
               : mode == "line" ? CsiMode::Line
               : mode == "spotA" ? CsiMode::SpotA
               : mode == "spotB" ? CsiMode::SpotB : CsiMode::Still;
+#endif
     } else if (command == "QUIT") {
       break;
     }

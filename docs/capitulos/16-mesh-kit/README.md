@@ -8,7 +8,7 @@ Identificar os componentes do Mesh Kit, instalar o Cardputer OS com a app Meshta
 
 ![Cardputer ADV, CAP LoRa com antena e dois nos de uma malha](../../imagens/16-mesh-kit.svg)
 
-*Figura 16: esquema conceptual, nao e uma fotografia nem uma montagem validada.*
+*Figura 16.1: esquema conceptual, nao e uma fotografia nem uma montagem validada.*
 
 ## 1. O equipamento
 
@@ -34,11 +34,13 @@ A nossa app mostra estado do radio, nos conhecidos e a ultima mensagem, e permit
 
 Consulte a disponibilidade da imagem experimental no [instalador online](https://livro.sabemos.app/flash/); o projeto ainda nao foi testado em hardware fisico. Para compilar a sua propria imagem, siga os passos seguintes.
 
-No computador, abra o projeto no VS Code com PlatformIO e compile o ambiente do ADV:
+No computador, abra o projeto no VS Code com PlatformIO e compile o ambiente do ADV. No Windows use o script do projeto:
 
 ```powershell
-platformio run -e cardputer-adv
+.\scripts\Build-CardputerAdv.ps1
 ```
+
+Em Linux ou macOS basta `platformio run -e cardputer-adv`. No Windows esse comando falha com `CreateProcess: No such file or directory`: a framework ESP32 traz cerca de 210 pastas de include e, com a pasta do PlatformIO dentro do perfil do utilizador, a linha que o `g++` passa ao compilador interno (`cc1plus`) passa dos 32 767 caracteres que o Windows aceita. O script cria por momentos um atalho curto (junction) para os pacotes e compila atraves dele. A primeira compilacao demora 10 a 15 minutos.
 
 Confirme que a compilacao terminou com sucesso. **Se falhar, pare:** um binario antigo pode continuar na pasta de build e nao inclui necessariamente as alteracoes atuais.
 
@@ -73,16 +75,41 @@ O BLE serve para a app mobile configurar o equipamento; as mensagens da malha us
 
 | Tecla | Acao |
 | --- | --- |
-| `6` no menu | Abrir Meshtastic |
-| W / S | Percorrer os nos conhecidos |
+| `6` no menu | Abrir Meshtastic (`7` microSD, `8` Definicoes nesta variante) |
+| Setas `;` / `.` | Percorrer os nos conhecidos |
 | T | Escrever uma mensagem de difusao no canal primario |
+| R | Redesenhar o estado |
 | Backspace na edicao | Apagar o ultimo caracter |
 | Enter na edicao | Abrir a confirmacao |
 | Y / N na confirmacao | Colocar na fila / voltar a editar |
 | Fn + Backspace | Cancelar a edicao ou regressar ao menu |
 | Backspace na vista principal | Voltar ao launcher |
 
-A mensagem tem ate 80 caracteres ASCII. O ecra mostra apenas a ultima mensagem recebida e abrevia o texto apresentado. A confirmacao e obrigatoria, mas **colocar na fila nao comprova entrega**. Um envio falha se a regiao estiver por definir, o radio indisponivel ou TX desativada; o erro e apresentado no ecra.
+A mensagem tem ate 80 caracteres ASCII. O ecra mostra apenas a ultima mensagem recebida e abrevia o texto apresentado. A confirmacao e obrigatoria, mas **colocar na fila nao comprova entrega**. Um envio falha se a regiao estiver por definir, o radio indisponivel ou TX desativada; o erro e apresentado no ecra durante 3 segundos. Enquanto o aviso esta visivel, a lista mostra 2 nos em vez de 3, para o texto nao se sobrepor; o no selecionado continua sempre visivel. O primeiro no da lista e o proprio Cardputer.
+
+![Meshtastic sem regiao definida](../../imagens/ecras/mesh-sem-regiao.png)
+
+*Figura 16.2: estado de fabrica. Sem regiao, a app pede para a definir por BLE e recusa enviar.*
+
+![Meshtastic com regiao, nos e uma mensagem](../../imagens/ecras/mesh-pronto.png)
+
+*Figura 16.3: regiao EU_868, radio pronto, ultima mensagem recebida e nos conhecidos com o SNR.*
+
+![Escrever uma mensagem](../../imagens/ecras/mesh-escrever.png)
+
+*Figura 16.4: T abre a edicao; o contador mostra os 80 caracteres possiveis.*
+
+![Confirmar o envio](../../imagens/ecras/mesh-confirmar.png)
+
+*Figura 16.5: Y coloca na fila, N volta a edicao.*
+
+![Mensagem colocada na fila](../../imagens/ecras/mesh-fila.png)
+
+*Figura 16.6: o aviso confirma a fila, nao a entrega. A lista encolhe para 2 nos enquanto o aviso esta visivel.*
+
+![CAP LoRa indisponivel](../../imagens/ecras/mesh-sem-cap.png)
+
+*Figura 16.7: regiao definida mas o radio nao respondeu: confira o CAP e a antena.*
 
 ```mermaid
 flowchart LR
@@ -97,13 +124,66 @@ flowchart LR
 
 Os nos precisam de configuracao compativel. Uma malha nao garante entrega, privacidade ou autenticacao em todas as configuracoes. Nao publique chaves, credenciais, mensagens sensiveis ou a localizacao de terceiros.
 
-## 6. Como o codigo se liga
+## 6. Testar sem aparelho: o emulador Mesh Kit
+
+O emulador do capitulo 20 tem agora duas variantes do firmware. Na pagina, em **Firmware simulado e skin**, escolha **Completo cardputer-adv (Meshtastic)**. O servidor reinicia o motor com essa variante: o launcher passa a ter Meshtastic na tecla `6`, como no aparelho.
+
+A app e o `MeshUi.cpp` real. So o core Meshtastic e simulado ([MeshtasticSim.cpp](../../../tests/host/emulator_fakes/MeshtasticSim.cpp)), com as mesmas verificacoes e as mesmas mensagens de erro do adaptador verdadeiro. O painel **Malha simulada** muda o estado:
+
+| Botao | Comando | Simula |
+| --- | --- | --- |
+| Sem regiao | `MESH noregion` | Estado de fabrica: regiao por definir |
+| Regiao + radio | `MESH ready` | EU_868, radio pronto, TX ativa, 3 nos |
+| Sem CAP | `MESH nocap` | Regiao definida mas o radio nao responde |
+| TX desligada | `MESH txoff` | Radio pronto com a transmissao desativada |
+| Receber mensagem | `MESH msg` | Chega uma mensagem de outro no |
+| Novo no | `MESH node` | Aparece mais um no (ate 8) |
+| Wi-Fi Meshtastic | `MESH wifi` | Wi-Fi do Meshtastic ativo: Sabemos recusa ligar |
+| Core parado | `MESH down` | O core nao arrancou |
+
+Por baixo dos botoes, a pagina mostra a fila de envio simulada: quantas mensagens a app colocou na fila e a ultima. Nada e transmitido.
+
+Para compilar e testar a variante:
+
+```powershell
+.\tests\host\Build-Emulator.ps1 -Variant mesh
+node .\tests\host\emulator_mesh_test.js
+node .\tools\emulador\server.js
+```
+
+O teste `emulator_mesh_test.js` tambem corre em `tests\host\run.ps1` e percorre o envio recusado sem regiao, os nos, a mensagem recebida, a fila e o estado sem CAP.
+
+**Skins.** O seletor **Skin** muda o aspeto do aparelho: ADV branco, ADV grafite ou Mesh Kit, com o CAP LoRa-1262 e a antena desenhados por cima. Escolher a variante Meshtastic seleciona a skin Mesh Kit; voltar a Lite repoe o ADV. A skin e so visual e fica guardada no browser.
+
+![Skin Cardputer ADV branco](../../imagens/ecras/skin-adv.png)
+
+*Figura 16.8: skin ADV branco, a usada com o firmware Lite.*
+
+![Skin Cardputer ADV grafite](../../imagens/ecras/skin-grafite.png)
+
+*Figura 16.9: skin grafite, mais confortavel em salas escuras.*
+
+![Skin Mesh Kit com CAP LoRa e antena](../../imagens/ecras/skin-meshkit.png)
+
+*Figura 16.10: skin Mesh Kit, com o launcher do firmware completo (Meshtastic na tecla 6). Desenho esquematico, nao e uma fotografia.*
+
+## 7. Espelho do aparelho real com Meshtastic
+
+O ambiente `cardputer-adv-debug` e o firmware completo com o espelho de depuracao do capitulo 20. Serve para ver o ecra da app Meshtastic no PC e enviar teclas a partir do browser:
+
+```powershell
+.\scripts\Build-CardputerAdv.ps1 -Environment cardputer-adv-debug -UploadPort COM7
+```
+
+O core Meshtastic tem uma consola serie que le a mesma porta USB para receber a configuracao por cabo. Nesta variante essa consola so escreve registos e deixa de ler a entrada; os comandos `@@` e as teclas remotas ficam para o espelho. Por isso a app mobile por cabo USB nao funciona nesta variante: use BLE. Os registos do Meshtastic aparecem no painel do aparelho, misturados com os do OS.
+
+## 8. Como o codigo se liga
 
 O [controlador do OS](../../../CardputerOS/CardputerOS.cpp) encaminha as teclas e chama `MeshtasticApp::update()` no ciclo principal, mantendo `M5Cardputer.update()` ativo. [Launcher.cpp](../../../CardputerOS/Launcher.cpp) desenha o cartao, [MeshUi.cpp](../../../CardputerOS/MeshUi.cpp) trata a vista e [MeshtasticApp.h](../../../CardputerOS/MeshtasticApp.h) separa-a do [adaptador ao core](../../../CardputerOS/MeshtasticApp.cpp).
 
 Antes de enviar, o adaptador verifica a regiao, o radio, TX e o conteudo da mensagem. A confirmacao nao contorna essas verificacoes. O core e a variante do ADV inicializam o CAP e o respetivo expansor; nao e necessario inventar pinos ou inicializar o radio uma segunda vez. O codigo upstream esta sujeito a [GPL-3.0](../../../LICENSE).
 
-## 7. Validacao e exercicios
+## 9. Validacao e exercicios
 
 Os testes no computador simulam partes do firmware, mas nao validam antena, RF, BLE ou GNSS. Esta integracao ainda requer teste no Cardputer ADV com CAP real.
 

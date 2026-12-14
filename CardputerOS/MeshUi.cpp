@@ -42,6 +42,10 @@ void drawMeshtastic() {
 
   frame("MESHTASTIC", "setas nos T mensagem BACK menu");
   auto& display = M5Cardputer.Display;
+  if (meshtasticNotice[0] &&
+      static_cast<int32_t>(millis() - meshtasticNoticeUntil) >= 0) {
+    meshtasticNotice[0] = '\0';
+  }
   MeshtasticApp::Status status = {};
   if (!MeshtasticApp::getStatus(status)) {
     display.setCursor(3, 28);
@@ -92,10 +96,12 @@ void drawMeshtastic() {
 
     display.setCursor(3, 68);
     display.print("Nos conhecidos:");
-    const size_t first = meshtasticSelectedNode > 2
-                           ? meshtasticSelectedNode - 2
+    // Com um aviso na linha 107 cabem so 2 nos sem se sobreporem.
+    const size_t rows = meshtasticNotice[0] ? 2 : 3;
+    const size_t first = meshtasticSelectedNode >= rows
+                           ? meshtasticSelectedNode - (rows - 1)
                            : 0;
-    for (size_t row = 0; row < 3 && first + row < status.nodeCount; ++row) {
+    for (size_t row = 0; row < rows && first + row < status.nodeCount; ++row) {
       MeshtasticApp::Node node = {};
       if (!MeshtasticApp::getNode(first + row, node)) continue;
       display.setCursor(3, 79 + static_cast<int>(row) * 10);
@@ -105,10 +111,6 @@ void drawMeshtastic() {
     }
   }
 
-  if (meshtasticNotice[0] &&
-      static_cast<int32_t>(millis() - meshtasticNoticeUntil) >= 0) {
-    meshtasticNotice[0] = '\0';
-  }
   if (meshtasticNotice[0]) {
     display.setCursor(3, 107);
     display.print(meshtasticNotice);

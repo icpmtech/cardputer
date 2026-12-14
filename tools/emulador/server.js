@@ -12,9 +12,16 @@ const { spawn } = require('child_process');
 const { createDevice } = require('./device');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-// EMULATOR_EXE permite usar outro binario (ex.: enquanto o .exe normal
-// esta bloqueado por outro servidor aberto).
-const EXE = process.env.EMULATOR_EXE || path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe');
+// Duas variantes do firmware simulado (ver tests/host/Build-Emulator.ps1):
+//   lite: cardputer-os-experimental (Wi-Fi CSI, GPS, Mercado), sem Meshtastic
+//   mesh: cardputer-adv (Mesh Kit), com a app Meshtastic e o core simulado
+// EMULATOR_EXE / EMULATOR_MESH_EXE permitem usar outros binarios (ex.:
+// enquanto o .exe normal esta bloqueado por outro servidor aberto);
+// EMULATOR_VARIANT escolhe a variante inicial.
+const EXES = {
+  lite: process.env.EMULATOR_EXE || path.join(ROOT, '.pio', 'host-tests', 'emulator_server.exe'),
+  mesh: process.env.EMULATOR_MESH_EXE || path.join(ROOT, '.pio', 'host-tests', 'emulator_mesh.exe'),
+};
 const PORT = process.env.EMULATOR_PORT ? Number(process.env.EMULATOR_PORT) : 4180;
 
 // As DLL do MSYS2/UCRT64 (libstdc++, libgcc, libwinpthread) sao precisas
@@ -34,10 +41,15 @@ function broadcast(type, data) {
 }
 const device = createDevice(broadcast);
 
-const emulatorAvailable = fs.existsSync(EXE);
+function availableVariants() {
+  return Object.keys(EXES).filter((name) => fs.existsSync(EXES[name]));
+}
+let variant = process.env.EMULATOR_VARIANT === 'mesh' ? 'mesh' : 'lite';
+if (!fs.existsSync(EXES[variant])) variant = availableVariants()[0] || variant;
+const emulatorAvailable = availableVariants().length > 0;
 if (!emulatorAvailable) {
-  console.error('Nao encontrei ' + EXE);
-  console.error('Compile primeiro: tests\\host\\Build-Emulator.ps1');
+  console.error('Nao encontrei ' + EXES.lite + ' nem ' + EXES.mesh);
+  console.error('Compile primeiro: tests\\host\\Build-Emulator.ps1 (e -Variant mesh)');
   console.error('O espelho do aparelho real continua disponivel.');
 }
 
@@ -50,7 +62,7 @@ if (!emulatorAvailable) {
 let current = null; // { proc, buffer, pendingResolvers }
 
 function startChild() {
-  const proc = spawn(EXE, [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
+  const proc = spawn(EXES[variant], [], { cwd: ROOT, env: childEnv, stdio: ['pipe', 'pipe', 'pipe'] });
   const state = { proc, buffer: '', pendingResolvers: [] };
   current = state;
   proc.stdout.on('data', (chunk) => {
@@ -199,7 +211,7 @@ const server = http.createServer(async (req, res) => {
       'Cache-Control': 'no-cache',
       Connection: 'keep-alive',
     });
-    res.write('event: hello\ndata: ' + JSON.stringify({ emulator: emulatorAvailable, device: device.snapshot() }) + '\n\n');
+    res.write('event: hello\ndata: ' + JSON.stringify({ emulator: emulatorAvailable, variant, variants: availableVariants(), device: device.snapshot() }) + '\n\n');
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));
     return;
@@ -219,7 +231,8 @@ const server = http.createServer(async (req, res) => {
       if (body.type === 'key') line = 'KEY ' + body.value;
       else if (body.type === 'special') line = 'SPECIAL ' + body.value;
       else if (body.type === 'tick') line = 'TICK ' + (body.value || 1000);
-      else if (body.type === 'csi') line = 'CSI ' + body.value;
+      else if (body.type === 'csi' && /^\w+$/.test(body.value || '')) line = 'CSI ' + body.value;
+      else if (body.type === 'mesh' && /^\w+$/.test(body.value || '')) line = 'MESH ' + body.value;
       else if (body.type === 'mod') line = 'MOD ' + body.name + ' ' + (body.on ? 'on' : 'off');
       const result = await sendCommand(line);
       res.writeHead(200, { 'Content-Type': 'application/json' });
@@ -228,6 +241,24 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ error: String(error && error.message || error) }));
     }
+    return;
+  }
+  if (req.method === 'GET' && url === '/variant') {
+    sendJson(res, 200, { variant, variants: availableVariants() });
+    return;
+  }
+  if (req.method === 'POST' && url === '/variant') {
+    const body = JSON.parse((await readBody(req)) || '{}');
+    if (!Object.prototype.hasOwnProperty.call(EXES, body.name) || !fs.existsSync(EXES[body.name])) {
+      sendJson(res, 400, { error: 'Variante indisponivel (compile com Build-Emulator.ps1 -Variant ' + body.name + ')' });
+      return;
+    }
+    variant = body.name;
+    if (current) current.proc.kill();
+    startChild();
+    const result = await sendCommand('STATE');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(result);
     return;
   }
   if (req.method === 'POST' && req.url === '/restart') {
