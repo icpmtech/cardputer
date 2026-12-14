@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <cstdint>
+#include <cstring>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -120,6 +121,8 @@ struct TestDisplay {
       op.font = textFont; op.size = textSize; op.text = text;
       ops.push_back(op);
     }
+    // Como no ecra real, o cursor avanca (fonte 1: 6 px por caracter).
+    if (text) textX += static_cast<int>(std::strlen(text)) * 6 * textSize;
   }
   void print(char text) { const char buf[2] = {text, '\0'}; print(buf); }
   void print(const String& text) { print(text.c_str()); }

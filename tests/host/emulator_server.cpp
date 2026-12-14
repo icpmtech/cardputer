@@ -14,9 +14,14 @@
 //                        aplica-se a todos os KEY/SPECIAL seguintes, tal
 //                        como premir e manter uma tecla no aparelho real
 //   TICK <ms>      avanca o relogio simulado e atualiza o ecra atual
+//   CSI <modo>     pacotes CSI simulados para a app Wi-Fi CSI: still
+//                  (sala vazia), move (pessoa a mexer-se perto) ou line
+//                  (pessoa entre o aparelho e o router: o RSSI desce)
 //   STATE          so devolve o estado atual, sem alterar nada
 //   QUIT           termina o processo
+#include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -25,9 +30,11 @@
 #include "../../CardputerOS/Navigation.h"
 #include "../../CardputerOS/Sabemos.h"
 #include "../../CardputerOS/Sensors.h"
+#include "../../CardputerOS/WifiCsi.h"
 #include <M5Cardputer.h>
 #include <SD.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 
 void setup();
 namespace CardputerOS {
@@ -137,9 +144,47 @@ void printState() {
   std::cout << out.str() << std::endl;  // newline + flush: uma resposta por comando
 }
 
+// CSI simulado: amplitudes estaveis com ruido pequeno; com uma pessoa, um
+// grupo de subportadoras ondula. No modo "line" o RSSI desce 6 dB.
+enum class CsiMode { Still, Move, Line };
+CsiMode csiMode = CsiMode::Still;
+uint32_t csiNoise = 12345;
+
+void feedCsi() {
+  if (!fakeCallback || WiFi.status() != WL_CONNECTED) return;
+  int8_t data[128] = {};
+  const float t = static_cast<float>(testMillis) / 1000.0f;
+  for (int bin = 2; bin < 64; ++bin) {
+    csiNoise = csiNoise * 1103515245u + 12345u;
+    float amplitude = 20.0f + 4.0f * std::sin(static_cast<float>(bin) * 0.21f) +
+                      static_cast<float>((csiNoise >> 16) % 3) * 0.3f;
+    if (csiMode != CsiMode::Still) {
+      const float strength = csiMode == CsiMode::Move ? 14.0f : 8.0f;
+      amplitude += strength * std::sin(t * 5.0f + static_cast<float>(bin) * 0.45f);
+    }
+    if (amplitude < 1) amplitude = 1;
+    data[bin * 2] = static_cast<int8_t>(amplitude);
+  }
+  wifi_csi_info_t info;
+  info.buf = data;
+  info.len = sizeof(data);
+  info.rx_ctrl.rssi = csiMode == CsiMode::Line ? -61 : -55;
+  std::memcpy(info.mac, fakeAp.bssid, sizeof(info.mac));
+  fakeCallback(nullptr, &info);
+}
+
 // Chama o mesmo conjunto de atualizacoes periodicas que o loop() real faz
 // (ver CardputerOS::loop), restrito ao que o ecra atual precisa.
 void tick(uint32_t ms) {
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::WifiCsi) {
+    // Uma amostra CSI a cada 50 ms (20/s, como os pings no aparelho).
+    for (uint32_t step = 0; step < ms; step += 50) {
+      testMillis += 50;
+      feedCsi();
+      CardputerOS::WifiCsi::update();
+    }
+    return;
+  }
   testMillis += ms;
   CardputerOS::Sensors::updateSensors();
   CardputerOS::Sabemos::updateSabemos();
@@ -199,6 +244,12 @@ int main() {
   // ligacao (instantanea, com quaisquer credenciais) atraves da app
   // Sabemos ou de "Mercado" + Enter quando ainda sem rede.
   wifiStatus = WL_DISCONNECTED;
+  // Router simulado (a app Wi-Fi CSI le estes dados do AP).
+  const uint8_t bssid[6] = {0x02, 0x11, 0x22, 0x33, 0x44, 0x55};
+  std::memcpy(fakeAp.bssid, bssid, sizeof(bssid));
+  std::memcpy(fakeAp.ssid, "RedeDemo", 9);
+  fakeAp.primary = 6;
+  fakeAp.rssi = -55;
   SD.present = true;
   SD.add("/", true);
   SD.add("/books", true);
@@ -241,6 +292,10 @@ int main() {
       uint32_t ms = 1000;
       iss >> ms;
       tick(ms);
+    } else if (command == "CSI") {
+      std::string mode;
+      iss >> mode;
+      csiMode = mode == "move" ? CsiMode::Move : mode == "line" ? CsiMode::Line : CsiMode::Still;
     } else if (command == "QUIT") {
       break;
     }

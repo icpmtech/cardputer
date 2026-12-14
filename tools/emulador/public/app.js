@@ -84,7 +84,17 @@
         targetCtx.fillStyle = cssColor(op.color);
         targetCtx.font = 'bold ' + (charH * size * 0.95) + 'px monospace';
         targetCtx.textBaseline = 'top';
-        targetCtx.fillText(op.text, op.x * scale, op.y * scale);
+        // Grelha fixa de 6x8 px por caracter, como a fonte do aparelho.
+        const step = charW * size;
+        const glyph = targetCtx.measureText('M').width || step;
+        const stretch = (step * 0.9) / glyph;
+        targetCtx.save();
+        targetCtx.translate(op.x * scale, op.y * scale);
+        targetCtx.scale(stretch, 1);
+        for (let i = 0; i < op.text.length; i++) {
+          targetCtx.fillText(op.text[i], (i * step) / stretch, 0);
+        }
+        targetCtx.restore();
       }
     }
   }

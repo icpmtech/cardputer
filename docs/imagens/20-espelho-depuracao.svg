@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360">
+  <title>Espelho de depuracao: aparelho, servidor e browser</title>
+  <rect width="800" height="360" rx="18" fill="#101d32"/>
+  <text x="400" y="42" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="23">Espelho de depuracao: o ecra e os registos do aparelho no PC</text>
+  <rect x="40" y="90" width="190" height="160" rx="14" fill="#245d70" stroke="#77c8ff" stroke-width="3"/>
+  <rect x="62" y="110" width="146" height="82" rx="6" fill="#0c1726"/>
+  <text x="135" y="158" text-anchor="middle" fill="#8edbc3" font-family="monospace" font-size="16">@@FB/@@FR</text>
+  <text x="135" y="224" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="18">Cardputer (debug)</text>
+  <path d="M240 150h80m-20-15 20 15-20 15" fill="none" stroke="#77c8ff" stroke-width="5"/>
+  <path d="M320 200h-80m20-15-20 15 20 15" fill="none" stroke="#ffd27a" stroke-width="5"/>
+  <text x="280" y="128" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="14">USB serie</text>
+  <text x="280" y="236" text-anchor="middle" fill="#ffe2a8" font-family="sans-serif" font-size="14">@@KEY, @@SDDIAG</text>
+  <rect x="330" y="90" width="170" height="160" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <text x="415" y="150" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="18">server.js</text>
+  <text x="415" y="176" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="15">porta 4181</text>
+  <text x="415" y="200" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="15">+ emulador</text>
+  <path d="M510 170h80m-20-15 20 15-20 15" fill="none" stroke="#77c8ff" stroke-width="5"/>
+  <text x="550" y="150" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="14">SSE /events</text>
+  <rect x="600" y="80" width="170" height="180" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <rect x="618" y="100" width="134" height="76" rx="6" fill="#0c1726"/>
+  <rect x="618" y="186" width="134" height="56" rx="6" fill="#0c1726"/>
+  <text x="685" y="144" text-anchor="middle" fill="#8edbc3" font-family="sans-serif" font-size="14">imagem do ecra</text>
+  <text x="685" y="219" text-anchor="middle" fill="#ffd27a" font-family="sans-serif" font-size="14">[E] registos</text>
+  <text x="400" y="305" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="16">O mesmo browser mostra o emulador (firmware no PC) e o aparelho real lado a lado.</text>
+  <text x="400" y="330" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="15">Representacao conceptual do fluxo de dados.</text>
+</svg>

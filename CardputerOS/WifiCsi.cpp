@@ -310,10 +310,25 @@ bool presenceActive() {
     static_cast<uint32_t>(millis() - lastMotionAt) < PRESENCE_HOLD_MS;
 }
 
+int zoneRank(CsiSignal::Zone value) {
+  switch (value) {
+    case CsiSignal::Zone::Room: return 1;
+    case CsiSignal::Zone::NearCardputer: return 2;
+    case CsiSignal::Zone::BetweenRouter: return 3;
+    default: return 0;
+  }
+}
+
+// Em cada evento de movimento fica o indicio mais forte (o fim do movimento,
+// com o sinal a decair, nao deve mudar a zona para "na sala").
+unsigned zoneEvent = 0;
+
 [[maybe_unused]] void updateZone() {
   if (!detector.calibrated() || !detector.motion()) return;
-  const CsiSignal::Zone next =
+  CsiSignal::Zone next =
     CsiSignal::classifyZone(true, rssiTracker.drop(), intensity());
+  if (zoneEvent == motionEvents && zoneRank(next) < zoneRank(zone)) next = zone;
+  zoneEvent = motionEvents;
   if (next != zone) {
     CPOS_LOGI("csi", "zona estimada: %s (RSSI %.1f dB abaixo da base, forca %.1fx)",
               CsiSignal::zoneName(next), rssiTracker.drop(), intensity());

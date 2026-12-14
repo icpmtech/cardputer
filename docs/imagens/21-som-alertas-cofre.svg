@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="360" viewBox="0 0 800 360">
+  <title>Som, alertas de preco e redes Wi-Fi cifradas</title>
+  <rect width="800" height="360" rx="18" fill="#101d32"/>
+  <text x="400" y="42" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="23">Som, alertas de preco e redes Wi-Fi cifradas</text>
+  <rect x="40" y="80" width="220" height="190" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <path d="M90 150h22l30-26v84l-30-26H90z" fill="#fff"/>
+  <path d="M160 140q16 22 0 44M176 128q28 34 0 68" fill="none" stroke="#8edbc3" stroke-width="5" stroke-linecap="round"/>
+  <text x="150" y="236" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="18">Sound</text>
+  <text x="150" y="258" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="14">navegar | cotacoes (NVS)</text>
+  <rect x="290" y="80" width="220" height="190" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+  <polyline points="310,200 340,180 370,190 400,150 430,160 460,120 490,130" fill="none" stroke="#8edbc3" stroke-width="4"/>
+  <path d="M305 130h200" stroke="#ff7a7a" stroke-width="3" stroke-dasharray="8 6"/>
+  <text x="490" y="122" text-anchor="end" fill="#ffb3b3" font-family="sans-serif" font-size="14">&gt;240</text>
+  <text x="400" y="236" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="18">MarketAlerts</text>
+  <text x="400" y="258" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="14">/mercado-alertas.txt</text>
+  <rect x="540" y="80" width="220" height="190" rx="14" fill="#245d70" stroke="#77c8ff" stroke-width="3"/>
+  <rect x="612" y="140" width="76" height="62" rx="8" fill="none" stroke="#fff" stroke-width="5"/>
+  <path d="M626 140v-16a24 24 0 0 1 48 0v16" fill="none" stroke="#fff" stroke-width="5"/>
+  <circle cx="650" cy="168" r="7" fill="#ffd27a"/>
+  <text x="650" y="236" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="18">WifiVault</text>
+  <text x="650" y="258" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="14">AES-256-GCM, chave na NVS</text>
+  <text x="400" y="310" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="16">Preferencias na NVS do ESP32; alertas e redes no microSD (as redes cifradas).</text>
+  <text x="400" y="334" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="15">Representacao conceptual.</text>
+</svg>

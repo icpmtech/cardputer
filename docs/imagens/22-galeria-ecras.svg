@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="300" viewBox="0 0 800 300">
+  <title>Como as capturas do livro sao produzidas</title>
+  <rect width="800" height="300" rx="18" fill="#101d32"/>
+  <text x="400" y="42" text-anchor="middle" fill="#fff" font-family="sans-serif" font-size="23">Capturas reais: firmware no emulador, imagem do browser</text>
+  <g font-family="sans-serif" text-anchor="middle">
+    <rect x="30" y="90" width="160" height="110" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+    <text x="110" y="140" fill="#fff" font-size="17">CardputerOS</text><text x="110" y="165" fill="#c6dbec" font-size="14">codigo do firmware</text>
+    <rect x="225" y="90" width="160" height="110" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+    <text x="305" y="140" fill="#fff" font-size="17">emulador</text><text x="305" y="165" fill="#c6dbec" font-size="14">Wi-Fi, SD e CSI simulados</text>
+    <rect x="420" y="90" width="160" height="110" rx="14" fill="#294462" stroke="#77c8ff" stroke-width="3"/>
+    <text x="500" y="140" fill="#fff" font-size="17">browser</text><text x="500" y="165" fill="#c6dbec" font-size="14">grelha 6x8 por letra</text>
+    <rect x="615" y="90" width="160" height="110" rx="14" fill="#245d70" stroke="#77c8ff" stroke-width="3"/>
+    <text x="695" y="140" fill="#fff" font-size="17">PNG 960x540</text><text x="695" y="165" fill="#c6dbec" font-size="14">docs/imagens/ecras</text>
+  </g>
+  <path d="M192 145h28M387 145h28M582 145h28" stroke="#77c8ff" stroke-width="5"/>
+  <text x="400" y="250" text-anchor="middle" fill="#c6dbec" font-family="sans-serif" font-size="16">Os dados (rede, cotacoes, noticias, CSI) sao de demonstracao; o desenho e o do firmware.</text>
+</svg>
