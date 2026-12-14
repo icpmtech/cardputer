@@ -8,7 +8,11 @@ Perceber como uma app pequena pode consultar um feed RSS por Wi-Fi, validar HTTP
 
 ![Ilustracao original do leitor Sabemos no Cardputer ADV](../../imagens/14-sabemos.svg)
 
-*Figura 14: interface conceptual do leitor; os titulos e resumos reais sao obtidos do feed.*
+*Figura 14.1: interface conceptual do leitor; os titulos e resumos reais sao obtidos do feed.*
+
+![Lista de noticias do Sabemos no emulador](../../imagens/ecras/sabemos-noticias.png)
+
+*Figura 14.2: lista de noticias capturada no emulador com o firmware real.*
 
 ## 1. Um leitor, nao um navegador completo
 
@@ -23,7 +27,11 @@ O Cardputer nao carrega a pagina HTML completa, nao executa JavaScript e nao apr
 3. Escreva a palavra-passe. No firmware normal o ecra mostra asteriscos.
 4. Aguarde a ligacao e a sincronizacao da hora; depois o leitor carrega o feed.
 
-O firmware agora configura o armazenamento Wi-Fi em RAM antes de ligar. As novas credenciais nao sao escritas no microSD ou na flash. Versoes anteriores podem ter guardado credenciais na flash; esta alteracao nao as apaga automaticamente. `C` permite configurar outra rede. Ao iniciar o Wi-Fi, o firmware com Meshtastic desativa o BLE usado pela app mobile; reinicie o Cardputer para voltar a usa-la. Use uma rede autorizada e nao partilhe capturas do ecra durante a introducao de dados.
+O firmware configura o armazenamento interno do Wi-Fi em RAM antes de ligar, por isso o ESP32 nao grava as credenciais na flash por conta propria. Depois de uma ligacao com sucesso, a rede e guardada no **cofre cifrado** do microSD (`/wifi-redes.bin`, AES-256-GCM, chave na NVS do aparelho; ver o [capitulo 21](../21-som-alertas-redes/README.md)). No arranque, o firmware sem Meshtastic liga sozinho a rede mais recente, e abrir o Sabemos usa-a sem pedir de novo a palavra-passe. Em **Definicoes**, `E` esquece todas as redes guardadas. Versoes anteriores podem ter guardado credenciais na flash; esta alteracao nao as apaga automaticamente.
+
+![Pedido de palavra-passe no Sabemos](../../imagens/ecras/sabemos-senha.png)
+
+*Figura 14.3: a palavra-passe aparece como asteriscos; o ecra indica que a rede fica cifrada no microSD.* `C` permite configurar outra rede. Ao iniciar o Wi-Fi, o firmware com Meshtastic desativa o BLE usado pela app mobile; reinicie o Cardputer para voltar a usa-la. Use uma rede autorizada e nao partilhe capturas do ecra durante a introducao de dados.
 
 Na variante **Lite experimental**, pode tambem abrir **Definicoes** e premir
 `W` para procurar ate dez redes 2,4 GHz. As setas cima/baixo selecionam e Enter confirma; `R`
@@ -44,7 +52,7 @@ eventos atrasados podem referir-se a uma tentativa anterior e um codigo
 isolado nao comprova a causa. Pode ler o TXT no explorador microSD. A remocao
 do cartao durante a escrita pode causar perda de dados.
 
-O HTTPS valida o certificado do servidor com uma autoridade raiz configurada para o Sabemos. A hora e sincronizada pela rede antes da verificacao, porque o relogio do ESP32-S3 pode iniciar sem uma data valida. Se o site mudar de autoridade certificadora, a app deve indicar o erro; nao se deve contornar a verificacao TLS.
+O HTTPS valida o certificado do servidor com um pequeno **pacote de autoridades raiz** (Google Trust Services R1 e R4, GlobalSign ECC R4, ISRG X1 e X2). O site ja mudou de autoridade uma vez e o pacote evita que uma mudanca dentro destas familias parta a app. A hora e sincronizada pela rede antes da verificacao, porque o relogio do ESP32-S3 pode iniciar sem uma data valida. Se o site mudar de autoridade certificadora, a app deve indicar o erro; nao se deve contornar a verificacao TLS.
 
 ## 3. Navegar com o teclado
 
@@ -66,7 +74,9 @@ Enquanto a rede liga ou o RSS e transferido, o trabalho de rede corre fora do ci
 ```mermaid
 flowchart LR
     Teclado[SSID e palavra-passe] --> RAM[Credenciais em RAM]
+    Cofre[Cofre cifrado no microSD] -->|arranque| RAM
     RAM --> WiFi[Wi-Fi autorizado]
+    WiFi -->|sucesso| Cofre
     WiFi --> Hora[Sincronizar hora]
     Hora --> TLS[Validar HTTPS]
     TLS --> RSS[Feed RSS Sabemos]
@@ -78,6 +88,9 @@ O parser converte entidades XML e acentos comuns para caracteres que a fonte do 
 
 ## 5. Erros e limites
 
+- **Reinicio a meio do carregamento:** versoes antigas guardavam a lista de noticias na pilha da tarefa de rede e o aparelho reiniciava ("Stack canary watchpoint"). Agora os itens ficam em memoria dinamica, a pilha tem 12 KB, o corpo do feed e lido ate 32 KB e a app verifica antes se ha um bloco livre suficiente; se nao houver, mostra o erro em vez de reiniciar.
+- **Site com limite de pedidos (429):** o servidor pode recusar pedidos frequentes. A app mostra "Site com limite de pedidos (429). Tente mais tarde." e erros de ligacao mostram o motivo (por exemplo, falha TLS).
+
 - **A rede nao liga:** confirme o SSID, a palavra-passe e o acesso a uma rede de 2,4 GHz. Backspace cancela a tentativa; `R` inicia outra.
 - **A hora nao sincroniza:** confirme se a rede permite acesso a servicos de hora. Sem hora valida, a app nao desativa a validacao HTTPS.
 - **Erro HTTPS:** a app rejeita certificados que nao correspondem a autoridade configurada ou que nao estao validos para a data atual.
@@ -85,11 +98,11 @@ O parser converte entidades XML e acentos comuns para caracteres que a fonte do 
 - **Resumo curto:** o feed nao contem necessariamente o artigo completo; a app mostra apenas titulo, resumo e metadados disponibilizados.
 - **Sem Internet:** Biblioteca, Sensores, Sobre, Teclado e Meshtastic continuam disponiveis. O leitor Sabemos requer Wi-Fi; BLE so volta depois de reiniciar.
 
-Nao introduza credenciais num firmware de origem desconhecida. O projeto nao as grava, mas o firmware controla a sua leitura enquanto estao na RAM.
+Nao introduza credenciais num firmware de origem desconhecida. Este projeto so as grava cifradas no microSD, mas qualquer firmware controla a sua leitura enquanto estao na RAM. No firmware de depuracao, as teclas escritas no Sabemos e nas Definicoes aparecem no registo apenas como `*`.
 
 ## 6. Exercicios
 
-**Basico:** desenhe o percurso entre o teclado, a rede e o ecra. Indique em que ponto a palavra-passe deixa de ser necessaria depois de reiniciar.
+**Basico:** desenhe o percurso entre o teclado, a rede, o cofre cifrado e o ecra. Indique porque a palavra-passe ja nao e pedida depois de reiniciar e o que acontece se retirar o microSD.
 
 **Intermedio:** teste uma rede sem Internet e registe o estado mostrado. Confirme que o launcher e as outras apps continuam acessiveis.
 

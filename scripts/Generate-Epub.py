@@ -22,6 +22,10 @@ OUTPUT = DOCS / "aprender-cardputer.epub"
 TITLE = "Aprender Cardputer: do primeiro programa ao nosso OS"
 AUTHOR = "Dr. Pedro Martins"
 CHAPTERS = sorted((DOCS / "capitulos").glob("*/README.md"))
+EXPECTED_CHAPTERS = 22
+# Capa e contracapa: geradas por scripts/Generate-Capas.py.
+COVER_SVG = DOCS / "imagens" / "capa.svg"
+BACK_COVER_SVG = DOCS / "imagens" / "contracapa.svg"
 STYLE = """
 body { font-family: serif; line-height: 1.5; margin: 5%; }
 h1, h2, h3 { line-height: 1.2; page-break-after: avoid; }
@@ -106,6 +110,9 @@ def convert(path, chapters, image_page, diagram_page, assets, diagram_number):
         text = re.sub(r"No leitor web, escolha \*\*Modo livro\*\*.*?\n", "", text)
         text = re.sub(r"\[Descarregar o livro em EPUB\].*?\n", "", text)
         text = re.sub(r"- Para atualizar o EPUB apos alterar o livro,.*?\n", "", text)
+        # A capa e a contracapa ja sao paginas proprias do EPUB.
+        text = re.sub(r"!\[Capa de Aprender Cardputer[^\n]*\n", "", text)
+        text = re.sub(r"!\[Contracapa[^\n]*\n", "", text)
         text = text.replace(
             "cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.",
             "cada capitulo inclui explicacoes, exercicios, um diagrama e uma ilustracao original.",
@@ -152,8 +159,8 @@ def convert(path, chapters, image_page, diagram_page, assets, diagram_number):
 
 
 def generate():
-    if len(CHAPTERS) != 18:
-        raise ValueError(f"Esperados 18 capitulos; encontrados {len(CHAPTERS)}")
+    if len(CHAPTERS) != EXPECTED_CHAPTERS:
+        raise ValueError(f"Esperados {EXPECTED_CHAPTERS} capitulos; encontrados {len(CHAPTERS)}")
     chapters = {path.resolve(): f"capitulo-{i:02}.xhtml" for i, path in enumerate(CHAPTERS, 1)}
     assets = {}
     documents = {}
@@ -179,7 +186,8 @@ def generate():
                     window.epubMermaid = (await import('https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs')).default;
                     window.epubMermaid.initialize({startOnLoad: false, theme: 'default'});
                 }""")
-                assets["capa-cardputer.png"] = raster_svg(image_page, DOCS / "imagens" / "capa-cardputer.svg")
+                assets["capa.png"] = raster_svg(image_page, COVER_SVG)
+                assets["contracapa.png"] = raster_svg(image_page, BACK_COVER_SVG)
                 count = 0
                 documents["livro.xhtml"], count = convert(DOCS / "LIVRO.md", chapters, image_page, diagram_page, assets, count)
                 for path, name in chapters.items():
@@ -193,7 +201,8 @@ def generate():
     if count != len(CHAPTERS):
         raise ValueError(f"Esperado um diagrama por capitulo; encontrados {count}")
 
-    cover = xhtml("Capa", '<div class="cover"><img src="images/capa-cardputer.png" alt="Capa de Aprender Cardputer" /></div>')
+    cover = xhtml("Capa", '<div class="cover"><img src="images/capa.png" alt="Capa de Aprender Cardputer" /></div>')
+    back_cover = xhtml("Contracapa", '<div class="cover"><img src="images/contracapa.png" alt="Contracapa de Aprender Cardputer" /></div>')
     entries = [("livro.xhtml", "Indice e apresentacao")] + [
         (chapters[path.resolve()], title_of(path)) for path in CHAPTERS
     ]
@@ -208,8 +217,10 @@ def generate():
     for i, (name, _) in enumerate(entries):
         manifest.append(f'<item id="document-{i}" href="{name}" media-type="application/xhtml+xml"/>')
         spine.append(f'<itemref idref="document-{i}"/>')
+    manifest.append('<item id="back-cover-page" href="contracapa.xhtml" media-type="application/xhtml+xml"/>')
+    spine.append('<itemref idref="back-cover-page"/>')
     for i, name in enumerate(sorted(assets)):
-        cover_property = ' properties="cover-image"' if name == "capa-cardputer.png" else ""
+        cover_property = ' properties="cover-image"' if name == "capa.png" else ""
         manifest.append(f'<item id="image-{i}" href="images/{name}" media-type="image/png"{cover_property}/>')
     modified = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     package = (
@@ -231,7 +242,7 @@ def generate():
     with zipfile.ZipFile(OUTPUT, "w") as archive:
         archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         archive.writestr("META-INF/container.xml", container, compress_type=zipfile.ZIP_DEFLATED)
-        for name, content in [("content.opf", package), ("nav.xhtml", nav), ("capa.xhtml", cover),
+        for name, content in [("content.opf", package), ("nav.xhtml", nav), ("capa.xhtml", cover), ("contracapa.xhtml", back_cover),
                               ("style.css", STYLE.encode("utf-8")), *documents.items()]:
             archive.writestr("OEBPS/" + name, content, compress_type=zipfile.ZIP_DEFLATED)
         for name, content in assets.items():

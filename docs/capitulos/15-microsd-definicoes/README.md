@@ -8,7 +8,11 @@ Navegar por pastas no microSD, abrir ficheiros TXT, reconhecer erros e compreend
 
 ![Cartoes do explorador microSD e das definicoes, com pastas e ficheiros](../../imagens/15-microsd-definicoes.svg)
 
-*Figura 15: representacao conceptual do menu e do explorador.*
+*Figura 15.1: representacao conceptual do menu e do explorador.*
+
+![Explorador microSD no emulador](../../imagens/ecras/microsd.png)
+
+*Figura 15.2: explorador na raiz do cartao, capturado no emulador.*
 
 ## 1. Biblioteca e explorador
 
@@ -42,7 +46,15 @@ O leitor partilha os limites da Biblioteca: ate 2048 paginas por abertura e text
 
 ## 3. Definicoes
 
-Abra **Definicoes** e use as setas esquerda/direita para ajustar o brilho entre 25% e 100%, em passos de 25%. Backspace volta ao menu. A escolha permanece enquanto o firmware estiver ligado, mas nao e guardada no cartao nem na flash: ao reiniciar volta a 100%.
+As **Definicoes** tem tres linhas: **Brilho**, **Som ao navegar** e **Som cotacoes/alertas**. Setas cima/baixo escolhem a linha; esquerda/direita (ou Enter) mudam o valor. Backspace volta ao menu.
+
+- O brilho vai de 25% a 100%, em passos de 25%, e nao e guardado: ao reiniciar volta a 100%.
+- As duas opcoes de som ficam na NVS do ESP32 e sobrevivem ao reinicio (capitulo 21).
+- Na variante Lite experimental, `W` configura a rede Wi-Fi e `E` esquece todas as redes guardadas no cofre cifrado.
+
+![Definicoes com brilho e sons](../../imagens/ecras/definicoes.png)
+
+*Figura 15.3: as tres opcoes das Definicoes.*
 
 ## 4. Percurso dos dados
 
@@ -70,7 +82,8 @@ O trecho esta em [Settings.cpp](../../../CardputerOS/Settings.cpp); o [controlad
 
 ## 5. Erros e verificacoes
 
-- **Falha no microSD:** confirme a insercao e o formato FAT32 e prima R.
+- **Falha no microSD:** confirme a insercao e o formato FAT32 e prima R. O `R` tenta de novo a montagem e, se falhar, repete a 4 MHz (mais lento e mais tolerante). Montagens automaticas, feitas por outras apps, esperam 15 s depois de uma falha, para nao bloquear o ecra a cada pedido.
+- **"microSD nao responde. Reinsira":** o cartao pode ficar bloqueado se o aparelho reiniciar sem cortar a alimentacao (a bateria mantem-no ligado). Desligue no interruptor, retire e volte a inserir o cartao. O diagnostico `@@SDDIAG` do [capitulo 20](../20-espelho-depuracao/README.md) mostra se o cartao responde.
 - **Pasta inacessivel:** volte atras e verifique o cartao no computador.
 - **Formato nao suportado:** selecione um TXT; renomear um PDF nao o transforma em texto.
 - **Caminho demasiado longo:** reduza nomes de pastas ou mova o ficheiro no computador.
@@ -83,6 +96,6 @@ Os testes no computador simulam o cartao e o ecra. Confirme tambem num Cardputer
 1. Abra os dois TXT da estrutura de exemplo e volte a raiz.
 2. Tente abrir um ficheiro de outro formato e observe a mensagem.
 3. Explique por que o cartao nao precisa estar presente para desenhar o icone.
-4. Ajuste o brilho, reinicie e confirme que a definicao nao e persistente.
+4. Ajuste o brilho e desligue o som ao navegar; reinicie e confirme qual das definicoes se manteve e porque.
 
 [Anterior](../14-sabemos/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../16-mesh-kit/README.md)

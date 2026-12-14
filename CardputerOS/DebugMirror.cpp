@@ -656,7 +656,13 @@ void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   char text[sizeof(bootRecord.lastKey)];
   if (keys.enter) std::snprintf(text, sizeof(text), "ENTER");
   else if (keys.del) std::snprintf(text, sizeof(text), keys.fn ? "FN_DEL" : "DEL");
-  else if (!keys.word.empty()) std::snprintf(text, sizeof(text), "%c", keys.word.front());
+  else if (!keys.word.empty()) {
+    // Sabemos e Definicoes pedem SSID e palavra-passe: nunca enviar essas
+    // letras para o registo (fica so "*").
+    const Screen screen = currentScreen();
+    const bool secret = screen == Screen::Sabemos || screen == Screen::Settings;
+    std::snprintf(text, sizeof(text), "%c", secret ? '*' : keys.word.front());
+  }
   else return;
   rememberKey(text);
   sendEvent("key", text);

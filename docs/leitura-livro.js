@@ -62,7 +62,9 @@
     page = Math.min(page, pages - 1);
     previous.disabled = page === 0;
     next.disabled = page === pages - 1;
-    status.textContent = 'Pagina ' + (page + 1) + ' de ' + pages;
+    const chapter = (location.hash.match(/capitulos\/(\d+)-/) || [])[1];
+    status.textContent = (chapter ? 'Cap. ' + chapter + ' | ' : '') +
+      'Pagina ' + (page + 1) + ' de ' + pages;
     article.scrollLeft = page * step;
   }
 

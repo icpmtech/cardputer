@@ -1,6 +1,6 @@
 # Capitulo 18 - Mercado financeiro (experimental)
 
-[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../19-wifi-csi/README.md)
 
 ## Objetivo
 
@@ -10,10 +10,13 @@ como o codigo esta dividido em modulos com uma responsabilidade cada.
 
 ![Mercado: pesquisa, cotacao e cache no microSD](../../imagens/18-mercado-financeiro.svg)
 
+*Figura 18.1: percurso dos dados da pesquisa ate a cache. Representacao conceptual.*
+
 **Experimental:** esta app esta disponivel apenas na variante **Lite
-experimental** (tecla `M` no launcher) e ainda nao foi testada num Cardputer
-ADV fisico. A compilacao e os testes automatizados passaram; a rede, o ecra
-e o microSD continuam por validar no aparelho.
+experimental** (tecla `M` no launcher). Foi experimentada num Cardputer ADV
+com o espelho de depuracao do [capitulo 20](../20-espelho-depuracao/README.md)
+e os testes automatizados passam, mas continua experimental: a Yahoo Finance
+pode mudar ou bloquear os enderecos sem aviso.
 
 ## 1. O que a app faz e o que nao faz
 
@@ -80,9 +83,26 @@ desde que o novo modulo continue a preencher os mesmos tipos.
 5. O ecra mostra o preco, a variacao percentual, o intervalo do dia, o
    intervalo de 52 semanas, o volume negociado (formatado de forma compacta,
    por exemplo `41.3M`) e um grafico do fecho diario do ultimo mes.
-   `N` alterna para ate seis titulos de noticias recentes do simbolo; `R`
+   `N` abre a **lista de noticias** do simbolo (setas escolhem, Enter abre o
+   artigo, Backspace volta); `A` define um **alerta de preco**; `R`
    atualiza a cotacao; `L` liga ou desliga a atualizacao automatica
-   ("ao vivo").
+   ("ao vivo"). Com o som ligado nas Definicoes, cada atualizacao toca duas
+   notas a subir, duas a descer ou um tique se o preco nao mudou.
+
+![Resultados da pesquisa](../../imagens/ecras/mercado-resultados.png)
+
+*Figura 18.2: resultados da pesquisa por "aapl".*
+
+![Ecra de cotacao](../../imagens/ecras/mercado-cotacao.png)
+
+*Figura 18.3: cotacao com intervalo do dia, 52 semanas, grafico, volume, origem dos dados, noticias e alerta.*
+
+![Lista de noticias](../../imagens/ecras/mercado-noticias.png)
+
+*Figura 18.4: lista de noticias navegavel; Enter abre o artigo.*
+
+Os alertas, os sons e a lista de noticias sao explicados em detalhe no
+[capitulo 21](../21-som-alertas-redes/README.md).
 
 ### Cotacao em tempo real ("ao vivo")
 
@@ -137,7 +157,10 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
 | Resultados | Setas cima/baixo | Mover a selecao |
 | Resultados | Enter | Abrir a cotacao do resultado selecionado |
 | Resultados | Backspace | Voltar a pesquisa |
-| Cotacao | `N` | Alternar entre o grafico e as noticias |
+| Cotacao | `N` | Abrir a lista de noticias |
+| Cotacao | `A` | Definir ou apagar um alerta de preco |
+| Noticias | Setas e Enter | Escolher e abrir um artigo; Backspace volta |
+| Alerta | Digitos, `.`, Enter, `X` | Escrever o alvo, guardar, apagar |
 | Cotacao | `R` | Atualizar a cotacao e as noticias |
 | Cotacao | `L` | Ligar ou desligar a atualizacao automatica ("ao vivo") |
 | Cotacao | Backspace | Voltar a pesquisa |
@@ -152,8 +175,9 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
   (codigo -1)` para falhas de rede antes de chegar uma resposta), e tenta
   a cache antes de desistir.
 - **Resposta maior do que o esperado:** a app limita o tamanho lido (ate
-  24 KB para a cotacao e 16 KB para as noticias) e assinala o excesso em
-  vez de o truncar silenciosamente.
+  24 KB para a cotacao e 16 KB para as noticias). Na cotacao assinala o
+  excesso; nas noticias aceita um feed cortado e usa so os itens completos,
+  ignorando o ultimo incompleto.
 - **Nao cancela um pedido em curso:** ao sair com `Fn`+Backspace durante
   "A pesquisar..." ou "A carregar...", o pedido em segundo plano continua
   e so atualiza o ecra se a app Mercado ainda estiver aberta quando
@@ -232,6 +256,7 @@ Mercado) sem hardware:
 node tests\host\emulator_storage_test.js
 node tools\emulador\server.js
 # depois abra http://localhost:4180/
+# (com EMULATOR_PORT=4181 pode correr ao lado de outro servidor)
 ```
 
 O Wi-Fi simulado (`tests/host/emulator_fakes/`) liga-se de imediato com
@@ -304,4 +329,4 @@ Os enderecos da Yahoo Finance usados aqui sao publicos mas nao oficiais;
 podem mudar, atrasar ou deixar de responder sem aviso. Nao sao um servico
 documentado nem garantido para uso continuo.
 
-[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer)
+[Anterior](../17-instalar-apps-microsd/README.md) | [Indice](../../../README.md#livro-aprender-cardputer) | [Seguinte](../19-wifi-csi/README.md)

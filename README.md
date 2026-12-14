@@ -77,7 +77,7 @@ nao prova a causa da falha. O ficheiro tambem pode ser lido no explorador microS
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
 
-O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; as credenciais ficam apenas na RAM. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
+O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; depois de uma ligacao com sucesso, a rede fica guardada no microSD cifrada com AES-256-GCM (chave na NVS do aparelho) e pode ser esquecida em Definicoes com `E`. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
 
 A IMU de seis eixos do ADV e o BMI270. Uma amostra so e apresentada quando acelerometro e giroscopio foram atualizados e os valores sao finitos. A ausencia da IMU ou de uma amostra valida e indicada no ecra, sem apresentar zeros inventados ou a ultima amostra como se fosse nova.
 
@@ -85,7 +85,7 @@ O nivel da bateria e uma estimativa da biblioteca baseada na tensao, nao uma med
 
 ## Livro: aprender Cardputer
 
-Curso para iniciantes, do hardware ao desenvolvimento de apps para o nosso OS. Cada capitulo tem a sua pasta com um **README**, objetivos, explicacoes, exercicios, um diagrama Mermaid e uma ilustracao SVG original guardada no projeto.
+Curso para iniciantes, do hardware ao desenvolvimento de apps para o nosso OS. Cada capitulo tem a sua pasta com um **README**, objetivos, explicacoes, exercicios, um diagrama Mermaid e uma ilustracao SVG original guardada no projeto. Os capitulos mais recentes incluem capturas reais das apps, com figuras numeradas (Figura capitulo.numero).
 
 O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos de codigo. E um teto, nao um objetivo de preenchimento: cada texto tem o tamanho necessario para a sua licao. As imagens locais podem ser abertas pelo respetivo link; os diagramas Mermaid requerem um visualizador compativel, como o GitHub.
 
@@ -109,6 +109,10 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [16](docs/capitulos/16-mesh-kit/README.md) | Mesh Kit e Meshtastic | Instalar o OS com a app de malha e configurar o CAP |
 | [17](docs/capitulos/17-instalar-apps-microsd/README.md) | Instalacao experimental no Lite | Firmware de aplicacao e recuperacao |
 | [18](docs/capitulos/18-mercado-financeiro/README.md) | Mercado financeiro (experimental) | Pesquisar cotacoes, ler o grafico e a cache no microSD |
+| [19](docs/capitulos/19-wifi-csi/README.md) | Wi-Fi CSI | Detetar movimento e estimar a zona da pessoa em relacao ao router |
+| [20](docs/capitulos/20-espelho-depuracao/README.md) | Espelho de depuracao e emulador | Ver ecra e registos do aparelho real no PC |
+| [21](docs/capitulos/21-som-alertas-redes/README.md) | Som, alertas e redes cifradas | Sons configuraveis, alertas de preco e cofre Wi-Fi AES-GCM |
+| [22](docs/capitulos/22-galeria-ecras/README.md) | Galeria de ecras | Capturas numeradas de todas as apps |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 
