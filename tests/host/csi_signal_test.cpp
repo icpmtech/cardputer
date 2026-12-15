@@ -88,15 +88,4 @@ int main() {
   assert(window.current() == Zone::BetweenRouter);
   for (int i = 0; i < 40; ++i) window.add(Zone::Room);
   assert(window.current() == Zone::Room);
-  // Posicao: na linha aponta para o router; perto e forte fica junto ao centro.
-  float angle = 0, distance = 0;
-  CardputerOS::CsiSignal::estimatePosition(4.0f, 2.0f, angle, distance);
-  assert(angle <= 10.0f && distance >= 0.4f && distance <= 0.6f);
-  CardputerOS::CsiSignal::estimatePosition(0.0f, 8.0f, angle, distance);
-  assert(angle > 70.0f && distance < 0.3f);
-  CardputerOS::CsiSignal::estimatePosition(0.0f, 1.1f, angle, distance);
-  assert(distance > 0.8f);
-  // Quase no limite (2.9 dB) continua fora da linha, como diz o texto.
-  CardputerOS::CsiSignal::estimatePosition(2.9f, 1.2f, angle, distance);
-  assert(angle >= 35.0f);
 }

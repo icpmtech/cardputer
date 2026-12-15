@@ -89,7 +89,7 @@ struct BusGuard {
   BusGuard() { MeshtasticApp::lockBus(); }
   ~BusGuard() { MeshtasticApp::unlockBus(); }
 #else
-  BusGuard() {}  // sem Meshtastic, o barramento e so do OS
+  BusGuard() { SdBus::markRadioUsed(); }
 #endif
 };
 

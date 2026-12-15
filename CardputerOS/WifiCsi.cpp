@@ -70,12 +70,6 @@ constexpr uint32_t LONG_MOTION_MS = 120000;
 CsiSignal::RssiTracker rssiTracker;
 CsiSignal::Zone zone = CsiSignal::Zone::None;
 CsiSignal::ZoneWindow zoneWindow;
-// Posicao desenhada (suavizada): angulo em graus a partir do router e
-// distancia relativa ao raio do radar.
-float personAngle = 75.0f;
-float personDistance = 0.9f;
-bool personPlaced = false;
-
 // Aprender lugares (impressao digital do CSI): L pede um nome, da 3 s para
 // a pessoa ir para o sitio e grava 10 s do perfil das subportadoras.
 enum class Learn { Off, Naming, Countdown, Recording };
@@ -271,7 +265,8 @@ void resetCalibration(uint32_t now) {
   rssiTracker.reset();
   zone = CsiSignal::Zone::None;
   zoneWindow.reset();
-  personPlaced = false;
+  placeProfileReady = false;
+  placeMatch = CsiPlaces::Match{};
 }
 
 
@@ -409,8 +404,7 @@ bool presenceActive() {
     static_cast<uint32_t>(millis() - lastMotionAt) < PRESENCE_HOLD_MS;
 }
 
-// Zona e posicao seguem as ultimas ~2 s de movimento: a zona e a mais
-// frequente na janela; a posicao e suavizada para o boneco deslizar.
+// Zona heuristica mais frequente nas ultimas ~2 s de movimento.
 [[maybe_unused]] void updateZone() {
   if (!detector.calibrated() || !detector.motion()) return;
   const float drop = rssiTracker.drop();
@@ -422,16 +416,6 @@ bool presenceActive() {
               CsiSignal::zoneName(next), drop, force);
   }
   zone = next;
-  float angle, distance;
-  CsiSignal::estimatePosition(drop, force, angle, distance);
-  if (!personPlaced) {
-    personAngle = angle;
-    personDistance = distance;
-    personPlaced = true;
-  } else {
-    personAngle += 0.15f * (angle - personAngle);
-    personDistance += 0.15f * (distance - personDistance);
-  }
 }
 
 void drawPerson(int x, int y, uint16_t color) {
@@ -444,8 +428,7 @@ void drawPerson(int x, int y, uint16_t color) {
 }
 
 // Radar centrado no Cardputer, com o router em cima. O raio do eco mostra a
-// INTENSIDADE da alteracao; a pessoa e desenhada na zona estimada (nao e uma
-// posicao exata: uma so ligacao nao da angulo nem distancia).
+// INTENSIDADE da alteracao; o boneco fixo e um simbolo, nao uma posicao.
 void drawRadar(int cx, int cy, int radius) {
   auto& display = M5Cardputer.Display;
   display.drawCircle(cx, cy, radius, Ui::UI_SURFACE);
@@ -469,19 +452,13 @@ void drawRadar(int cx, int cy, int radius) {
     display.drawCircle(cx, cy, echo, color);
     if (echo > 4) display.drawCircle(cx, cy, echo - 2, color);
   }
-  // Router (topo) e Cardputer (centro).
+  // Router (topo) e simbolo fixo de movimento recente (centro).
   display.fillRect(cx - 3, cy - radius - 2, 7, 4, Ui::UI_ACCENT);
   display.drawLine(cx, cy - radius - 2, cx, cy - radius - 5, Ui::UI_ACCENT);
-  display.fillRect(cx - 2, cy - 1, 5, 3, Ui::UI_TEXT);
-  const uint16_t personColor = motion ? Ui::UI_NEGATIVE : Ui::UI_ACCENT;
-  if (presenceActive() && personPlaced) {
-    // Angulo 0 = para cima (router); positivo = para a direita.
-    const float radians = personAngle * 3.14159f / 180.0f;
-    const float reach = personDistance * static_cast<float>(radius - 6);
-    drawPerson(cx + static_cast<int>(std::sin(radians) * reach),
-               cy - static_cast<int>(std::cos(radians) * reach), personColor);
-  } else if (motion) {
-    drawPerson(cx + 9, cy + 2, personColor);
+  if (presenceActive()) {
+    drawPerson(cx, cy, motion ? Ui::UI_NEGATIVE : Ui::UI_ACCENT);
+  } else {
+    display.fillRect(cx - 2, cy - 1, 5, 3, Ui::UI_TEXT);
   }
 }
 
@@ -529,10 +506,10 @@ void drawPresenceText(int x, int y, bool compact) {
   display.setCursor(x, y);
   if (detector.motion()) {
     display.setTextColor(Ui::UI_NEGATIVE, Ui::UI_BACKGROUND);
-    display.print("PESSOA EM MOVIMENTO");
+    display.print("MOVIMENTO POSSIVEL");
   } else if (presence) {
     display.setTextColor(Ui::UI_ACCENT, Ui::UI_BACKGROUND);
-    display.printf(compact ? "Presenca (ha %us)" : "Presenca provavel (ha %us)",
+    display.printf(compact ? "Mov. ha %us" : "Movimento ha %us",
                    static_cast<unsigned>(sinceMotion / 1000));
   } else {
     display.setTextColor(Ui::UI_POSITIVE, Ui::UI_BACKGROUND);
@@ -727,7 +704,13 @@ void draw() {
       display.print("Ativo >2 min: C recalibra");
       display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
     } else {
-      display.printf("Eventos: %u", motionEvents);
+      if (CsiPlaces::count() == 0) {
+        display.print("Alvo: L ensina");
+      } else if (!placeProfileReady || placeMatch.index < 0) {
+        display.print("Alvo: nao reconhecido");
+      } else {
+        display.printf("Alvo: %s?", CsiPlaces::at(static_cast<size_t>(placeMatch.index)).name);
+      }
     }
     display.setCursor(84, 80);
     display.print("Zona (estimativa):");

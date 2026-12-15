@@ -45,12 +45,15 @@ constexpr uint8_t SD_MAX_FILES = 3;
 struct MountState {
   bool failed = false;
   uint32_t failedAt = 0;
+  bool radioUsed = false;
 };
 
 inline MountState& mountState() {
   static MountState state;
   return state;
 }
+
+inline void markRadioUsed() { mountState().radioUsed = true; }
 
 // Monta o microSD (ou confirma que ja esta montado). userRequested: o
 // utilizador pediu (abrir Biblioteca/Explorador, tecla R): tenta sempre e
@@ -61,17 +64,24 @@ inline bool mount(bool userRequested = false) {
       static_cast<uint32_t>(millis() - state.failedAt) < SD_RETRY_BACKOFF_MS) {
     return false;
   }
+  // Depois de usar o CC1101, a montagem anterior pode devolver uma pasta
+  // vazia ou dados com CRC errado. Remonta antes do proximo acesso ao SD.
+  const bool radioUsed = state.radioUsed;
+  if (radioUsed) {
+    SD.end();
+    state.radioUsed = false;
+  }
   // Pedido do utilizador: se o cartao ja montado ainda responde, fica como
   // esta. Desmontar e voltar a montar pede de novo um bloco contiguo de
   // memoria (esp_vfs_fat_register) e, com o Wi-Fi ligado, falhava com
   // 0x101 (sem memoria) mesmo com o cartao bom.
-  if (userRequested && !state.failed && SD.cardType() != CARD_NONE) {
+  if (userRequested && !radioUsed && !state.failed && SD.cardType() != CARD_NONE) {
     File root = SD.open("/");
     const bool alive = root && root.isDirectory();
     root.close();
     if (alive) return true;
   }
-  if (userRequested) SD.end();
+  if (userRequested && !radioUsed) SD.end();
   // Ate 3 ficheiros abertos (livro, arquivo de mensagens, transferencia):
   // cada um reserva ~4,6 KB no mesmo bloco; com os 5 por omissao eram ~23 KB.
   bool mounted = SD.begin(BoardPins::SD_CS, bus(), SD_FAST_HZ, "/sd", SD_MAX_FILES) &&

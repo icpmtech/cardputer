@@ -316,6 +316,11 @@ espera que o radio esteja pronto antes de enviar comandos SPI. Se nao
 responder dentro do prazo, mostra `CC1101: SPI sem resposta.`; pode voltar a
 tentar sem reiniciar.
 
+No Lite, depois de usar o CC1101, o proximo acesso ao microSD volta a montar
+o cartao: uma montagem anterior pode deixar de ler a pasta corretamente.
+Antes de acordar o radio, o firmware fornece relogios com o CS do cartao
+inativo para este libertar o MISO. Isto nao altera os ficheiros do cartao.
+
 ## 6. No aparelho real
 
 Teste com o Cap CC1101 encaixado no Cardputer ADV, firmware `cardputer-adv`

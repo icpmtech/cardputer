@@ -75,8 +75,8 @@ int main() {
   fakeCallback(nullptr, &info);
   update();
   assert(detector.motion());
-  assert(M5Cardputer.Display.lines[45].find("PESSOA EM MOVIMENTO") != std::string::npos);
-  assert(M5Cardputer.Display.lines[67].find("Eventos: 1") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("MOVIMENTO POSSIVEL") != std::string::npos);
+  assert(M5Cardputer.Display.lines[67].find("Alvo: L ensina") != std::string::npos);
   assert(M5Cardputer.Display.lines[80].find("Zona (estimativa)") != std::string::npos);
   assert(M5Cardputer.Display.lines[90].find("entre aparelho e router") != std::string::npos);
   assert(M5Cardputer.Display.lines[100].find("RSSI -") != std::string::npos);
@@ -96,7 +96,7 @@ int main() {
   // V: cascata 3D (perfis de amplitude) e depois o grafico.
   handleKey('v');
   assert(M5Cardputer.Display.lines[105].find("3D: subportadoras") != std::string::npos);
-  assert(M5Cardputer.Display.lines[45].find("PESSOA EM MOVIMENTO") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("MOVIMENTO POSSIVEL") != std::string::npos);
   assert(detector.profileCount() > 0);
   handleKey('v');
   assert(M5Cardputer.Display.lines[56].find("Ev 1") != std::string::npos);
@@ -114,7 +114,7 @@ int main() {
   testMillis += 500;
   fakeCallback(nullptr, &info);
   update();
-  assert(M5Cardputer.Display.lines[45].find("Presenca (ha") != std::string::npos);
+  assert(M5Cardputer.Display.lines[45].find("Mov. ha") != std::string::npos);
   testMillis += 31000;
   fakeCallback(nullptr, &info);
   update();
@@ -156,6 +156,11 @@ int main() {
   update();
   assert(M5Cardputer.Display.lines[45].find("Lugar: sofa") != std::string::npos);
   assert(M5Cardputer.Display.lines[58].find("sofa") != std::string::npos);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[67].find("Alvo: sofa?") != std::string::npos);
+  handleKey('v');
+  handleKey('v');
+  handleKey('v');
   // A pessoa sai: o perfil volta ao da calibracao.
   for (int i = 2; i < 64; ++i) data[i * 2] = 20;
   for (int i = 0; i < 80; ++i) {
@@ -164,6 +169,11 @@ int main() {
     update();
   }
   assert(M5Cardputer.Display.lines[45].find("como na calibracao") != std::string::npos);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[67].find("Alvo: nao reconhecido") != std::string::npos);
+  handleKey('v');
+  handleKey('v');
+  handleKey('v');
   // X duas vezes apaga.
   handleKey('x');
   assert(M5Cardputer.Display.lines[100].find("X de novo") != std::string::npos);
@@ -179,6 +189,7 @@ int main() {
   testMillis += 500;
   update();
   assert(!detector.calibrated() && detector.samples() == 0);
+  assert(!placeProfileReady && placeMatch.index == -1);
   assert(M5Cardputer.Display.lines[32].find("-70 dBm | Canal: 11") != std::string::npos);
   info.mac[0] = 2;
   fakeCallback(nullptr, &info);

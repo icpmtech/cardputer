@@ -63,10 +63,18 @@ int main() {
       }
     }
   }
+  testPinValues[BoardPins::LORA_CS] = HIGH;
+  SPI.transferHook = [](int value) {
+    assert(SPI.inTransaction && value == 0xFF);
+    assert(testPinValues[BoardPins::SD_CS] == HIGH);
+    assert(testPinValues[BoardPins::LORA_CS] == HIGH);
+  };
+  const unsigned beforeWake = SPI.transferCount;
   testDigitalReadHook = wakeRead;
   testMicrosNow = 0;
   wakeReadyAt = 150;
   assert(Cc1101::detail::wake(SPI));
+  assert(SPI.transferCount == beforeWake + 1);
   assert(testMicrosNow >= wakeReadyAt);
   assert(testPinValues[BoardPins::LORA_CS] == HIGH && !SPI.inTransaction);
   wakeReadyAt = testMicrosNow + 20000;
@@ -74,6 +82,7 @@ int main() {
   assert(testPinValues[BoardPins::LORA_CS] == HIGH && !SPI.inTransaction);
   wakeReadyAt = testMicrosNow;
   assert(Cc1101::detail::wake(SPI));
+  SPI.transferHook = nullptr;
   testDigitalReadHook = nullptr;
 
   // Palavras FREQ2..0 com cristal de 26 MHz (valores de referencia do CC1101).

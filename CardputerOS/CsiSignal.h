@@ -122,30 +122,6 @@ class ZoneWindow {
   size_t count_ = 0;
 };
 
-// Posicao desenhada no radar (estimativa continua, nao uma medicao),
-// coerente com a zona escrita no ecra:
-// - angulo (0 = na direcao do router, positivo = para o lado): a partir de
-//   LINE_DROP_DB a pessoa esta na linha (0 a 10 graus); abaixo, fora dela
-//   (35 graus com a queda quase no limite, 75 graus sem queda);
-// - distancia (0 = no Cardputer, 1 = na borda): menor quanto mais forte for
-//   a alteracao do CSI; na linha fica a meio do caminho para o router.
-inline void estimatePosition(float rssiDropDb, float intensity, float& angleDeg,
-                             float& distance) {
-  float strength = intensity <= 1.0f ? 0.0f : (intensity - 1.0f) / (NEAR_INTENSITY * 1.5f);
-  if (strength > 1) strength = 1;
-  if (rssiDropDb >= LINE_DROP_DB) {
-    float beyond = (rssiDropDb - LINE_DROP_DB) / LINE_DROP_DB;
-    if (beyond > 1) beyond = 1;
-    angleDeg = 10.0f - beyond * 10.0f;
-    distance = 0.6f - strength * 0.2f;
-    return;
-  }
-  float line = rssiDropDb / LINE_DROP_DB;
-  if (line < 0) line = 0;
-  angleDeg = 75.0f - line * 40.0f;
-  distance = 0.9f - strength * 0.7f;
-}
-
 // RSSI: media durante a calibracao (base) e media exponencial depois.
 class RssiTracker {
  public:

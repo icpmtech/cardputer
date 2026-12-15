@@ -26,7 +26,8 @@ A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemo
 No Lite, o microSD usa um controlador SPI separado do ecra e o CAP fica
 desselecionado no barramento partilhado. Se aparecer "Falha no microSD", prima
 `R` para tentar novamente, confirme a insercao e teste um cartao FAT32; o
-firmware nao formata cartoes. Esta correcao ainda precisa de teste fisico.
+firmware nao formata cartoes. Depois de usar o CC1101, o proximo acesso ao
+cartao volta a monta-lo para recuperar a leitura no barramento partilhado.
 
 Na variante **Lite experimental**, existe tambem a app **Wi-Fi CSI** (tecla `8`).
 Depois de ligar a uma rede autorizada pela app Sabemos, volte ao launcher e abra
@@ -40,8 +41,9 @@ de acesso com uma referencia, nao identifica objetos ou pessoas e nao e um
 sensor de presenca fiavel. Precisa de amostras CSI suficientes, pode falhar ou
 dar falsos alertas; foi testada num Cardputer ADV real (capitulo 19). Nao use para
 seguranca. Consulte o [capitulo de conectividade](docs/capitulos/13-perifericos-externos/README.md).
-O desenho em forma de radar e ilustrativo: nao mostra a posicao nem identifica
-objetos.
+O radar mostra movimento possivel e o lugar aprendido mais parecido como
+`Alvo: nome?`; e uma comparacao experimental, nao uma identificacao de uma
+pessoa nem uma posicao medida. O boneco e fixo e ilustrativo.
 
 A app experimental **GPS** (tecla `9`) le localmente o recetor GNSS do CAP
 LoRa-1262 e mostra a ultima posicao recente quando existe fix. Requer o CAP,

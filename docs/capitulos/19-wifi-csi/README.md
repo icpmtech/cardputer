@@ -5,14 +5,14 @@
 ## O que vai aprender
 
 Perceber o que e o **CSI** (Channel State Information) do Wi-Fi, como a app
-**Wi-Fi CSI** deteta movimento com uma so ligacao entre o Cardputer e o
-router, e como estima a **zona** onde a pessoa esta em relacao ao router.
+**Wi-Fi CSI** deteta alteracoes com uma so ligacao entre o Cardputer e o
+router, e como sugere uma **zona** por regras experimentais.
 Vai tambem ler as vistas da app (radar, cascata 3D, grafico e lugares) e
 ensinar o Cardputer a reconhecer sitios da casa pela impressao digital do CSI.
 
 ![Router, Cardputer e as tres zonas estimadas](../../imagens/19-wifi-csi.svg)
 
-*Figura 19.1: as tres zonas que a app consegue distinguir. Representacao conceptual.*
+*Figura 19.1: as tres zonas sugeridas pelas regras experimentais. Representacao conceptual.*
 
 **Experimental:** a app existe na variante **Lite experimental** (tecla `8`
 na segunda pagina do launcher) e na variante de depuracao. Os testes no
@@ -83,8 +83,8 @@ if (smoothed_ > threshold_) {
 }
 ```
 
-Depois do ultimo movimento a app mantem **"Presenca provavel"** durante 30
-segundos: uma pessoa sentada quase nao altera o CSI, mas continua na sala.
+Depois da ultima alteracao a app mostra durante 30 segundos ha quanto tempo
+houve movimento possivel. Isso nao confirma que alguem continua na sala.
 
 ![Calibracao em curso](../../imagens/ecras/csi-calibrar.png)
 
@@ -104,7 +104,9 @@ juntos, separam tres situacoes:
 
 O **RSSI** (forca do sinal, em dBm) de cada trama aceite e guardado com a
 amostra. Durante a calibracao calcula-se a media (a base); depois segue uma
-media exponencial. A queda e `base - atual`.
+media exponencial. A queda e `base - atual`. Estas regras sao apenas
+indicadores experimentais: alteracoes de potencia, obstaculos ou reflexoes
+podem produzir as mesmas leituras sem haver uma pessoa nessa zona.
 
 ```cpp
 // CsiSignal.h
@@ -144,17 +146,14 @@ flowchart TD
 
 ## 5. As vistas (tecla V)
 
-**Radar.** O Cardputer esta no centro e o router no topo (marca azul). O raio
-do eco mostra a **forca** da alteracao; o varrimento e so animacao. A posicao
-do boneco e uma estimativa continua, coerente com a zona escrita:
-
-- **Angulo:** com uma queda de RSSI de 3 dB ou mais, a pessoa fica na linha
-  do router (0 a 10 graus). Abaixo disso fica ao lado: 35 graus com a queda
-  quase no limite, 75 graus sem queda.
-- **Distancia ao centro:** quanto mais forte a alteracao do CSI, mais perto
-  do Cardputer. Na linha, a pessoa fica a meio do caminho.
-- A posicao e suavizada para o boneco deslizar em vez de saltar. A cor
-  vermelha indica movimento agora; azul, presenca recente.
+**Radar.** O router esta no topo (marca azul). O raio do eco mostra a
+**forca** da alteracao; o varrimento e so animacao. O boneco fixo no centro
+simboliza movimento possivel, a vermelho enquanto ativo e a azul durante os
+30 segundos seguintes. Nao representa uma pessoa localizada nem o numero de
+pessoas. `Alvo: nome?` mostra o lugar aprendido cujo perfil mais se parece
+com o atual; `Alvo: nao reconhecido` significa que a referencia da calibracao
+foi mais parecida. O ponto de interrogacao lembra que outras alteracoes podem
+produzir um resultado semelhante. `L` ensina lugares.
 
 Se o movimento ficar ativo mais de 2 minutos seguidos, o radar mostra
 "Ativo >2 min: C recalibra". Uma sala que mudou desde a calibracao (porta
@@ -167,15 +166,15 @@ limite.
 
 ![Pessoa na linha entre o aparelho e o router](../../imagens/ecras/csi-radar-linha.png)
 
-*Figura 19.4: o RSSI desceu 6 dB, por isso a pessoa e desenhada entre o Cardputer e o router.*
+*Figura 19.4: captura de uma versao anterior, com uma posicao ilustrativa que a versao atual deixou de desenhar.*
 
 ![Pessoa perto do Cardputer](../../imagens/ecras/csi-radar-perto.png)
 
-*Figura 19.5: alteracao forte do CSI com o RSSI estavel: perto do aparelho.*
+*Figura 19.5: captura de uma versao anterior, com uma posicao ilustrativa.*
 
 ![Presenca provavel depois do movimento](../../imagens/ecras/csi-presenca.png)
 
-*Figura 19.6: o movimento parou, mas a presenca fica marcada durante 30 s, com a zona do evento.*
+*Figura 19.6: captura de uma versao anterior; a versao atual indica movimento recente, nao presenca confirmada.*
 
 **Cascata 3D.** Cada linha e o perfil de amplitudes das subportadoras numa
 amostra; as mais antigas ficam atras e acima. Uma sala calma parece um campo
@@ -226,8 +225,9 @@ normalizadas. A app calcula a distancia L1 entre esse perfil e cada lugar
 guardado, e tambem a distancia ao perfil da calibracao (a sala sem ninguem
 no sitio). Ganha o mais perto:
 
-- `Lugar: sofa (97%)`: o sofa e claramente o mais parecido. A percentagem e
-  a **confianca**: quanto o vencedor se destaca do segundo, `(d2 - d1) / d2`.
+- `Lugar: sofa (97%)`: o sofa e o mais parecido. A percentagem indica apenas
+  quanto o vencedor se destaca do segundo, `(d2 - d1) / d2`; nao e uma
+  probabilidade de existir uma pessoa ou de o lugar estar correto.
 - `Lugar: sofa?`: ganhou por pouco (confianca abaixo de 15%).
 - `Lugar: como na calibracao`: o perfil esta mais perto da sala calma do que
   de qualquer lugar.
@@ -236,7 +236,10 @@ As barras mostram a semelhanca de cada lugar, do mais parecido para o menos.
 
 ![Lugar reconhecido: sofa](../../imagens/ecras/csi-lugares-sofa.png)
 
-*Figura 19.12: com a pessoa no sofa, o sofa ganha com 97% de confianca.*
+*Figura 19.12: com a pessoa no sofa, o sofa ganha com 97% de separacao entre candidatos.*
+
+Este valor mede apenas a separacao entre candidatos; um perfil desconhecido
+pode ainda assim ser associado a um lugar aprendido.
 
 ![Lugar reconhecido: porta](../../imagens/ecras/csi-lugares-porta.png)
 
@@ -296,8 +299,8 @@ verificam a histerese, o limite, o historico, as zonas e o texto no ecra;
 - **Zona, nao posicao:** sem varios recetores nao ha angulo nem distancia.
   Os lugares aprendidos reconhecem sitios ensinados, mas nao medem posicoes
   entre eles e deixam de servir quando a sala muda.
-- **Pessoas paradas** quase nao alteram o CSI; por isso existe a "presenca
-  provavel" de 30 s.
+- **Pessoas paradas** quase nao alteram o CSI; movimento recente durante 30 s
+  nao garante que uma pessoa ainda esteja presente.
 - **O ambiente muda:** portas, ventoinhas, cortinas e o proprio router a
   mudar de potencia alteram o CSI. Recalibre com `C` quando a sala mudar.
 - **Privacidade:** use apenas na sua casa ou com autorizacao. Detetar
@@ -316,10 +319,9 @@ Num teste em casa, com o router no canal 1 em modo de 40 MHz:
   estavel.
 - Uma passagem entre o Cardputer e o router baixou o RSSI 3 dB e deu
   "entre aparelho e router".
-- Depois, com a pessoa a andar pela sala, a zona voltou a "na sala" e o
-  boneco ficou ao lado, a aproximar-se e a afastar-se do centro conforme a
-  forca do sinal. Dentro da mesma zona so a distancia muda: sem varios
-  recetores nao ha informacao de angulo.
+- Depois, com a pessoa a andar pela sala, a zona voltou a "na sala". A
+  versao anterior desenhava uma posicao ilustrativa; agora o boneco e fixo,
+  porque este enlace nao mede angulo nem distancia.
 
 A queda de 3 dB ficou mesmo no limite. Noutra casa pode ser preciso afastar
 mais o aparelho do router para a diferenca ser clara.
@@ -343,6 +345,10 @@ saber o angulo e a distancia, e porque a histerese evita um ecra a piscar.
 
 ## Fontes para continuar
 
+- Papliatseyeu, Osmani e Mayora, *FINDR: Low-Cost Indoor Positioning Using FM
+  Radio*: usa varios emissores FM e um recetor movel, com impressoes digitais
+  de RSSI e kNN. Nao localiza pessoas passivamente por CSI; a precisao
+  publicada nao se aplica a esta app nem ao CAP Sub-GHz.
 - [CSI no ESP-IDF (Wi-Fi Channel State Information)](https://docs.espressif.com/projects/esp-idf/en/stable/esp32s3/api-guides/wifi.html#wi-fi-channel-state-information).
 - [ESP-CSI: exemplos da Espressif](https://github.com/espressif/esp-csi).
 - [Algoritmo de Welford para media e variancia](https://en.wikipedia.org/wiki/Algorithms_for_calculating_variance#Welford's_online_algorithm).

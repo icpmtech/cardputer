@@ -14,7 +14,14 @@ struct TestSPI {
     sck = clock; miso = input; mosi = output; cs = select;
   }
   bool inTransaction = false;
+  unsigned transferCount = 0;
+  void (*transferHook)(int) = nullptr;
   void beginTransaction(const SPISettings&) { inTransaction = true; }
+  unsigned char transfer(unsigned char value) {
+    ++transferCount;
+    if (transferHook) transferHook(value);
+    return 0xFF;
+  }
   void endTransaction() { inTransaction = false; }
 };
 using SPIClass = TestSPI;
