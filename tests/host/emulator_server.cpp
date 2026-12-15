@@ -120,6 +120,7 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::Gps: return "Gps";
     case Screen::Market: return "Market";
     case Screen::SubGhz: return "SubGhz";
+    case Screen::Rf: return "Rf";
     case Screen::Apps: return "Apps";
     case Screen::Tempo: return "Tempo";
     case Screen::Level: return "Level";
@@ -239,7 +240,8 @@ void tick(uint32_t ms) {
   CardputerOS::Sabemos::updateSabemos();
   CardputerOS::MeshUi::update();
   const CardputerOS::Screen screen = CardputerOS::currentScreen();
-  if (screen == CardputerOS::Screen::SubGhz) CardputerOS::SubGhz::update();
+  if (screen == CardputerOS::Screen::SubGhz || screen == CardputerOS::Screen::Rf)
+    CardputerOS::SubGhz::update();
   if (screen == CardputerOS::Screen::Market) CardputerOS::Market::update();
   if (screen == CardputerOS::Screen::WifiCsi) CardputerOS::WifiCsi::update();
   if (screen == CardputerOS::Screen::Gps) CardputerOS::Gps::update();
@@ -264,7 +266,8 @@ void tick(uint32_t ms) {
   if (CardputerOS::currentScreen() == CardputerOS::Screen::Market) {
     CardputerOS::Market::update();
   }
-  if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz) {
+  if (CardputerOS::currentScreen() == CardputerOS::Screen::SubGhz ||
+      CardputerOS::currentScreen() == CardputerOS::Screen::Rf) {
     CardputerOS::SubGhz::update();
   }
   if (CardputerOS::currentScreen() == CardputerOS::Screen::Tempo) {

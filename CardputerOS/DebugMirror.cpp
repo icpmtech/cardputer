@@ -255,6 +255,7 @@ const char* screenName(Screen screen) {
     case Screen::Gps: return "Gps";
     case Screen::Market: return "Market";
     case Screen::SubGhz: return "SubGhz";
+    case Screen::Rf: return "Rf";
     case Screen::Apps: return "Apps";
     case Screen::Tempo: return "Tempo";
     case Screen::Level: return "Level";

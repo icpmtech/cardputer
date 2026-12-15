@@ -67,7 +67,7 @@ uint32_t read32(const uint8_t* src) {
 
 bool valid(const Recording& recording) {
   if (recording.count < MIN_PULSES || recording.count > MAX_PULSES ||
-      recording.frequencyHz < 430000000u || recording.frequencyHz > 440000000u) return false;
+      !Cc1101::validFrequency(recording.frequencyHz / 1e6)) return false;
   for (size_t i = 0; i < recording.count; ++i) {
     if (!(recording.pulses[i] & 0x7fff)) return false;
     if (i && ((recording.pulses[i] ^ recording.pulses[i - 1]) & 0x8000) == 0) return false;

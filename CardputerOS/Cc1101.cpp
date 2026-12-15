@@ -282,7 +282,9 @@ double readRssi() {
   if (!chipReady) return -120.0;
 #ifdef CPOS_CC1101_HARDWARE
   BusGuard guard;
-  return radio->getRSSI();
+  // RadioLib 7.6.0 trunca meios dB em modo direto; preserva o valor bruto.
+  return rssiDbm(radioModule->SPIreadRegister(RADIOLIB_CC1101_REG_RSSI |
+                                              RADIOLIB_CC1101_CMD_ACCESS_STATUS_REG));
 #else
   return simulatedRssi(tunedMhz);
 #endif

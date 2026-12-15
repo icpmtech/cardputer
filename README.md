@@ -65,6 +65,13 @@ posicao. E necessaria
 a antena de 433 MHz e uma frequencia entre 430 e 440 MHz. A captura guarda
 impulsos brutos, nao descodifica nem transmite comandos.
 
+A app separada **RF** (tecla `d`) reutiliza o recetor CC1101: espectro,
+cascata, sintonia e gravacao OOK. `-` e `=` ajustam o limiar RSSI; na
+gravacao, `w` percorre o grafico dos impulsos. A captura e experimental,
+so recebe e ainda nao foi validada com um sinal real.
+Na Sintonia, `j` abre o seletor de escuta e o teste curto de RSSI para AM.
+AM de voz ainda nao esta disponivel.
+
 A app experimental **Mercado** (tecla `M` no launcher) pesquisa um simbolo ou
 nome de empresa, mostra a cotacao, a variacao, o intervalo do dia e de 52
 semanas, um grafico do fecho diario do ultimo mes e, com `N`, ate seis titulos

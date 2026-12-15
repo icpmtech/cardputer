@@ -156,6 +156,7 @@ antena, a linha fica amarela.
 | `h` | Limpa picos e cascata |
 | `k` | Abre a captura OOK na frequencia do cursor ou da Sintonia |
 | `t` | Na Sintonia, ou no erro do CAP: teste de coluna a 1 kHz |
+| `j` | Na Sintonia: seletor de modos de escuta |
 | `-` / `=` | Volume da escuta e do teste da coluna |
 | ENTER | Abre a Sintonia no cursor, ou tenta de novo se o CAP nao respondeu |
 | Backspace | Volta ao menu, incluindo quando o CAP nao responde |
@@ -245,6 +246,53 @@ rajadas.*
 **Experiencia.** Com a antena de 433, abra a Sintonia em 433,92 MHz e
 carregue no comando do portao perto do Cardputer: o RSSI deve subir muito
 acima do ruido (cerca de -100 dBm) e o contador de rajadas aumenta.
+
+### App RF (apenas rececao)
+
+No menu, `d` abre a app RF separada, que reutiliza o mesmo recetor e as vistas
+de espectro, cascata e sintonia. Escolha a faixa com cima/baixo ou centre uma
+frequencia com `f`. No espectro e na cascata, `-` e `=` ajustam o limiar
+absoluto de -120 a -30 dBm em passos de 5 dB; o valor inicial e -80 dBm.
+O pico so e indicado depois de uma leitura atingir esse limiar. Alterar o
+limiar limpa os picos para que os resultados correspondam ao novo valor.
+Valores mais baixos detetam sinais mais fracos, mas tambem mais ruido; o
+RSSI nao identifica nem confirma a origem de um sinal.
+
+Com `k`, a pagina OOK usa a frequencia selecionada e o mesmo limiar para
+disparar a gravacao RMT. Escolha a antena correspondente a frequencia;
+desligue o aparelho antes de a trocar fisicamente. A pagina aceita as faixas
+de rececao 300-348, 387-464 e 779-928 MHz. A antena e o filtro do CAP
+condicionam a sensibilidade real ao longo dessas faixas. `r` inicia ou
+cancela a captura, `c` muda a posicao, `s` guarda, `l` le e `v` regressa.
+`w` percorre o grafico de ate 32 impulsos por pagina, depois de capturar ou
+ler; nao e uma visualizacao em tempo real. Na pagina OOK, `-` e `=` ajustam
+o limiar antes de iniciar. Durante a captura nao podem ser alterados.
+
+A captura continua experimental: o RMT so arranca depois do disparo por
+RSSI e pode perder o inicio de um sinal curto. A onda e os ficheiros
+`/radio/ookN.bin` nao provam que o sinal esteja completo; nao sao ficheiros
+`.sub` e nao ha descodificacao KeeLoq, reproducao, transmissao ou jammer.
+Ainda nao foi validada com captura real nem escrita real num cartao.
+
+Na Sintonia, `j` abre o seletor: cima/baixo escolhe, ENTER confirma e
+Backspace cancela. NFM, WFM e OOK usam os dados digitais do CAP e nao
+garantem audio de voz. A opcao AM executa um teste de RSSI, sem audio;
+primeiro desliga a escuta ativa. O atalho anterior `o` continua disponivel.
+
+O projeto inclui um modelo matematico experimental de detecao de envelope
+AM por RSSI, testado no PC com tons sinteticos amostrados a 8 kHz e RSSI
+quantizado em passos de 0,5 dB. No aparelho, o teste faz ate 128 leituras
+em 8 kHz, mostrando a duracao, o maior atraso, o numero de amostras iniciadas
+mais de 25 us tarde e as que ultrapassaram o prazo de 125 us, alem da faixa
+RSSI e do RMS do modelo. Se a leitura se atrasar muito, termina antes das 128.
+ENTER repete; Backspace volta. E apenas um teste curto da temporizacao e da
+variacao medida, nao uma captura ou reproducao de audio. O modelo pressupoe
+amostras regulares que preservem a envolvente; ainda nao foi validado com
+audio real. O CC1101 nao fornece saida de audio analogico e o comportamento
+real do RSSI tem de ser medido antes de prometer escuta AM.
+O [tutorial do Module CC1101 da M5Stack](https://docs.m5stack.com/en/arduino/projects/module/module_cc1101)
+mostra comunicacao digital por pacotes com CoreS3; usa outro modulo e outros
+pinos, e nao demonstra rececao de voz AM.
 
 ## 5. No firmware Meshtastic
 

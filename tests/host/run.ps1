@@ -168,6 +168,19 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar Sub-GHz.' }
 & $subGhzTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no Sub-GHz.' }
 
+$rfNavigationTest = Join-Path $build 'rf_navigation_test.exe'
+$rfModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
+               'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings',
+               'MemoryManager', 'Sound', 'WifiVault', 'Cc1101', 'OokCapture',
+               'SubGhz', 'RadioChannels') |
+    ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
+    -DCARDPUTER_SUBGHZ_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'rf_navigation_test.cpp') $rfModules -o $rfNavigationTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao RF.' }
+& $rfNavigationTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao RF.' }
+
 $gpsTest = Join-Path $build 'gps_navigation_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -DCARDPUTER_GPS_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `

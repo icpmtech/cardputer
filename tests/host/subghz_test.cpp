@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../../CardputerOS/AmEnvelope.h"
 #include "../../CardputerOS/Cc1101.h"
 #include "../../CardputerOS/Cc1101Wake.h"
 #include "../../CardputerOS/OokCapture.h"
@@ -36,6 +37,32 @@ bool screenHas(const char* fragment) {
 }  // namespace
 
 int main() {
+  // Detector de envelope: RSSI sintetico quantizado em passos de 0,5 dB.
+  constexpr double sampleRate = 8000.0;
+  constexpr double pi = 3.14159265358979323846;
+  for (const double levelDbm : {-120.0, -80.0, -40.0}) {
+    for (const double depth : {0.2, 0.6, 0.9}) {
+      for (const double tone : {300.0, 1000.0, 3000.0}) {
+        AmEnvelope::Detector detector;
+        double cross = 0.0, expectedEnergy = 0.0, recoveredEnergy = 0.0;
+        for (int i = 0; i < 16000; ++i) {
+          const double signal = depth * std::sin(2.0 * pi * tone * i / sampleRate);
+          const double dbm = std::round(2.0 * (levelDbm + 20.0 * std::log10(1.0 + signal))) / 2.0;
+          const double recovered = detector.process(static_cast<float>(dbm));
+          if (i >= 4000) {
+            cross += signal * recovered;
+            expectedEnergy += signal * signal;
+            recoveredEnergy += recovered * recovered;
+          }
+        }
+        assert(cross / std::sqrt(expectedEnergy * recoveredEnergy) > 0.98);
+        assert(cross / expectedEnergy > 0.92 && cross / expectedEnergy < 1.08);
+        detector.reset();
+        assert(std::fabs(detector.process(static_cast<float>(levelDbm))) < 0.0001f);
+        assert(std::fabs(detector.process(static_cast<float>(levelDbm))) < 0.0001f);
+      }
+    }
+  }
   testDigitalReadHook = wakeRead;
   testMicrosNow = 0;
   wakeReadyAt = 150;
@@ -64,6 +91,8 @@ int main() {
 
   // RSSI: complemento para dois, 0,5 dB, desvio de 74 dB (datasheet 17.3).
   assert(Cc1101::rssiDbm(0x00) == -74.0);
+  assert(Cc1101::rssiDbm(0x01) == -73.5);
+  assert(Cc1101::rssiDbm(0xFF) == -74.5);
   assert(Cc1101::rssiDbm(0x80) == -138.0);
   assert(Cc1101::rssiDbm(0xD0) == -98.0);
   assert(Cc1101::rssiDbm(0x40) == -42.0);
@@ -195,6 +224,30 @@ int main() {
   assert(screenHas("OOK"));
   SubGhz::handleKey('o');
   assert(!screenHas("OOK ") && !screenHas("FM "));
+  SubGhz::handleKey('j');
+  assert(screenHas("> Desligado"));
+  SubGhz::handleDirection(Direction::Up);
+  assert(screenHas("> AM: teste RSSI (sem audio)"));
+  SubGhz::handleEnter();
+  assert(screenHas("AM | TESTE RSSI"));
+  assert(screenHas("8kHz: 128/128"));
+  assert(screenHas("Teste curto; nao prova audio AM."));
+  assert(Cc1101::demod() == Cc1101::Demod::Ook);
+  SubGhz::handleEnter();
+  assert(screenHas("8kHz: 128/128"));
+  assert(SubGhz::handleBack());
+  SubGhz::handleKey('j');
+  SubGhz::handleDirection(Direction::Down);
+  assert(screenHas("> NFM digital"));
+  SubGhz::handleEnter();
+  assert(Cc1101::demod() == Cc1101::Demod::Fm);
+  SubGhz::handleKey('j');
+  assert(screenHas("> NFM digital"));
+  assert(SubGhz::handleBack());
+  SubGhz::handleKey('j');
+  SubGhz::handleDirection(Direction::Up);
+  SubGhz::handleEnter();
+  assert(Cc1101::demod() == Cc1101::Demod::Ook);
   // Passos LPD433: 25 e 12,5 kHz.
   SubGhz::handleDirection(Direction::Down);
   assert(screenHas("passo 25k"));
@@ -413,6 +466,17 @@ int main() {
   assert(OokCapture::save(2, longest, captureStatus, sizeof(captureStatus)));
   assert(OokCapture::load(2, restored, captureStatus, sizeof(captureStatus)));
   assert(restored.count == OokCapture::MAX_PULSES);
+  OokCapture::Recording otherBand = captured;
+  otherBand.frequencyHz = 315000000;
+  assert(OokCapture::save(4, otherBand, captureStatus, sizeof(captureStatus)));
+  assert(OokCapture::load(4, restored, captureStatus, sizeof(captureStatus)));
+  assert(restored.frequencyHz == 315000000);
+  otherBand.frequencyHz = 868350000;
+  assert(OokCapture::save(5, otherBand, captureStatus, sizeof(captureStatus)));
+  assert(OokCapture::load(5, restored, captureStatus, sizeof(captureStatus)));
+  assert(restored.frequencyHz == 868350000);
+  otherBand.frequencyHz = 350000000;
+  assert(!OokCapture::save(6, otherBand, captureStatus, sizeof(captureStatus)));
   SD.writeLimit = 5;
   assert(!OokCapture::save(3, captured, captureStatus, sizeof(captureStatus)));
   assert(!SD.exists("/radio/ook3.bin"));
@@ -446,6 +510,53 @@ int main() {
   assert(screenHas("slot 1 (c)"));
   SubGhz::handleKey('s');
   assert(screenHas("Guardado: ook1.bin"));
+  SubGhz::close();
+
+  // RF: limiar absoluto filtra o pico e a onda paginada mostra os dados lidos.
+  SubGhz::open(true);
+  assert(screenHas("RF | ESPECTRO"));
+  for (int i = 0; i < 10; ++i) SubGhz::handleKey('=');
+  SubGhz::update();
+  assert(screenHas("P -- L-30"));
+  for (int i = 0; i < 10; ++i) SubGhz::handleKey('-');
+  SubGhz::update();
+  assert(screenHas("L-80"));
+  assert(!screenHas("P -- L-80"));
+  SubGhz::handleKey('f');
+  for (char k : std::string("433.920")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  SubGhz::handleKey('k');
+  assert(screenHas("RF | GRAVAR OOK"));
+  assert(screenHas("limiar -80 dBm"));
+  SubGhz::handleKey('=');
+  assert(screenHas("limiar -75 dBm"));
+  SubGhz::handleKey('c');
+  SubGhz::handleKey('c');
+  SubGhz::handleKey('l');
+  assert(screenHas("382 pulsos"));
+  assert(screenHas("onda 1/12 (w)"));
+  assert(M5Cardputer.Display.linesDrawn >= 64);
+  SubGhz::handleKey('w');
+  assert(screenHas("onda 2/12 (w)"));
+  SubGhz::close();
+
+  SubGhz::open(true);
+  while (SubGhz::currentAntenna() != 433) SubGhz::handleKey('a');
+  SubGhz::handleKey('f');
+  for (char k : std::string("315.0")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  SubGhz::handleKey('k');
+  SubGhz::handleKey('r');
+  assert(screenHas("Escolha a antena da frequencia."));
+  SubGhz::handleKey('v');
+  while (SubGhz::currentAntenna() != 315) SubGhz::handleKey('a');
+  SubGhz::handleKey('f');
+  for (char k : std::string("315.0")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  SubGhz::handleKey('k');
+  SubGhz::handleKey('r');
+  assert(screenHas("A captar: emita; r cancela."));
+  SubGhz::handleKey('r');
   SubGhz::close();
 
   SD.present = false;

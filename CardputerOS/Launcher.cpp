@@ -53,6 +53,7 @@ constexpr AppEntry APPS[] = {
   {"Ouvir", Screen::SubGhz, 'o', 'o'},
   {"Raposa", Screen::SubGhz, 'x', 'c'},
   {"Radioamador", Screen::SubGhz, 'h', 'l'},
+  {"RF", Screen::Rf, 'd', 0},
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   {"Apps", Screen::Apps, 'a', 0},
@@ -149,7 +150,7 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawLine(x + 9, y + 1, x + 8, y + 2, color);
     display.fillRoundRect(x + 4, y + 8, 12, 6, 3, color);
     display.fillRoundRect(x + 7, y + 5, 6, 5, 2, color);
-  } else if (APPS[appIndex].screen == Screen::SubGhz) {
+  } else if (APPS[appIndex].screen == Screen::SubGhz || APPS[appIndex].screen == Screen::Rf) {
     // Antena com ondas.
     display.fillRect(x + 7, y + 6, 2, 9, color);
     display.drawCircle(x + 8, y + 5, 2, color);

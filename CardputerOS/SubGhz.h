@@ -36,7 +36,7 @@ uint16_t antennaFor(double mhz);
 // Proxima/anterior faixa que serve a antena ligada (dir +1/-1).
 size_t nextPreset(size_t current, uint16_t antenna, int direction);
 
-void open();
+void open(bool rfApp = false);
 void close();
 void update();
 void handleDirection(Direction direction);

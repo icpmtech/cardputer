@@ -145,10 +145,10 @@ void handleEnter() {
       Market::open();
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-    } else if (screen == Screen::SubGhz) {
+    } else if (screen == Screen::SubGhz || screen == Screen::Rf) {
       // Ouvir e Raposa: atalhos do menu que entram ja na Sintonia.
       const char launchKey = Launcher::selectedLaunchKey();
-      SubGhz::open();
+      SubGhz::open(screen == Screen::Rf);
       if (launchKey) SubGhz::handleKey(launchKey);
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
@@ -173,7 +173,7 @@ void handleEnter() {
     AppStore::handleEnter();
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  } else if (screen == Screen::SubGhz) {
+  } else if (screen == Screen::SubGhz || screen == Screen::Rf) {
     SubGhz::handleEnter();
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
@@ -209,7 +209,7 @@ void handleKey(char key) {
     MeshUi::handleMeshtasticKey(key);
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  } else if (screen == Screen::SubGhz) {
+  } else if (screen == Screen::SubGhz || screen == Screen::Rf) {
     SubGhz::handleKey(key);
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
@@ -246,7 +246,7 @@ void handleBack() {
     showMenu();
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  } else if (screen == Screen::SubGhz) {
+  } else if (screen == Screen::SubGhz || screen == Screen::Rf) {
     if (!SubGhz::handleBack()) {
       SubGhz::close();
       showMenu();
@@ -292,7 +292,7 @@ void handleDirection(Direction direction) {
     Market::handleDirection(direction);
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  } else if (screen == Screen::SubGhz) {
+  } else if (screen == Screen::SubGhz || screen == Screen::Rf) {
     SubGhz::handleDirection(direction);
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
@@ -349,7 +349,7 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   textInput = textInput || (screen == Screen::Meshtastic && MeshUi::wantsTextInput());
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  textInput = textInput || (screen == Screen::SubGhz && SubGhz::wantsTextInput());
+  textInput = textInput || ((screen == Screen::SubGhz || screen == Screen::Rf) && SubGhz::wantsTextInput());
 #endif
   if (pressed && !keys.fn) {
     if (keys.enter) Sound::select();
@@ -499,7 +499,7 @@ void loop() {
 #endif
   if (currentScreen() == Screen::Search) Pesquisa::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  if (currentScreen() == Screen::SubGhz) SubGhz::update();
+  if (currentScreen() == Screen::SubGhz || currentScreen() == Screen::Rf) SubGhz::update();
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
   if (currentScreen() == Screen::Tempo) Tempo::update();
