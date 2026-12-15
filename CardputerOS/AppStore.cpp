@@ -28,6 +28,8 @@ constexpr const char* COVER_URL = "https://m5burner-cdn.m5stack.com/cover/";
 constexpr const char* ICON_DIR = "/apps/icones";
 // Icones muito grandes nao valem o tempo de descarga nem de desenho.
 constexpr int64_t ICON_MAX_BYTES = 900 * 1024;
+// Decodificar na RAM: o aparelho so desenha icones ate 64 KB (bloco do heap).
+constexpr size_t ICON_DRAW_MAX_BYTES = 64 * 1024;
 constexpr const char* USER_AGENT = "CardputerOS/0.3";
 constexpr const char* CATEGORY = "cardputer";
 constexpr const char* APPS_DIR = "/apps";
@@ -116,6 +118,8 @@ View jobBack() {
 void draw();
 void nextIcon();
 void startJob(Job next);
+void drawTile(const AppCatalog::Entry& e, int x, int y, int size, bool marked);
+void drawIcon(const AppCatalog::Entry& e, int x, int y, int size);
 
 void showMessage(const char* text, View back) {
   std::snprintf(message, sizeof(message), "%s", text);
@@ -553,17 +557,30 @@ void drawIcon(const AppCatalog::Entry& e, int x, int y, int size) {
   if (hasIcon(e)) {
     char path[64];
     iconPath(e, path, sizeof(path));
-    const bool png = std::strstr(path, ".png") != nullptr;
-    // O descodificador de PNG precisa de ~45 KB seguidos (janela zlib).
-    const bool memory = !png || heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) > 48 * 1024;
-    if (memory) {
-      auto& display = M5Cardputer.Display;
-      display.fillRect(x, y, size, size, 0x0000);
-      const bool ok = png ? display.drawPngFile(SD, String(path), x, y, size, size, 0, 0, 0.0f, 0.0f)
-                          : display.drawJpgFile(SD, String(path), x, y, size, size, 0, 0, 0.0f, 0.0f);
-      if (ok) return;
-      CPOS_LOGW("apps", "icone ilegivel: %s", path);
+    // Decodifica da memoria (drawImg detecta PNG/JPG): le o ficheiro para um
+    // bloco do heap. Icones acima de ICON_DRAW_MAX_BYTES ficam com a inicial.
+    File file = SD.open(path, FILE_READ);
+    const size_t length = file ? file.size() : 0;
+    const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    if (file && length > 0 && length <= ICON_DRAW_MAX_BYTES && block > length + 24 * 1024) {
+      uint8_t* data = static_cast<uint8_t*>(std::malloc(length));
+      if (data && file.read(data, length) == length) {
+        auto& display = M5Cardputer.Display;
+        display.fillRect(x, y, size, size, 0x0000);
+        const bool png = std::strstr(path, ".png") != nullptr;
+        const uint32_t bytes = static_cast<uint32_t>(length);
+        const bool ok = png ? display.drawPng(data, bytes, x, y, size, size, 0, 0, 0.0f, 0.0f)
+                            : display.drawJpg(data, bytes, x, y, size, size, 0, 0, 0.0f, 0.0f);
+        std::free(data);
+        file.close();
+        if (ok) return;
+        CPOS_LOGW("apps", "icone ilegivel: %s", path);
+        drawTile(e, x, y, size, false);
+        return;
+      }
+      std::free(data);
     }
+    if (file) file.close();
   }
 #endif
   drawTile(e, x, y, size, false);
@@ -752,7 +769,8 @@ void openCatalog(bool online) {
 
 bool takeInstallerBoot() {
   installer = installerBoot == INSTALLER_MAGIC;
-  target = installer && installerTarget == static_cast<uint32_t>(Screen::Tempo) ? Screen::Tempo
+  const Screen wanted = static_cast<Screen>(installerTarget);
+  target = installer && (wanted == Screen::Tempo || wanted == Screen::Sabemos) ? wanted
                                                                               : Screen::Apps;
   installerBoot = 0;
   installerTarget = 0;
@@ -928,6 +946,8 @@ void handleDirection(Direction direction) {
   }
   draw();
 }
+
+bool busy() { return job != Job::None; }
 
 void update() {
   if (job == Job::None) return;

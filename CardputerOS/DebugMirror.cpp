@@ -261,6 +261,7 @@ const char* screenName(Screen screen) {
     case Screen::SoundMeter: return "SoundMeter";
     case Screen::Battery: return "Battery";
     case Screen::Ultrasonic: return "Ultrasonic";
+    case Screen::Search: return "Search";
   }
   return "Unknown";
 }
@@ -518,11 +519,65 @@ void runSdDiagnostics() {
   Serial.println("[I] sd-diag: fim");
 }
 
+// O espelho copia o ecra para um sprite de ~65 KB na memoria interna (o
+// aparelho nao tem PSRAM). So existe enquanto ha uma sessao com o PC: cria-se
+// ao iniciar a sessao e liberta-se ao terminar, para o firmware voltar a ter
+// a memoria normal.
+lgfx::Panel_Device* realPanel = nullptr;
+
+bool installMirror() {
+  if (mirrorPanel) return true;
+  auto& display = M5Cardputer.Display;
+  const int width = display.width();
+  const int height = display.height();
+  cpos_mirror_stage = 1;
+  shadowCanvas.setPsram(false);
+  shadowCanvas.setColorDepth(16);
+  if (!shadowCanvas.createSprite(width, height)) {
+    Serial.printf("[E] espelho: sem memoria para a copia do ecra (%dx%d)\n", width, height);
+    return false;
+  }
+  rowHashes = static_cast<uint32_t*>(calloc(height, sizeof(uint32_t)));
+  if (!rowHashes) {
+    Serial.println("[E] espelho: sem memoria para as linhas");
+    shadowCanvas.deleteSprite();
+    return false;
+  }
+  cpos_mirror_stage = 2;
+  realPanel = display.getPanel();
+  mirrorPanel = new MirrorPanel(realPanel, shadowCanvas.memoryPanel(), width, height);
+  display.setPanel(mirrorPanel);
+  cpos_mirror_stage = 3;
+  // Reaplica a rotacao para o LGFXBase recalcular o recorte com o painel novo.
+  display.setRotation(display.getRotation());
+  forceFullFrame = true;
+  Serial.printf("[I] espelho: ativo %dx%d, heap livre %lu\n", width, height,
+                static_cast<unsigned long>(ESP.getFreeHeap()));
+  return true;
+}
+
+void removeMirror() {
+  if (!mirrorPanel) return;
+  auto& display = M5Cardputer.Display;
+  display.setPanel(realPanel);
+  display.setRotation(display.getRotation());
+  delete mirrorPanel;
+  mirrorPanel = nullptr;
+  shadowCanvas.deleteSprite();
+  free(rowHashes);
+  rowHashes = nullptr;
+  Serial.printf("[I] espelho: parado, heap livre %lu\n",
+                static_cast<unsigned long>(ESP.getFreeHeap()));
+}
+
 void handleCommand(const char* command) {
   ++cpos_commands;
   lastHostMs = millis();
   const bool wasActive = hostActive;
   hostActive = true;
+  if (!wasActive || std::strcmp(command, "@@MIRROR 1") == 0) {
+    if (mirrorEnabled) installMirror();
+  }
   if (std::strcmp(command, "@@HELLO") == 0) {
     sendBoot();
     sendInfo();
@@ -634,35 +689,9 @@ void begin() {
                   previousScreen[0] ? previousScreen : "?");
   }
 
-  cpos_mirror_stage = 1;
-  Serial.println("[I] espelho: passo 1 (a criar copia do ecra)");
-  auto& display = M5Cardputer.Display;
-  const int width = display.width();
-  const int height = display.height();
-  shadowCanvas.setPsram(false);
-  shadowCanvas.setColorDepth(16);
-  if (!shadowCanvas.createSprite(width, height)) {
-    Serial.printf("[E] espelho: sem memoria para a copia do ecra (%dx%d)\n", width, height);
-    return;
-  }
-  rowHashes = static_cast<uint32_t*>(calloc(height, sizeof(uint32_t)));
-  if (!rowHashes) {
-    Serial.println("[E] espelho: sem memoria para as linhas");
-    shadowCanvas.deleteSprite();
-    return;
-  }
-  cpos_mirror_stage = 2;
-  Serial.println("[I] espelho: passo 2 (a instalar painel)");
-  auto* realPanel = display.getPanel();
-  auto* shadowPanel = shadowCanvas.memoryPanel();
-  mirrorPanel = new MirrorPanel(realPanel, shadowPanel, width, height);
-  display.setPanel(mirrorPanel);
-  cpos_mirror_stage = 3;
-  Serial.println("[I] espelho: passo 3 (painel instalado)");
-  // Reaplica a rotacao para o LGFXBase recalcular o recorte com o painel novo.
-  display.setRotation(display.getRotation());
-  Serial.printf("[I] espelho: ativo %dx%d, heap livre %lu\n", width, height,
-                static_cast<unsigned long>(ESP.getFreeHeap()));
+  // O espelho cria-se ja no arranque e fica residente: mais tarde a heap
+  // fica fragmentada e o bloco de ~65 KB ja nao existe.
+  installMirror();
 }
 
 void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
@@ -705,7 +734,9 @@ void update() {
   }
   readCommands();
   cpos_mirror_stage = 11;
-  if (hostActive && now - lastHostMs > SESSION_TIMEOUT_MS) hostActive = false;
+  if (hostActive && now - lastHostMs > SESSION_TIMEOUT_MS) {
+    hostActive = false;
+  }
 
   const Screen screen = currentScreen();
   if (screen != lastScreen) {

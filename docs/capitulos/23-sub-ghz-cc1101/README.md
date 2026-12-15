@@ -138,9 +138,9 @@ isso e o usado.
 
 ## 4. A app
 
-Abra com a tecla `R` no menu. A primeira linha mostra a faixa, a largura e a
-antena (`868 863.0-870.0 BW325k Ant868`); se a faixa pedir outra antena, a
-linha fica amarela.
+Abra com a tecla `R` no menu. A primeira linha mostra a faixa, a largura, a
+antena e o pico (`433 BW325k Ant433 P433.9...`); se a faixa pedir outra
+antena, a linha fica amarela.
 
 | Tecla | Acao |
 | --- | --- |
@@ -148,10 +148,63 @@ linha fica amarela.
 | cima / baixo | Faixa seguinte da mesma antena (na Sintonia: passo) |
 | esquerda / direita | Cursor (na Sintonia: frequencia) |
 | `v` | Espectro, Cascata, Sintonia |
+| `f` | No Espectro ou na Cascata: introduz MHz e centra o zoom |
+| `z` | Liga ou desliga o zoom em torno do cursor |
+| `x` | Passo do cursor: 1, 5, 10 ou 20 pontos do varrimento |
 | `p` | Cursor no pico |
 | `b` | Largura de banda |
 | `h` | Limpa picos e cascata |
+| `k` | Abre a captura OOK na frequencia do cursor ou da Sintonia |
+| `t` | Na Sintonia, ou no erro do CAP: teste de coluna a 1 kHz |
+| `-` / `=` | Volume da escuta e do teste da coluna |
 | ENTER | Abre a Sintonia no cursor, ou tenta de novo se o CAP nao respondeu |
+| Backspace | Volta ao menu, incluindo quando o CAP nao responde |
+
+Ao introduzir uma frequencia, use ponto ou virgula, por exemplo `439.100`, e
+prima Enter. Backspace apaga; com o campo vazio cancela. A janela tem 2 MHz
+de largura e usa o filtro de 58 kHz; ao sair do zoom, repoe a largura anterior.
+O cursor fica no ponto escolhido, salvo junto aos limites da faixa do chip,
+onde a janela e ajustada e o ponto mais proximo e usado. O passo indicado em
+`x` conta pontos do varrimento, nao kHz fixos: cada ponto depende da largura
+da janela. Mudar de faixa ou antena sai do zoom. Escolher uma frequencia nao
+troca a antena fisica; se for necessaria outra, a app apresenta um aviso.
+
+Na linha superior, `P` indica a frequencia e o maior RSSI registado desde
+`h`. Na linha do cursor, `P` e o pico desse ponto e `N` e a mediana dos
+120 niveis do ultimo varrimento completo; antes disso `N --` indica que ainda
+nao existe medicao. A mediana estima o fundo da faixa, nao e uma medida
+calibrada de ruido. Um pico pode ser interferencia ou sinal anterior: limpe
+com `h` e compare com e sem emissao autorizada antes de lhe atribuir uma
+origem. `p` move o cursor para o pico guardado. A precisao depende da largura
+da janela e do filtro; a cascata nao identifica modulacao nem descodifica
+comandos.
+
+### Gravar impulsos OOK (experimental)
+
+Na cascata escolha a frequencia com o cursor, `p` ou `f`, e prima `k`.
+Para esta primeira versao selecione a antena de 433 MHz e 430-440 MHz;
+desligue o aparelho antes de trocar a antena fisica. Na pagina de gravacao:
+
+1. Prima `r` e emita com o comando autorizado depois de iniciar a captura.
+   Sao aguardados ate 10 segundos; `r` ou Backspace cancela.
+2. O visor mostra a frequencia selecionada e o numero de impulsos. O limiar
+   de disparo e 10 dB acima do RSSI medido ao iniciar; o registo de impulsos
+   comeca apenas apos o disparo. Durante a espera sao mostrados RSSI e limiar;
+   "RSSI subiu; sem pulsos OOK" nao confirma uma captura. Um sinal breve ou o
+   inicio da primeira emissao pode perder-se; interferencia pode ser confundida
+   com o comando.
+3. Use `c` para percorrer as posicoes de 0 a 9 e prima `s` para guardar no
+   microSD, ou `l` para ler uma posicao. `v` regressa ao espectro.
+
+Os ficheiros `/radio/ook0.bin` a `/radio/ook9.bin` guardam a frequencia e
+ate 382 duracoes e niveis de impulsos com verificacao de integridade.
+Posicoes ocupadas nao sao substituidas. Erros de montagem, leitura, escrita,
+integridade ou captura aparecem no ecra. A leitura nao identifica protocolo
+nem prova que a captura esteja completa ou corresponda ao comando desejado;
+uma nova captura substitui os dados apenas em memoria. Os dados sao sensiveis
+e ficam sem encriptacao no cartao: proteja o microSD. O firmware nao
+reproduz nem transmite os sinais captados; codigos variaveis nao sao
+descodificados. A captura de impulsos nao esta simulada no emulador.
 
 ### Espectro
 
@@ -180,6 +233,9 @@ simulado de 433,92 MHz e a coluna quente.*
 
 Uma so frequencia: RSSI em barra e em historico, ruido de fundo e quantas
 **rajadas** passaram 15 dB acima do ruido. O passo vai de 10 kHz a 10 MHz.
+`o` alterna a escuta experimental NFM, WFM, OOK e desligada. O CC1101 fornece
+dados digitais, nao amostras I/Q nem saida de audio FM: nao se garante voz
+inteligivel. `t` testa a coluna separadamente, sem testar a rececao.
 
 ![Sintonia em 433,92 MHz](../../imagens/ecras/subghz-sintonia.png)
 
@@ -206,6 +262,11 @@ A app tambem esta no ambiente `cardputer-adv`. Ha tres cuidados:
 O core do Meshtastic compila o RadioLib sem o CC1101
 (`-DRADIOLIB_EXCLUDE_CC1101=1`); o `platformio.ini` tira essa opcao no
 ambiente `cardputer-adv`.
+
+Ao fechar a app, o CC1101 entra em suspensao. Ao voltar a abrir, o firmware
+espera que o radio esteja pronto antes de enviar comandos SPI. Se nao
+responder dentro do prazo, mostra `CC1101: SPI sem resposta.`; pode voltar a
+tentar sem reiniciar.
 
 ## 6. No aparelho real
 

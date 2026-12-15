@@ -65,17 +65,15 @@ bool begin(char* error, size_t errorCapacity);
 void end();
 bool ready();
 uint8_t chipVersion();
+int16_t lastError();
 bool setBandwidth(size_t index);
 // Sintoniza e entra em rececao (calibra o sintetizador). false fora das faixas.
 bool tune(double mhz);
 // Potencia atual em dBm na frequencia sintonizada.
 double readRssi();
 
-// Desmodulador cujo sinal sai no GDO0 (G15), para ouvir: OOK/AM (comandos,
-// sensores) ou FM estreito +-2,5 kHz com filtro de 58 kHz (walkie-talkies
-// LPD433). So muda a rececao; o CC1101 nunca transmite.
-// Fm: FM estreito (canais de 12,5 kHz: repetidores, PMR446);
-// FmWide: FM largo (canais de 25 kHz); Ook: AM/OOK.
+// Dados digitais em GDO0 (G15). Nao e uma saida de audio analogico.
+// A escuta de FM e experimental; Ook nao desmodula voz AM analogica.
 enum class Demod : uint8_t { Ook, Fm, FmWide };
 bool setDemod(Demod mode);
 Demod demod();
@@ -83,6 +81,7 @@ Demod demod();
 #ifndef CPOS_CC1101_HARDWARE
 // So no PC: simula o CAP ausente.
 void simulateMissing(bool missing);
+void simulateDemodFailure(bool fail);
 #endif
 
 }  // namespace Cc1101

@@ -62,6 +62,7 @@ constexpr AppEntry APPS[] = {
   {"Som", Screen::SoundMeter, 's', 0},
   {"Bateria", Screen::Battery, 'b', 0},
   {"Ultrassom", Screen::Ultrasonic, 'u', 0},
+  {"Pesquisa", Screen::Search, 'p', 0},
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 constexpr int PAGE_SIZE = 6;

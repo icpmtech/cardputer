@@ -160,6 +160,13 @@ void testBatteryScreen() {
   expect("80%");
   expect("3900 mV");
   expect("ritmo: a medir");
+  bool sampleIntervalFits = false;
+  for (const auto& op : M5Cardputer.Display.ops) {
+    if (op.kind == TestDisplay::DrawOp::Text && op.text == "1 a cada 30 s") {
+      sampleIntervalFits = op.x + static_cast<int>(op.text.size()) * 6 <= M5Cardputer.Display.width();
+    }
+  }
+  assert(sampleIntervalFits);
   // 30 minutos depois, 70%: a app mede o ritmo pelas amostras de 30 s.
   setScreen(Screen::Menu);
   SensorApps::close();
@@ -199,6 +206,14 @@ void testUltrasonicScreen() {
   tick(300);
   expect("--- cm");
   expect("Sem eco");
+  expect("BACK sair");
+  bool diagnosticFits = false;
+  for (const auto& op : M5Cardputer.Display.ops) {
+    if (op.kind == TestDisplay::DrawOp::Text && op.text.find("diagnostico:") == 0) {
+      diagnosticFits = op.y + 8 <= M5Cardputer.Display.height() - 18;
+    }
+  }
+  assert(diagnosticFits);
   SensorApps::handleKey('z');
   expect("leituras 0/0");
   SensorApps::close();

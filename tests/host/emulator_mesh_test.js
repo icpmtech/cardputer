@@ -218,9 +218,9 @@ check('down', 'Core Meshtastic indisponivel.');
 assert.equal(state('sair').screen, 'Menu');
 
 check('subghz', 'SUB-GHZ | ESPECTRO');
-check('subghz', 'Ant868');
+check('subghz', 'Ant433');
 assert.equal(state('subghz').screen, 'SubGhz');
-check('subghzPico', '> 868.3');
+check('subghzPico', '> 433.9');
 assert.equal(state('subghzSair').screen, 'Menu');
 check('subghzLoRa', 'Cap LoRa ligado: troque pelo CC1101.');
 assert.equal(state('subghzFim').screen, 'Menu');

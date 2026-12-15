@@ -112,6 +112,9 @@ struct TestDisplay {
   void setTextSize(int size) { textSize = size; }
   void setRotation(int value) { rotation = value; }
   void setBrightness(int value) { brightness = value; }
+  // Sem descodificador de imagens no host: o icone cai na inicial da app.
+  bool drawPng(const uint8_t*, uint32_t, int, int, int, int, int, int, float, float) { return false; }
+  bool drawJpg(const uint8_t*, uint32_t, int, int, int, int, int, int, float, float) { return false; }
   void print(const char* text) {
     lines[y] += text;
     if (text && *text) {
@@ -201,9 +204,17 @@ struct TestM5 {
 };
 inline TestM5 M5;
 struct TestSpeaker {
-  bool begin() { return true; }
-  void setVolume(uint8_t) {}
+  bool enabled = true;
+  bool beginResult = true;
+  bool toneResult = true;
+  uint8_t volume = 0;
+  bool begin() { return beginResult; }
+  bool isEnabled() const { return enabled; }
+  void end() {}
+  void stop(uint8_t) {}
+  void setVolume(uint8_t value) { volume = value; }
   bool tone(float frequency, uint32_t, int = -1, bool = true) {
+    if (!toneResult) return false;
     lastFrequency = frequency;
     ++tones;
     return true;
@@ -211,9 +222,21 @@ struct TestSpeaker {
   float lastFrequency = 0;
   int tones = 0;
 };
+// Microfone do core M5Unified: no host nao ha audio, por isso record() devolve
+// blocos de silencio e a app Som fica sem sinal (so o caminho de codigo corre).
+struct TestMic {
+  bool begin() { return true; }
+  void end() {}
+  size_t isRecording() const { return 0; }
+  bool record(int16_t* buffer, size_t length, uint32_t) {
+    for (size_t i = 0; i < length; ++i) buffer[i] = 0;
+    return true;
+  }
+};
 struct TestCardputer {
   TestDisplay Display;
   TestSpeaker Speaker;
+  TestMic Mic;
   Keyboard_Class Keyboard;
   void begin(TestConfig, bool) {}
   void update() {}

@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <algorithm>
+#include <cstring>
 #include <map>
 #include <memory>
 #include <vector>
@@ -59,6 +60,9 @@ class File {
     node->content.append(reinterpret_cast<const char*>(input), written);
     return written;
   }
+  size_t print(const char* text) {
+    return write(reinterpret_cast<const uint8_t*>(text), std::strlen(text));
+  }
   void flush() {}
   int getWriteError() const { return 0; }
 
@@ -72,10 +76,13 @@ struct TestSD {
   bool present = false;
   bool failAppendOpen = false;
   bool failWriteOpen = false;
+  bool failRootOpen = false;
+  int beginCalls = 0;
+  size_t writeLimit = static_cast<size_t>(-1);
   std::map<std::string, std::shared_ptr<TestFileNode>> files;
   void end() {}
   template <class SPIType>
-  bool begin(int, SPIType&, int, const char* = "/sd", uint8_t = 5) { return present; }
+  bool begin(int, SPIType&, int, const char* = "/sd", uint8_t = 5) { ++beginCalls; return present; }
   int cardType() const { return present ? 1 : CARD_NONE; }
   bool exists(const char* path) const { return present && files.count(path) > 0; }
   bool remove(const char* path) {
@@ -118,6 +125,7 @@ struct TestSD {
   }
   File open(const char* path, const char* mode = "r") {
     if (!present) return {};
+    if (failRootOpen && std::strcmp(path, "/") == 0) return {};
     auto it = files.find(path);
     if (std::string(mode) == FILE_APPEND) {
       if (failAppendOpen) return {};
@@ -131,6 +139,7 @@ struct TestSD {
       // "w" mode truncates an existing file or creates a new, empty one.
       auto node = std::make_shared<TestFileNode>();
       node->name = path;
+      node->writeLimit = writeLimit;
       it = files.emplace(path, node).first;
       it->second = node;
     }

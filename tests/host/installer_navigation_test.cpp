@@ -8,9 +8,11 @@
 #include "../../CardputerOS/SabemosFeed.cpp"
 #include "../../CardputerOS/WifiVault.cpp"
 #include "../../CardputerOS/Sabemos.cpp"
+#include "../../CardputerOS/Pesquisa.cpp"
 #include "../../CardputerOS/KeyboardTest.cpp"
 #include "../../CardputerOS/Sensors.cpp"
 #include "../../CardputerOS/SensorApps.cpp"
+#include "../../CardputerOS/MemoryManager.cpp"
 #include "../../CardputerOS/Storage.cpp"
 #include "../../CardputerOS/Settings.cpp"
 #include "../../CardputerOS/CardputerOS.cpp"
@@ -36,6 +38,7 @@ bool handleBack() {
 void update() {}
 }
 namespace AppStore {
+bool busy() { return false; }
 int opened = 0;
 void open() {
   ++opened;
@@ -49,6 +52,7 @@ void handleDirection(Direction) {}
 void update() {}
 bool takeInstallerBoot() { return false; }
 bool installerMode() { return false; }
+Screen bootTarget() { return Screen::Apps; }
 }
 }
 

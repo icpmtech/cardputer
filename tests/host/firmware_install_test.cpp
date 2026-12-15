@@ -32,6 +32,7 @@ void returnToExplorer() { setScreen(Screen::Explorer); }
 
 namespace CardputerOS {
 namespace AppStore {
+bool busy() { return false; }
 int returns = 0;
 void returnHere() {
   ++returns;

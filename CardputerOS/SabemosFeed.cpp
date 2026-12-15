@@ -168,9 +168,60 @@ bool extractFeedTag(const char* start, const char* end, const char* tag,
   content += std::strlen(opening);
   const char* contentEnd = std::strstr(content, closing);
   if (!contentEnd || contentEnd > end) return false;
+  // CDATA (<title><![CDATA[texto]]></title>, usado pelo BBC): tira o envelope.
+  static const char cdataOpen[] = "<![CDATA[";
+  const size_t cdataOpenLength = sizeof(cdataOpen) - 1;
+  if (static_cast<size_t>(contentEnd - content) >= cdataOpenLength &&
+      std::strncmp(content, cdataOpen, cdataOpenLength) == 0) {
+    content += cdataOpenLength;
+    const char* cdataClose = std::strstr(content, "]]>");
+    if (cdataClose && cdataClose <= contentEnd) contentEnd = cdataClose;
+  }
   copyFeedText(content, static_cast<size_t>(contentEnd - content), destination,
                capacity);
   return true;
+}
+
+// Valor de um atributo (name="valor") no elemento que comeca em start e acaba
+// antes de end. false se nao existir ou se nao couber.
+bool extractAttribute(const char* start, const char* end, const char* name,
+                      char* destination, size_t capacity) {
+  char key[24];
+  std::snprintf(key, sizeof(key), " %s=\"", name);
+  const char* value = std::strstr(start, key);
+  if (!value || value >= end) return false;
+  value += std::strlen(key);
+  const char* close = std::strchr(value, '"');
+  if (!close || close > end) return false;
+  const size_t length = static_cast<size_t>(close - value);
+  if (length == 0 || length >= capacity) return false;
+  std::memcpy(destination, value, length);
+  destination[length] = '\0';
+  return true;
+}
+
+// URL de imagem do item: media:thumbnail, media:content (se for imagem) ou
+// enclosure (se for imagem). Ignora video e audio.
+bool extractImage(const char* start, const char* end, char* destination,
+                  size_t capacity) {
+  const char* tags[] = {"<media:thumbnail", "<media:content", "<enclosure"};
+  for (size_t t = 0; t < 3; ++t) {
+    const char* element = start;
+    while ((element = std::strstr(element, tags[t])) != nullptr && element < end) {
+      const char* elementEnd = std::strchr(element, '>');
+      if (!elementEnd || elementEnd > end) break;
+      char type[32] = {};
+      const bool hasType = extractAttribute(element, elementEnd, "type", type, sizeof(type));
+      const bool isImage = hasType && std::strncmp(type, "image/", 6) == 0;
+      // Thumbnails sao imagens por definicao; os outros tem de declarar image/.
+      const bool accepted = t == 0 ? (!hasType || isImage) : isImage;
+      if (accepted && extractAttribute(element, elementEnd, "url", destination, capacity)) {
+        return true;
+      }
+      element = elementEnd;
+    }
+  }
+  return false;
 }
 }
 // Quebra o texto por palavras em linhas de ate 39 caracteres (ecra de 240 px
@@ -233,6 +284,7 @@ size_t parseSabemosRss(const char* xml, SabemosItem* items, size_t capacity) {
                      sizeof(parsed.category));
       extractFeedTag(item, end, "dc:creator", parsed.author,
                      sizeof(parsed.author));
+      extractImage(item, end, parsed.image, sizeof(parsed.image));
       items[count++] = parsed;
     }
     item = end + std::strlen("</item>");

@@ -1,6 +1,7 @@
 #include "SubGhz.h"
 
 #include "Cc1101.h"
+#include "OokCapture.h"
 #include "RadioChannels.h"
 #include "SdBus.h"
 #include "Ui.h"
@@ -9,6 +10,7 @@
 #endif
 
 #include <M5Cardputer.h>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -87,14 +89,15 @@ constexpr int PLOT_HEIGHT = PLOT_BOTTOM - PLOT_TOP;
 constexpr int AXIS_Y = 107;
 constexpr double DB_MIN = -110.0;
 constexpr double DB_MAX = -30.0;
+constexpr float RSSI_MIN = -138.0f;
 
-enum class View : uint8_t { Spectrum, Waterfall, Tune, Channels };
+enum class View : uint8_t { Spectrum, Waterfall, Tune, Channels, Capture };
 
 View view = View::Spectrum;
-size_t preset = 0;
+size_t preset = 3;  // faixa 433 (antena de 433 MHz por defeito)
 size_t cursorBin = BINS / 2;
 size_t bandwidth = 3;
-size_t antenna = 0;  // indice em ANTENNAS: comeca na de 868 MHz
+size_t antenna = 1;  // indice em ANTENNAS: comeca na de 433 MHz
 bool radioOk = false;
 char radioError[48] = {};
 
@@ -102,6 +105,10 @@ float level[BINS];
 float peak[BINS];
 size_t sweepBin = 0;
 uint32_t sweeps = 0;
+float sweepMedian = 0;
+bool sweepMedianReady = false;
+size_t strongestBin = 0;
+bool strongestReady = false;
 
 // Cascata: um byte por ponto (dBm + 128), PLOT_HEIGHT linhas, so enquanto a
 // app esta aberta (~8 KB do heap).
@@ -114,9 +121,7 @@ double tuneMhz = 433.92;
 const double STEPS_KHZ[] = {10, 12.5, 25, 100, 1000, 10000};
 size_t stepIndex = 3;
 
-// Ouvir (so na Sintonia): o desmodulador do CC1101 sai no GDO0 e toca no
-// altifalante. Squelch: cala o chiado quando o RSSI esta perto do ruido.
-// Modos de audio: FM estreito (12,5 kHz), FM largo (25 kHz) e AM.
+// Escuta experimental dos dados digitais do GDO0; nao e audio analogico.
 enum class Listen : uint8_t { Off, Fm, FmWide, Am };
 // Filtro do audio (passa-baixo): suave corta mais chiado, cru e o bit puro.
 constexpr int FILTER_DIVISORS[] = {8, 4, 1};
@@ -145,11 +150,33 @@ size_t scanIndex = 0;
 bool scanning = false;
 // Juntar canal: passo 0 frequencia, 1 nome.
 bool inputOn = false;
+bool scanInput = false;
 int inputStep = 0;
 char inputText[24] = {};
 uint32_t inputHz = 0;
 char channelMessage[40] = {};
+char audioMessage[40] = {};
+OokCapture::Recording recording;
+double captureMhz = 433.92;
+unsigned captureSlot = 0;
+bool capturing = false;
+bool captureReceiverActive = false;
+bool captureTriggered = false;
+bool captureAwaitRelease = false;
+uint32_t captureStarted = 0;
+uint32_t captureReceiverStarted = 0;
+uint32_t captureLastDraw = 0;
+float captureThreshold = -85.0f;
+float captureRssi = -100.0f;
+char captureMessage[48] = {};
+bool testToneActive = false;
+uint32_t testToneStarted = 0;
+constexpr uint32_t TEST_TONE_MS = 350;
+constexpr int TEST_CHANNEL = 1;
+constexpr uint8_t UI_VOLUME = 72;
+void draw();
 void drawChannels();
+void drawCapture();
 void startScan();
 uint32_t lastFoxBeep = 0;
 
@@ -161,8 +188,6 @@ constexpr uint32_t RATE = 15625;  // 64 us
 constexpr size_t RING = 4096;     // potencia de 2
 constexpr size_t CHUNK = 1024;    // ~66 ms
 constexpr int CHANNEL = 0;
-// Volume ao ouvir (o da interface, Sound.cpp, e 72): mais alto na coluna.
-constexpr uint8_t UI_VOLUME = 72;
 // ~7 KB so enquanto se ouve (pedidos ao ligar, devolvidos ao desligar).
 volatile uint8_t* ring = nullptr;
 volatile uint32_t head = 0;
@@ -177,8 +202,9 @@ void IRAM_ATTR sample() {
   head = head + 1;
 }
 
-void start() {
-  if (timer) return;
+bool start() {
+  if (timer) return true;
+  if (!M5Cardputer.Speaker.isEnabled() || !M5Cardputer.Speaker.begin()) return false;
   ring = static_cast<volatile uint8_t*>(std::calloc(RING, 1));
   out = static_cast<int8_t*>(std::calloc(3 * CHUNK, 1));
   if (!ring || !out) {
@@ -186,34 +212,44 @@ void start() {
     std::free(out);
     ring = nullptr;
     out = nullptr;
-    return;
+    return false;
   }
   head = 0;
   tail = 0;
   smooth = 0;
   timer = timerBegin(3, 80, true);  // 80 MHz / 80 = 1 us por tique
+  if (!timer) {
+    std::free(const_cast<uint8_t*>(ring));
+    std::free(out);
+    ring = nullptr;
+    out = nullptr;
+    return false;
+  }
   timerAttachInterrupt(timer, &sample, false);
   timerAlarmWrite(timer, 1000000 / RATE, true);
   timerAlarmEnable(timer);
   M5Cardputer.Speaker.setVolume(listenVolume);
+  return true;
 }
 
-void stop() {
-  if (!timer) return;
+bool stop() {
+  if (!timer) return true;
   timerAlarmDisable(timer);
   timerDetachInterrupt(timer);
   timerEnd(timer);
   timer = nullptr;
-  M5Cardputer.Speaker.stop(CHANNEL);
-  M5Cardputer.Speaker.setVolume(UI_VOLUME);
+  // end() waits until the speaker task releases the queued PCM buffers.
+  M5Cardputer.Speaker.end();
   std::free(const_cast<uint8_t*>(ring));
   std::free(out);
   ring = nullptr;
   out = nullptr;
+  M5Cardputer.Speaker.setVolume(UI_VOLUME);
+  return M5Cardputer.Speaker.begin();
 }
 
-void pump(bool open) {
-  if (!timer) return;
+bool pump(bool open) {
+  if (!timer) return false;
   if (head - tail > RING - CHUNK) tail = head - CHUNK;  // atrasado: salta
   while (head - tail >= CHUNK && M5Cardputer.Speaker.isPlaying(CHANNEL) < 2) {
     int8_t* buffer = out + outIndex * CHUNK;
@@ -224,24 +260,86 @@ void pump(bool open) {
       buffer[i] = open ? static_cast<int8_t>(smooth) : 0;
     }
     tail += CHUNK;
-    M5Cardputer.Speaker.playRaw(buffer, CHUNK, RATE, false, 1, CHANNEL);
+    if (!M5Cardputer.Speaker.playRaw(buffer, CHUNK, RATE, false, 1, CHANNEL)) return false;
   }
+  return true;
 }
 }  // namespace Audio
 #endif
 
-void setListen(Listen next) {
-  listen = next;
+void radioFailure() {
+#ifdef CPOS_CC1101_HARDWARE
+  if (!Audio::stop()) std::snprintf(audioMessage, sizeof(audioMessage), "Erro: coluna nao reiniciou.");
+#endif
+  listen = Listen::Off;
+  radioOk = false;
+  std::snprintf(radioError, sizeof(radioError), "CC1101: erro RadioLib %d.",
+                Cc1101::lastError());
+}
+
+bool setListen(Listen next) {
   squelchOpen = false;
 #ifdef CPOS_CC1101_HARDWARE
-  if (next == Listen::Off) Audio::stop();
+  const bool speakerStopped = next != Listen::Off || Audio::stop();
 #endif
-  Cc1101::setDemod(next == Listen::Fm       ? Cc1101::Demod::Fm
-                   : next == Listen::FmWide ? Cc1101::Demod::FmWide
-                                            : Cc1101::Demod::Ook);
+  if (!Cc1101::setDemod(next == Listen::Fm       ? Cc1101::Demod::Fm
+                        : next == Listen::FmWide ? Cc1101::Demod::FmWide
+                                                 : Cc1101::Demod::Ook)) {
+    radioFailure();
+    return false;
+  }
 #ifdef CPOS_CC1101_HARDWARE
-  if (next != Listen::Off) Audio::start();
+  if (!speakerStopped) {
+    listen = Listen::Off;
+    std::snprintf(audioMessage, sizeof(audioMessage), "Erro: coluna nao reiniciou.");
+    return false;
+  }
+  if (next != Listen::Off && !Audio::start()) {
+    listen = Listen::Off;
+    std::snprintf(audioMessage, sizeof(audioMessage), "Erro: audio nao iniciou.");
+    if (!Cc1101::setDemod(Cc1101::Demod::Ook)) radioFailure();
+    return false;
+  }
 #endif
+  listen = next;
+  audioMessage[0] = '\0';
+  return true;
+}
+
+bool applyBandwidth() {
+  if (Cc1101::setBandwidth(bandwidth)) return true;
+  radioFailure();
+  draw();
+  return false;
+}
+
+bool retune(double mhz) {
+  if (Cc1101::tune(mhz)) return true;
+  radioFailure();
+  draw();
+  return false;
+}
+
+void testSpeaker() {
+  if (testToneActive) {
+    M5Cardputer.Speaker.stop(TEST_CHANNEL);
+    testToneActive = false;
+  }
+  if (!M5Cardputer.Speaker.isEnabled() || !M5Cardputer.Speaker.begin()) {
+    std::snprintf(audioMessage, sizeof(audioMessage), "Erro: coluna indisponivel.");
+  } else {
+    M5Cardputer.Speaker.setVolume(listenVolume);
+    if (M5Cardputer.Speaker.tone(1000, TEST_TONE_MS, TEST_CHANNEL, true)) {
+      testToneActive = true;
+      testToneStarted = millis();
+      std::snprintf(audioMessage, sizeof(audioMessage), "Teste 1000Hz Vol %u%%",
+                    static_cast<unsigned>(listenVolume * 100 / 255));
+    } else {
+      if (listen == Listen::Off) M5Cardputer.Speaker.setVolume(UI_VOLUME);
+      std::snprintf(audioMessage, sizeof(audioMessage), "Erro: teste de som falhou.");
+    }
+  }
+  draw();
 }
 float history[BINS];
 size_t historyHead = 0;
@@ -251,7 +349,15 @@ uint32_t bursts = 0;
 uint32_t lastTuneDraw = 0;
 float tuneLevel = -120.0f;
 
-const Preset& current() { return PRESETS[preset]; }
+// Zoom: janela de +-1 MHz em volta do cursor, em 120 pontos (16,7 kHz por
+// ponto) para ver canais de 12,5 e 25 kHz. Com zoom, current() e a janela.
+constexpr double ZOOM_HALF_MHZ = 1.0;
+bool zoomOn = false;
+Preset zoomPreset{"zoom", 0, 0, 0};
+size_t savedBandwidth = 3;  // largura guardada ao entrar no zoom
+constexpr size_t CURSOR_STEPS[] = {1, 5, 10, 20};
+size_t cursorStep = 0;
+const Preset& current() { return zoomOn ? zoomPreset : PRESETS[preset]; }
 
 int dbToY(double dbm) {
   double t = (dbm - DB_MIN) / (DB_MAX - DB_MIN);
@@ -270,9 +376,11 @@ uint16_t barColor(double dbm) {
 void resetSweep() {
   for (size_t i = 0; i < BINS; ++i) {
     level[i] = static_cast<float>(DB_MIN);
-    peak[i] = static_cast<float>(DB_MIN);
+    peak[i] = RSSI_MIN;
   }
   sweepBin = 0;
+  sweepMedianReady = false;
+  strongestReady = false;
   if (waterfall) std::memset(waterfall, 0, BINS * PLOT_HEIGHT);
   waterfallRow = 0;
 }
@@ -302,9 +410,33 @@ void drawColumn(size_t bin) {
 void drawCursorLine() {
   char line[48];
   const double mhz = binFrequency(current(), cursorBin);
-  std::snprintf(line, sizeof(line), "> %.3f MHz %4.0f dBm pico %4.0f    ", mhz,
-                level[cursorBin], peak[cursorBin]);
+  if (sweepMedianReady) {
+    std::snprintf(line, sizeof(line), "> %.3f MHz %4.0f P%4.0f N%4.0f dBm", mhz,
+                  level[cursorBin], peak[cursorBin], sweepMedian);
+  } else {
+    std::snprintf(line, sizeof(line), "> %.3f MHz %4.0f P%4.0f N -- dBm", mhz,
+                  level[cursorBin], peak[cursorBin]);
+  }
   text(3, CURSOR_Y, WHITE, UI_BACKGROUND, line);
+}
+
+void drawScanInfo() {
+  char line[48];
+  if (current().antenna != ANTENNAS[antenna]) {
+    std::snprintf(line, sizeof(line), "%s: use a antena de %u MHz (a)", current().name,
+                  current().antenna);
+    text(3, INFO_Y, YELLOW, UI_BACKGROUND, line);
+  } else {
+    if (strongestReady) {
+      std::snprintf(line, sizeof(line), "%s BW%uk Ant%u P%.3f %4.0f  ", current().name,
+                    Cc1101::BANDWIDTHS[bandwidth].khz, ANTENNAS[antenna],
+                    binFrequency(current(), strongestBin), peak[strongestBin]);
+    } else {
+      std::snprintf(line, sizeof(line), "%s BW%uk Ant%u P --                 ", current().name,
+                    Cc1101::BANDWIDTHS[bandwidth].khz, ANTENNAS[antenna]);
+    }
+    text(3, INFO_Y, UI_SUBTEXT, UI_BACKGROUND, line);
+  }
 }
 
 void drawAxis() {
@@ -358,7 +490,7 @@ void drawTuneValues() {
   const char* mode = foxOn                      ? "CACA"
                      : listen == Listen::Fm     ? "NFM"
                      : listen == Listen::FmWide ? "WFM"
-                     : listen == Listen::Am     ? "AM"
+                     : listen == Listen::Am     ? "OOK"
                                                 : "";
   if (foxOn) {
     std::snprintf(line, sizeof(line), "+%2.0fdB", tuneLevel - noiseFloor > 0 ? tuneLevel - noiseFloor : 0);
@@ -390,39 +522,59 @@ void drawTuneValues() {
     if (previousY >= 0) display.drawLine(static_cast<int>(i - 1) * 2, previousY, static_cast<int>(i) * 2, y, barColor(value));
     previousY = y;
   }
-  if (listen != Listen::Off) {
+  if (audioMessage[0]) {
+    std::snprintf(line, sizeof(line), "%-38.38s", audioMessage);
+  } else if (listen != Listen::Off) {
     // A ouvir: volume (- =) e filtro (m) em vez das rajadas.
     std::snprintf(line, sizeof(line), "Ruido %4.0f  Vol %3u%%  m %-6s   ", noiseFloor,
                   static_cast<unsigned>(listenVolume * 100 / 255), FILTER_NAMES[filterMode]);
   } else {
-    std::snprintf(line, sizeof(line), "Ruido %4.0f dBm  Rajadas %lu  BW%uk   ", noiseFloor,
-                  static_cast<unsigned long>(bursts), Cc1101::BANDWIDTHS[bandwidth].khz);
+    std::snprintf(line, sizeof(line), "Ruido %4.0f raj %lu Vol %u%%   ", noiseFloor,
+                  static_cast<unsigned long>(bursts), static_cast<unsigned>(listenVolume * 100 / 255));
   }
   text(3, AXIS_Y, UI_SUBTEXT, UI_BACKGROUND, line);
 }
 
 void draw() {
-  const char* footers[] = {"^v banda a antena v vista p pico",
-                           "^v banda a antena v vista p pico",
-                           fromChannels ? "^v canal <> freq g guardar s sq"
-                                        : "<> freq ^v passo o ouvir c caca",
+  char scanFooter[48];
+  std::snprintf(scanFooter, sizeof(scanFooter), "p pico h limpa f freq z zoom x%u k",
+                static_cast<unsigned>(CURSOR_STEPS[cursorStep]));
+  const char* footers[] = {scanFooter, scanFooter,
+                           fromChannels ? "^v canal o ouvir t teste -/= vol"
+                                        : "<> freq ^v passo o ouvir t som k",
                            inputOn ? "ENTER seguinte  DEL apagar"
-                                   : "ENTER ouvir a juntar d apagar s scan"};
-  const char* titles[] = {"SUB-GHZ | ESPECTRO", "SUB-GHZ | CASCATA", "SUB-GHZ | SINTONIA",
-                          "SUB-GHZ | CANAIS"};
+                                   : "ENTER ouvir a juntar d apagar s scan",
+                           "r captar s guarda l ler c slot v"};
+  const char* titles[] = {"SUB-GHZ | ESPECTRO", "SUB-GHZ | CASCATA", "SUB-GHZ | SINTONIA EXP",
+                          "SUB-GHZ | CANAIS", "SUB-GHZ | GRAVAR OOK"};
   const size_t index = static_cast<size_t>(view);
-  Ui::frame(titles[index], footers[index]);
+  Ui::frame(titles[index], !radioOk ? "ENTER tentar t som BACK sair"
+                                   : scanInput ? "ENTER centrar  DEL apagar" : footers[index]);
   if (!radioOk) {
     text(3, 24, UI_NEGATIVE, UI_BACKGROUND, radioError);
     text(3, 40, UI_TEXT, UI_BACKGROUND, "Ligue o Cap CC1101 com o aparelho");
     text(3, 50, UI_TEXT, UI_BACKGROUND, "desligado e escolha a antena da");
     text(3, 60, UI_TEXT, UI_BACKGROUND, "banda (315, 433 ou 868/915 MHz).");
     text(3, 76, UI_SUBTEXT, UI_BACKGROUND, "ENTER tenta de novo. So rececao.");
+    text(3, 96, audioMessage[0] ? UI_NEGATIVE : UI_SUBTEXT, UI_BACKGROUND,
+         audioMessage[0] ? audioMessage : "t som  -/= volume");
     return;
   }
   char line[48];
+  if (scanInput) {
+    text(3, 25, UI_TEXT, UI_BACKGROUND, "Centrar em frequencia");
+    text(3, 42, UI_SUBTEXT, UI_BACKGROUND, "MHz (ex. 439.100):");
+    std::snprintf(line, sizeof(line), "> %s_", inputText);
+    text(3, 57, YELLOW, UI_BACKGROUND, line);
+    if (channelMessage[0]) text(3, 80, UI_NEGATIVE, UI_BACKGROUND, channelMessage);
+    return;
+  }
   if (view == View::Channels) {
     drawChannels();
+    return;
+  }
+  if (view == View::Capture) {
+    drawCapture();
     return;
   }
   if (view == View::Tune) {
@@ -449,16 +601,7 @@ void draw() {
     drawTuneValues();
     return;
   }
-  if (current().antenna != ANTENNAS[antenna]) {
-    std::snprintf(line, sizeof(line), "%s: use a antena de %u MHz (a)", current().name,
-                  current().antenna);
-    text(3, INFO_Y, YELLOW, UI_BACKGROUND, line);
-  } else {
-    std::snprintf(line, sizeof(line), "%s %.1f-%.1f BW%uk Ant%u", current().name,
-                  current().startMhz, current().endMhz, Cc1101::BANDWIDTHS[bandwidth].khz,
-                  ANTENNAS[antenna]);
-    text(3, INFO_Y, UI_SUBTEXT, UI_BACKGROUND, line);
-  }
+  drawScanInfo();
   drawCursorLine();
   if (view == View::Spectrum) {
     for (size_t bin = 0; bin < BINS; ++bin) drawColumn(bin);
@@ -466,6 +609,46 @@ void draw() {
     drawWaterfall();
   }
   drawAxis();
+}
+
+void leaveZoom() {
+  if (!zoomOn) return;
+  const double frequency = binFrequency(zoomPreset, cursorBin);
+  zoomOn = false;
+  bandwidth = savedBandwidth;
+  const Preset& full = PRESETS[preset];
+  const double position = (frequency - full.startMhz) / (full.endMhz - full.startMhz);
+  const double clamped = position < 0 ? 0 : position > 1 ? 1 : position;
+  cursorBin = static_cast<size_t>(std::lround(clamped * (BINS - 1)));
+}
+
+void centerZoom(double frequency) {
+  const Cc1101::Range* range = nullptr;
+  for (const auto& candidate : Cc1101::CHIP_RANGES) {
+    if (frequency >= candidate.startMhz && frequency <= candidate.endMhz) {
+      range = &candidate;
+      break;
+    }
+  }
+  if (!range) return;
+  const double span = 2 * ZOOM_HALF_MHZ;
+  double start = frequency - span * (BINS / 2) / (BINS - 1);
+  if (start < range->startMhz) start = range->startMhz;
+  if (start + span > range->endMhz) start = range->endMhz - span;
+  if (!zoomOn) savedBandwidth = bandwidth;
+  zoomPreset = Preset{"zoom", start, start + span, antennaFor(frequency)};
+  zoomOn = true;
+  bandwidth = 0;
+  cursorBin = static_cast<size_t>(std::lround((frequency - start) * (BINS - 1) / span));
+}
+
+// O zoom usa 58 kHz e repoe a largura anterior ao regressar a faixa.
+void toggleZoom() {
+  if (zoomOn) leaveZoom();
+  else centerZoom(binFrequency(current(), cursorBin));
+  if (radioOk && !applyBandwidth()) return;
+  resetSweep();
+  draw();
 }
 
 void startRadio() {
@@ -477,17 +660,20 @@ void startRadio() {
   }
 #endif
   radioOk = Cc1101::begin(radioError, sizeof(radioError));
-  if (radioOk) Cc1101::setBandwidth(bandwidth);
+  if (radioOk) applyBandwidth();
 }
 
 void setView(View next) {
-  if (next != View::Tune && listen != Listen::Off) setListen(Listen::Off);
+  if (next != View::Tune && listen != Listen::Off && !setListen(Listen::Off)) {
+    draw();
+    return;
+  }
   if (next != View::Tune) foxOn = false;
   if (next != View::Tune) fromChannels = false;
   if (next != View::Channels) scanning = false;
   view = next;
   if (view == View::Tune) {
-    Cc1101::tune(tuneMhz);
+    if (!retune(tuneMhz)) return;
     for (auto& value : history) value = static_cast<float>(DB_MIN);
     bursts = 0;
     aboveThreshold = false;
@@ -512,17 +698,21 @@ void stepTune(int direction) {
     }
     if (!Cc1101::validFrequency(next)) return;
   }
-  tuneMhz = std::round(next * 1000.0) / 1000.0;
-  Cc1101::tune(tuneMhz);
+  if (!retune(next)) return;
+  tuneMhz = next;
   draw();
 }
 
 // Mede uma frequencia do varrimento.
 void sweepOne() {
-  Cc1101::tune(binFrequency(current(), sweepBin));
+  if (!retune(binFrequency(current(), sweepBin))) return;
   const float value = static_cast<float>(Cc1101::readRssi());
   level[sweepBin] = value;
   if (value > peak[sweepBin]) peak[sweepBin] = value;
+  if (!strongestReady || peak[sweepBin] > peak[strongestBin]) {
+    strongestBin = sweepBin;
+    strongestReady = true;
+  }
   if (waterfall) {
     double stored = value + 128.0;
     stored = stored < 1 ? 1 : stored > 255 ? 255 : stored;
@@ -537,6 +727,11 @@ void sweepOne() {
   if (++sweepBin < BINS) return;
   sweepBin = 0;
   ++sweeps;
+  float sorted[BINS];
+  std::copy(level, level + BINS, sorted);
+  std::sort(sorted, sorted + BINS);
+  sweepMedian = (sorted[BINS / 2 - 1] + sorted[BINS / 2]) / 2;
+  sweepMedianReady = true;
   if (waterfall) {
     const size_t finished = waterfallRow;
     waterfallRow = (waterfallRow + 1) % PLOT_HEIGHT;
@@ -553,6 +748,10 @@ void sweepOne() {
     (void)finished;
 #endif
   }
+#ifdef CPOS_CC1101_HARDWARE
+  drawScanInfo();
+  if (view == View::Spectrum) drawCursorLine();
+#endif
 #ifndef CPOS_CC1101_HARDWARE
   // No emulador o ecra guarda todas as operacoes de desenho: em vez de
   // desenhar ponto a ponto, redesenha a vista no fim de cada varrimento.
@@ -601,7 +800,12 @@ void loadChannels() {
   channelsFromSd = false;
   channelMessage[0] = '\0';
   if (!channels) return;
-  if (SdBus::mount(false) && SD.exists(RadioChannels::PATH)) {
+  if (!SdBus::mount(false)) {
+    channelCount = RadioChannels::defaults(channels, RadioChannels::MAX_CHANNELS);
+    setChannelMessage("Sem microSD: lista base (so leitura)");
+    return;
+  }
+  if (SD.exists(RadioChannels::PATH)) {
     File file = SD.open(RadioChannels::PATH, FILE_READ);
     if (file) {
       char line[96];
@@ -712,10 +916,11 @@ void tuneChannel(size_t index) {
   if (view != View::Tune) {
     setView(View::Tune);
   } else {
-    Cc1101::tune(tuneMhz);
+    if (!retune(tuneMhz)) return;
     noiseFloor = -100.0f;
   }
-  if (listen != Listen::Fm) setListen(Listen::Fm);
+  if (!radioOk) return;
+  if (listen != Listen::Fm && !setListen(Listen::Fm)) { draw(); return; }
   draw();
 }
 
@@ -739,7 +944,8 @@ void scanStep() {
   if (scanIndex < channelCount) {
     RadioChannels::Channel& c = channels[scanIndex];
     const double mhz = c.hz / 1e6;
-    if (Cc1101::validFrequency(mhz) && Cc1101::tune(mhz)) {
+    if (Cc1101::validFrequency(mhz)) {
+      if (!retune(mhz)) { scanning = false; return; }
       float best = -130;
       for (int i = 0; i < 3; ++i) {
         const float value = static_cast<float>(Cc1101::readRssi());
@@ -759,7 +965,124 @@ void scanStep() {
   std::snprintf(channelMessage, sizeof(channelMessage), "Mais forte: %.16s %d dBm",
                 channels[strongest].name, channels[strongest].rssi);
   channelSel = strongest;
-  Cc1101::tune(tuneMhz);
+  if (!retune(tuneMhz)) return;
+  draw();
+}
+
+void drawCapture() {
+  char line[48];
+  std::snprintf(line, sizeof(line), "Freq selecionada: %.6f MHz", captureMhz);
+  text(3, 21, UI_TEXT, UI_BACKGROUND, line);
+  std::snprintf(line, sizeof(line), "BW%uk  OOK  slot %u (c)", Cc1101::BANDWIDTHS[bandwidth].khz,
+                captureSlot);
+  text(3, 33, UI_SUBTEXT, UI_BACKGROUND, line);
+  if (recording.count) {
+    std::snprintf(line, sizeof(line), "Dados: %.6f MHz, %u pulsos",
+                  recording.frequencyHz / 1e6, static_cast<unsigned>(recording.count));
+    text(3, 49, YELLOW, UI_BACKGROUND, line);
+    text(3, 61, UI_SUBTEXT, UI_BACKGROUND, "Dados brutos; valide a origem.");
+  } else {
+    text(3, 49, UI_SUBTEXT, UI_BACKGROUND, "Sem dados em memoria.");
+    if (capturing) {
+      std::snprintf(line, sizeof(line), "RSSI %4.0f limiar %4.0f dBm", captureRssi, captureThreshold);
+      text(3, 61, UI_SUBTEXT, UI_BACKGROUND, line);
+    } else {
+      text(3, 61, UI_SUBTEXT, UI_BACKGROUND, "r inicia ou substitui a captura.");
+    }
+  }
+  text(3, 81, capturing ? YELLOW : UI_TEXT, UI_BACKGROUND,
+       capturing ? "A captar: emita; r cancela." : captureMessage);
+  text(3, 97, UI_SUBTEXT, UI_BACKGROUND, "So rececao; nao transmite.");
+}
+
+bool stopCapture() {
+  if (!capturing) return true;
+  if (captureReceiverActive && !OokCapture::stop()) {
+    std::snprintf(captureMessage, sizeof(captureMessage), "Erro ao parar RMT: %d", OokCapture::lastError());
+    return false;
+  }
+  captureReceiverActive = false;
+  capturing = false;
+  return true;
+}
+
+void startCapture() {
+#if defined(ARDUINO) && !defined(CPOS_CC1101_HARDWARE)
+  std::snprintf(captureMessage, sizeof(captureMessage), "Captura indisponivel no emulador.");
+  draw();
+  return;
+#endif
+  if (captureMhz < 430.0 || captureMhz > 440.0 || ANTENNAS[antenna] != 433) {
+    std::snprintf(captureMessage, sizeof(captureMessage), "Selecione 430-440 e antena 433.");
+    draw();
+    return;
+  }
+  if (!Cc1101::setDemod(Cc1101::Demod::Ook) || !retune(captureMhz)) {
+    if (radioOk) { radioFailure(); draw(); }
+    return;
+  }
+  captureRssi = static_cast<float>(Cc1101::readRssi());
+  captureThreshold = captureRssi + 10.0f;
+  recording.count = 0;
+  recording.frequencyHz = static_cast<uint32_t>(std::llround(captureMhz * 1e6));
+  capturing = true;
+  captureReceiverActive = false;
+  captureTriggered = false;
+  captureAwaitRelease = false;
+  captureStarted = millis();
+  captureLastDraw = captureStarted;
+  captureMessage[0] = '\0';
+  draw();
+}
+
+void captureStep() {
+  if (!capturing) return;
+  const bool timedOut = static_cast<uint32_t>(millis() - captureStarted) >= 10000;
+  captureRssi = static_cast<float>(Cc1101::readRssi());
+  if (captureAwaitRelease && captureRssi <= captureThreshold) captureAwaitRelease = false;
+  OokCapture::Result result = OokCapture::Result::Waiting;
+  if (!timedOut && !captureReceiverActive && !captureAwaitRelease && captureRssi > captureThreshold) {
+    if (!OokCapture::start()) {
+      std::snprintf(captureMessage, sizeof(captureMessage), "Erro ao iniciar RMT: %d", OokCapture::lastError());
+      capturing = false;
+      draw();
+      return;
+    }
+    captureReceiverActive = true;
+    captureTriggered = true;
+    captureReceiverStarted = millis();
+  }
+  if (captureReceiverActive) result = OokCapture::poll(recording, true);
+  if (result == OokCapture::Result::Waiting && !timedOut) {
+    if (captureReceiverActive && static_cast<uint32_t>(millis() - captureReceiverStarted) >= 200) {
+      if (!OokCapture::stop()) {
+        std::snprintf(captureMessage, sizeof(captureMessage), "Erro ao parar RMT: %d", OokCapture::lastError());
+        draw();
+        return;
+      }
+      captureReceiverActive = false;
+      captureAwaitRelease = true;
+    }
+    if (static_cast<uint32_t>(millis() - captureLastDraw) >= 300) {
+      captureLastDraw = millis();
+      drawCapture();
+    }
+    return;
+  }
+  const int error = OokCapture::lastError();
+  if (!stopCapture()) { draw(); return; }
+  if (result == OokCapture::Result::Captured) {
+    std::snprintf(captureMessage, sizeof(captureMessage), "Captado; confirme antes de guardar.");
+  } else {
+    recording.count = 0;
+    if (result == OokCapture::Result::Overflow)
+      std::snprintf(captureMessage, sizeof(captureMessage), "Sinal demasiado longo; tente de novo.");
+    else if (result == OokCapture::Result::Error)
+      std::snprintf(captureMessage, sizeof(captureMessage), "Erro de captura: %d", error);
+    else
+      std::snprintf(captureMessage, sizeof(captureMessage), "%s",
+                    captureTriggered ? "RSSI subiu; sem pulsos OOK." : "Sem disparo de sinal OOK.");
+  }
   draw();
 }
 
@@ -816,6 +1139,7 @@ void inputKey(char key) {
   if (key < 32 || key > 126 || key == '\t') return;
   if (inputStep == 0 && !((key >= '0' && key <= '9') || key == '.' || key == ',')) return;
   if (length + 1 >= (inputStep == 0 ? 12u : sizeof(RadioChannels::Channel::name))) return;
+  if (scanInput) channelMessage[0] = '\0';
   inputText[length] = key;
   inputText[length + 1] = '\0';
   draw();
@@ -846,18 +1170,32 @@ void open() {
   resetSweep();
   fromChannels = false;
   inputOn = false;
+  scanInput = false;
   scanning = false;
   deleteArmed = false;
+  audioMessage[0] = '\0';
+  recording.count = 0;
+  capturing = false;
+  captureReceiverActive = false;
+  captureSlot = 0;
+  captureMessage[0] = '\0';
   loadChannels();  // antes do radio: o microSD partilha o barramento SPI
   startRadio();
   draw();
 }
 
 void close() {
+  if (capturing) stopCapture();
+  if (testToneActive) {
+    M5Cardputer.Speaker.stop(TEST_CHANNEL);
+    testToneActive = false;
+    M5Cardputer.Speaker.setVolume(UI_VOLUME);
+  }
   if (listen != Listen::Off) setListen(Listen::Off);
   foxOn = false;
   fromChannels = false;
   inputOn = false;
+  scanInput = false;
   scanning = false;
   freeChannels();
   Cc1101::end();
@@ -870,7 +1208,18 @@ void close() {
 }
 
 void update() {
+  if (testToneActive && static_cast<uint32_t>(millis() - testToneStarted) >= TEST_TONE_MS + 250) {
+    testToneActive = false;
+    if (listen == Listen::Off) M5Cardputer.Speaker.setVolume(UI_VOLUME);
+    audioMessage[0] = '\0';
+    draw();
+  }
   if (!radioOk) return;
+  if (scanInput) return;
+  if (view == View::Capture) {
+    captureStep();
+    return;
+  }
   if (view == View::Channels) {
     scanStep();
     return;
@@ -895,7 +1244,15 @@ void update() {
     if (listen != Listen::Off) {
       squelchOpen = tuneLevel > noiseFloor + SQUELCH_DB;
 #ifdef CPOS_CC1101_HARDWARE
-      Audio::pump(squelchOpen || !squelchOn);
+      if (!Audio::pump(!testToneActive && (squelchOpen || !squelchOn))) {
+        const bool stopped = Audio::stop();
+        listen = Listen::Off;
+        std::snprintf(audioMessage, sizeof(audioMessage), "%s",
+                      stopped ? "Erro: reproducao audio falhou." : "Erro: coluna nao reiniciou.");
+        if (!Cc1101::setDemod(Cc1101::Demod::Ook)) radioFailure();
+        draw();
+        return;
+      }
 #endif
     }
     if (static_cast<uint32_t>(millis() - lastTuneDraw) >= 100) {
@@ -913,14 +1270,25 @@ void update() {
   const uint32_t start = millis();
   do {
     sweepOne();
-  } while (static_cast<uint32_t>(millis() - start) < 25);
+  } while (radioOk && static_cast<uint32_t>(millis() - start) < 25);
 #else
-  for (size_t i = 0; i < BINS; ++i) sweepOne();
+  for (size_t i = 0; i < BINS && radioOk; ++i) sweepOne();
 #endif
 }
 
 void handleDirection(Direction direction) {
   if (!radioOk) return;
+  if (scanInput) return;
+  if (view == View::Capture) {
+    if (capturing) return;
+    if (direction == Direction::Up || direction == Direction::Down) {
+      captureSlot = (captureSlot + (direction == Direction::Down ? 1 : OokCapture::SLOT_COUNT - 1)) %
+                    OokCapture::SLOT_COUNT;
+      captureMessage[0] = '\0';
+      draw();
+    }
+    return;
+  }
   if (view == View::Channels) {
     if (inputOn || channelCount == 0) return;
     deleteArmed = false;
@@ -951,8 +1319,9 @@ void handleDirection(Direction direction) {
   }
   if (direction == Direction::Left || direction == Direction::Right) {
     const size_t old = cursorBin;
-    if (direction == Direction::Left && cursorBin > 0) --cursorBin;
-    if (direction == Direction::Right && cursorBin + 1 < BINS) ++cursorBin;
+    const size_t step = CURSOR_STEPS[cursorStep];
+    if (direction == Direction::Left) cursorBin = cursorBin >= step ? cursorBin - step : 0;
+    if (direction == Direction::Right) cursorBin = cursorBin + step < BINS ? cursorBin + step : BINS - 1;
     if (view == View::Spectrum) {
       drawColumn(old);
       drawColumn(cursorBin);
@@ -963,15 +1332,64 @@ void handleDirection(Direction direction) {
     return;
   }
   // So as faixas da antena ligada.
+  if (zoomOn) {
+    leaveZoom();
+    if (!applyBandwidth()) return;
+  }
   preset = nextPreset(preset, ANTENNAS[antenna], direction == Direction::Down ? 1 : -1);
   resetSweep();
   draw();
 }
 
 void handleKey(char key) {
+  if (key == 't' && !scanInput && !inputOn && (view == View::Tune || !radioOk)) {
+    testSpeaker();
+    return;
+  }
+  if (!radioOk && (key == '-' || key == '=' || key == '+')) {
+    const int volume = listenVolume + (key == '-' ? -35 : 35);
+    listenVolume = static_cast<uint8_t>(volume < 10 ? 10 : volume > 255 ? 255 : volume);
+    std::snprintf(audioMessage, sizeof(audioMessage), "Teste som Vol %u%%",
+                  static_cast<unsigned>(listenVolume * 100 / 255));
+    draw();
+    return;
+  }
   if (!radioOk) return;
+  if (scanInput) {
+    inputKey(key);
+    return;
+  }
   if (view == View::Channels && inputOn) {
     inputKey(key);
+    return;
+  }
+  if (view == View::Capture) {
+    if (key == 'r') {
+      if (capturing) {
+        if (stopCapture()) std::snprintf(captureMessage, sizeof(captureMessage), "Captura cancelada.");
+        draw();
+      } else {
+        startCapture();
+      }
+    } else if (!capturing && key == 's') {
+      OokCapture::save(captureSlot, recording, captureMessage, sizeof(captureMessage));
+      draw();
+    } else if (!capturing && key == 'l') {
+      OokCapture::load(captureSlot, recording, captureMessage, sizeof(captureMessage));
+      draw();
+    } else if (!capturing && key == 'c') {
+      captureSlot = (captureSlot + 1) % OokCapture::SLOT_COUNT;
+      captureMessage[0] = '\0';
+      draw();
+    } else if (!capturing && key == 'v') {
+      setView(View::Spectrum);
+    }
+    return;
+  }
+  if (key == 'k' && view != View::Channels) {
+    captureMhz = view == View::Tune ? tuneMhz : binFrequency(current(), cursorBin);
+    captureMessage[0] = '\0';
+    setView(View::Capture);
     return;
   }
   if (key != 'd') deleteArmed = false;
@@ -994,21 +1412,43 @@ void handleKey(char key) {
     case 'v':
       setView(view == View::Spectrum ? View::Waterfall : view == View::Waterfall ? View::Tune : View::Spectrum);
       break;
+    case 'z':
+      if (view == View::Spectrum || view == View::Waterfall) toggleZoom();
+      break;
+    case 'f':
+      if (view == View::Spectrum || view == View::Waterfall) {
+        scanInput = true;
+        inputStep = 0;
+        inputText[0] = '\0';
+        channelMessage[0] = '\0';
+        draw();
+      }
+      break;
+    case 'x':
+      if (view == View::Spectrum || view == View::Waterfall) {
+        cursorStep = (cursorStep + 1) % (sizeof(CURSOR_STEPS) / sizeof(CURSOR_STEPS[0]));
+        draw();
+      }
+      break;
     case 'b':
       bandwidth = (bandwidth + 1) % Cc1101::BANDWIDTH_COUNT;
-      Cc1101::setBandwidth(bandwidth);
+      if (!applyBandwidth()) return;
       resetSweep();
       draw();
       break;
     case 'a':
       // Troca de antena: salta para a primeira faixa dela.
+      if (zoomOn) {
+        leaveZoom();
+        if (!applyBandwidth()) return;
+      }
       antenna = (antenna + 1) % ANTENNA_COUNT;
       if (current().antenna != ANTENNAS[antenna]) {
         preset = nextPreset(preset, ANTENNAS[antenna], 1);
       }
       if (view == View::Tune && antennaFor(tuneMhz) != ANTENNAS[antenna]) {
         tuneMhz = (PRESETS[preset].startMhz + PRESETS[preset].endMhz) / 2;
-        Cc1101::tune(tuneMhz);
+        if (!retune(tuneMhz)) return;
       }
       resetSweep();
       draw();
@@ -1020,13 +1460,15 @@ void handleKey(char key) {
     case 'c':
       // Caca a raposa (so na Sintonia); desliga o Ouvir, que usa o altifalante.
       if (view != View::Tune) setView(View::Tune);
-      if (listen != Listen::Off) setListen(Listen::Off);
+      if (!radioOk) return;
+      if (listen != Listen::Off && !setListen(Listen::Off)) { draw(); return; }
       foxOn = !foxOn;
       draw();
       break;
     case 'o':
-      // Ouvir: desligado -> FM -> AM -> desligado (so na Sintonia).
+      // Ouvir: desligado -> NFM -> WFM -> OOK -> desligado.
       if (view != View::Tune) setView(View::Tune);
+      if (!radioOk) return;
       foxOn = false;
       setListen(listen == Listen::Off      ? Listen::Fm
                 : listen == Listen::Fm     ? Listen::FmWide
@@ -1054,9 +1496,7 @@ void handleKey(char key) {
       if (view == View::Tune) draw();
       break;
     case 'p': {
-      size_t best = 0;
-      for (size_t i = 1; i < BINS; ++i) if (peak[i] > peak[best]) best = i;
-      cursorBin = best;
+      if (strongestReady) cursorBin = strongestBin;
       draw();
       break;
     }
@@ -1070,6 +1510,39 @@ void handleEnter() {
     draw();
     return;
   }
+  if (scanInput) {
+    const char* separator = std::strpbrk(inputText, ".,");
+    const bool malformed = separator &&
+        (std::strpbrk(separator + 1, ".,") || std::strlen(separator + 1) > 6);
+    const uint32_t hz = malformed ? 0 : RadioChannels::parseMhz(inputText);
+    const double mhz = hz / 1e6;
+    if (!hz || !Cc1101::validFrequency(mhz)) {
+      setChannelMessage("Frequencia invalida para CC1101.");
+      draw();
+      return;
+    }
+    size_t best = PRESET_COUNT;
+    for (size_t i = 0; i < PRESET_COUNT; ++i) {
+      const Preset& candidate = PRESETS[i];
+      if (mhz >= candidate.startMhz && mhz <= candidate.endMhz &&
+          (best == PRESET_COUNT || candidate.endMhz - candidate.startMhz <
+                                       PRESETS[best].endMhz - PRESETS[best].startMhz)) best = i;
+    }
+    if (best == PRESET_COUNT) {
+      setChannelMessage("Frequencia fora das faixas.");
+      draw();
+      return;
+    }
+    preset = best;
+    centerZoom(mhz);
+    if (!applyBandwidth()) return;
+    scanInput = false;
+    channelMessage[0] = '\0';
+    resetSweep();
+    draw();
+    return;
+  }
+  if (view == View::Capture) return;
   if (view == View::Channels) {
     if (inputOn) inputEnter();
     else tuneChannel(channelSel);
@@ -1078,12 +1551,28 @@ void handleEnter() {
   if (view == View::Tune) {
     setView(fromChannels ? View::Channels : View::Spectrum);
   } else {
-    tuneMhz = std::round(binFrequency(current(), cursorBin) * 1000.0) / 1000.0;
+    tuneMhz = binFrequency(current(), cursorBin);
     setView(View::Tune);
   }
 }
 
 bool handleBack() {
+  if (view == View::Capture) {
+    if (capturing) {
+      if (stopCapture()) std::snprintf(captureMessage, sizeof(captureMessage), "Captura cancelada.");
+      draw();
+    } else {
+      setView(View::Spectrum);
+    }
+    return true;
+  }
+  if (scanInput) {
+    const size_t length = std::strlen(inputText);
+    if (length > 0) inputText[length - 1] = '\0';
+    else { scanInput = false; channelMessage[0] = '\0'; }
+    draw();
+    return true;
+  }
   if (view == View::Channels && inputOn) {
     const size_t length = std::strlen(inputText);
     if (length > 0) {
@@ -1102,7 +1591,7 @@ bool handleBack() {
   return false;
 }
 
-bool wantsTextInput() { return view == View::Channels && inputOn; }
+bool wantsTextInput() { return scanInput || (view == View::Channels && inputOn); }
 
 uint16_t currentAntenna() { return ANTENNAS[antenna]; }
 

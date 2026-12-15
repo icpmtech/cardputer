@@ -12,8 +12,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes host.' }
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes host.' }
 
 $linkTest = Join-Path $build 'firmware_linkage_test.exe'
-$modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi') |
+$modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
+             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'linkage_test.cpp') $modules -o $linkTest
@@ -29,8 +29,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do OS sem Meshtastic.
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do OS sem Meshtastic.' }
 
 $osOnlyLinkTest = Join-Path $build 'os_only_linkage_test.exe'
-$osOnlyModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-                   'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault') |
+$osOnlyModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
+                   'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
     -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'linkage_test.cpp') $osOnlyModules -o $osOnlyLinkTest
@@ -72,6 +72,36 @@ $sensorAppsTest = Join-Path $build 'sensor_apps_test.exe'
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste das apps de sensores.' }
 & $sensorAppsTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste das apps de sensores.' }
+
+$sabemosImageTest = Join-Path $build 'sabemos_image_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $root 'CardputerOS') `
+    (Join-Path $root 'CardputerOS\SabemosFeed.cpp') (Join-Path $PSScriptRoot 'sabemos_image_test.cpp') `
+    -o $sabemosImageTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste de imagens do feed.' }
+& $sabemosImageTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste de imagens do feed.' }
+
+$pesquisaTest = Join-Path $build 'pesquisa_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $root 'CardputerOS') -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $root 'CardputerOS\Pesquisa.cpp') (Join-Path $root 'CardputerOS\SabemosFeed.cpp') `
+    (Join-Path $PSScriptRoot 'pesquisa_test.cpp') -o $pesquisaTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da pesquisa.' }
+& $pesquisaTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da pesquisa.' }
+
+$memoryTest = Join-Path $build 'memory_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'memory_test.cpp') -o $memoryTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste de memoria.' }
+& $memoryTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste de memoria.' }
+
+$feedsTest = Join-Path $build 'feeds_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'feeds_test.cpp') -o $feedsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste das fontes.' }
+& $feedsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste das fontes.' }
 
 $vaultTest = Join-Path $build 'wifi_vault_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
@@ -131,6 +161,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha no diagnostico Wi-Fi.' }
 $subGhzTest = Join-Path $build 'subghz_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'subghz_test.cpp') (Join-Path $root 'CardputerOS\Cc1101.cpp') `
+    (Join-Path $root 'CardputerOS\OokCapture.cpp') `
     (Join-Path $root 'CardputerOS\SubGhz.cpp') (Join-Path $root 'CardputerOS\RadioChannels.cpp') `
     (Join-Path $root 'CardputerOS\Ui.cpp') -o $subGhzTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar Sub-GHz.' }

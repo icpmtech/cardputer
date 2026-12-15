@@ -49,6 +49,22 @@ uma antena LoRa instalada antes de o alimentar e boas condicoes de rececao GNSS.
 Nao envia nem guarda a posicao. Ainda nao inclui mapa OSM, calculo de rotas ou
 indicacoes e nao foi testada no dispositivo fisico.
 
+Na app **Sub-GHz**, `f` no espectro ou na cascata permite introduzir uma
+frequencia em MHz e centrar uma janela de zoom. `z` alterna o zoom e `x`
+ajusta o passo do cursor; as setas deslocam-no ou mudam de faixa. A antena
+instalada tem de ser escolhida fisicamente com o aparelho desligado. Consulte
+o [capitulo do CC1101](docs/capitulos/23-sub-ghz-cc1101/README.md).
+Ao reabrir, o firmware aguarda que o CAP saia da suspensao; se o SPI nao
+responder, mostra um erro e permite tentar novamente.
+O pico e a mediana sao estimativas de RSSI, nao identificam a origem do sinal.
+Na Sintonia, `t` testa a coluna e `-`/`=` ajustam o volume; a escuta dos dados
+digitais do CC1101 e experimental e nao garante voz FM inteligivel.
+Com `k`, a frequencia do cursor abre a captura OOK experimental: `r` capta,
+`c` escolhe a posicao, `s` guarda numa posicao livre do microSD e `l` le essa
+posicao. E necessaria
+a antena de 433 MHz e uma frequencia entre 430 e 440 MHz. A captura guarda
+impulsos brutos, nao descodifica nem transmite comandos.
+
 A app experimental **Mercado** (tecla `M` no launcher) pesquisa um simbolo ou
 nome de empresa, mostra a cotacao, a variacao, o intervalo do dia e de 52
 semanas, um grafico do fecho diario do ultimo mes e, com `N`, ate seis titulos
@@ -77,6 +93,10 @@ evento atrasado pode pertencer a uma tentativa anterior. O codigo, por si so,
 nao prova a causa da falha. O ficheiro tambem pode ser lido no explorador microSD.
 
 Na app Sensores, a interface usa o ecra na horizontal. A IMU e consultada a cada 200 ms e a bateria a cada segundo, sem esperas longas no ciclo principal. Backspace volta ao menu e interrompe essas consultas da app. Nao precisa de microSD para usar Sensores.
+
+As apps individuais incluem Bateria e Ultrassom. Em Ultrassom, B alterna o bip,
+U muda a unidade, Z limpa as leituras e Backspace regressa ao menu. Sem eco,
+o ecra indica como verificar o Ranger e mostra as transicoes no pino G2.
 
 O ESP32-S3 oferece Wi-Fi 2,4 GHz e Bluetooth Low Energy (BLE). A app Sabemos usa Wi-Fi para ler o feed RSS com HTTPS; depois de uma ligacao com sucesso, a rede fica guardada no microSD cifrada com AES-256-GCM (chave na NVS do aparelho) e pode ser esquecida em Definicoes com `E`. A app Meshtastic integra o core upstream v2.7.26 para o CAP LoRa-1262 e usa BLE para configuracao com a app mobile. O firmware Meshtastic nao mantem Wi-Fi e BLE ativos ao mesmo tempo: ao iniciar Sabemos, BLE e desativado ate reiniciar. A regiao LoRa tem de ser configurada pela app Meshtastic e a antena instalada antes de alimentar o CAP. Consulte o [capitulo do Mesh Kit](docs/capitulos/16-mesh-kit/README.md) e a [app Sabemos](docs/capitulos/14-sabemos/README.md).
 

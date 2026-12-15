@@ -15,6 +15,8 @@ void handleEnter();
 bool handleBack();   // false: voltar ao menu
 void handleDirection(Direction direction);
 void update();
+// Transferencia em curso (catalogo ou descarga): nao desligar o Wi-Fi.
+bool busy();
 
 // Firmware com Meshtastic: o catalogo e as descargas (Wi-Fi + HTTPS) nao
 // cabem na memoria com a malha a correr. "Modo instalador" e um arranque

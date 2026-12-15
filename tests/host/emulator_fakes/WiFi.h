@@ -29,7 +29,12 @@ struct FakeWiFi {
     return wifiStatus;
   }
   wl_status_t status() const { return wifiStatus; }
-  void disconnect() { wifiStatus = WL_DISCONNECTED; }
+  // Endereco fixo do emulador (sem rede real): so para mostrar no ecra.
+  struct Address {
+    String toString() const { return String("192.168.4.2"); }
+  };
+  Address localIP() const { return {}; }
+  void disconnect(bool = false, bool = false) { wifiStatus = WL_DISCONNECTED; }
 };
 inline FakeWiFi WiFi;
 

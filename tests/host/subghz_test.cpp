@@ -7,7 +7,10 @@
 #include <cstring>
 
 #include "../../CardputerOS/Cc1101.h"
+#include "../../CardputerOS/Cc1101Wake.h"
+#include "../../CardputerOS/OokCapture.h"
 #include "../../CardputerOS/RadioChannels.h"
+#include "../../CardputerOS/SdBus.h"
 #include "../../CardputerOS/SubGhz.h"
 #include "SD.h"
 #include "M5Cardputer.h"
@@ -15,6 +18,15 @@
 using namespace CardputerOS;
 
 namespace {
+uint32_t wakeReadyAt;
+int wakeRead(int pin) {
+  assert(pin == BoardPins::SD_MISO);
+  assert(testPinValues[BoardPins::LORA_CS] == LOW);
+  assert(testPinValues[BoardPins::SD_CS] == HIGH);
+  assert(SPI.inTransaction);
+  return testMicrosNow >= wakeReadyAt ? LOW : HIGH;
+}
+
 bool screenHas(const char* fragment) {
   for (const auto& op : M5Cardputer.Display.ops) {
     if (op.kind == TestDisplay::DrawOp::Text && op.text.find(fragment) != std::string::npos) return true;
@@ -24,6 +36,19 @@ bool screenHas(const char* fragment) {
 }  // namespace
 
 int main() {
+  testDigitalReadHook = wakeRead;
+  testMicrosNow = 0;
+  wakeReadyAt = 150;
+  assert(Cc1101::detail::wake(SPI));
+  assert(testMicrosNow >= wakeReadyAt);
+  assert(testPinValues[BoardPins::LORA_CS] == HIGH && !SPI.inTransaction);
+  wakeReadyAt = testMicrosNow + 20000;
+  assert(!Cc1101::detail::wake(SPI));
+  assert(testPinValues[BoardPins::LORA_CS] == HIGH && !SPI.inTransaction);
+  wakeReadyAt = testMicrosNow;
+  assert(Cc1101::detail::wake(SPI));
+  testDigitalReadHook = nullptr;
+
   // Palavras FREQ2..0 com cristal de 26 MHz (valores de referencia do CC1101).
   assert(Cc1101::frequencyWord(433.92) == 0x10B071);
   assert(Cc1101::frequencyWord(315.0) == 0x0C1D8A);
@@ -85,18 +110,43 @@ int main() {
   assert((SubGhz::heatColor(-110) & 0x1F) > 0);   // fraco: azul
 
   // App com o CAP simulado: o pico de 433,92 MHz aparece.
+  const int mountsBefore = SD.beginCalls;
   SubGhz::open();
+  assert(SD.beginCalls == mountsBefore + 1);
+  assert(screenHas("N --"));
   SubGhz::update();
+  assert(!screenHas("N --"));
+  assert(screenHas("P433.9"));
+  SubGhz::handleKey('h');
+  assert(screenHas("P --"));
+  SubGhz::update();
+  assert(screenHas("P433.9"));
   SubGhz::handleKey('p');
   assert(screenHas("SUB-GHZ | ESPECTRO"));
+  // Antena de 433 por defeito: a faixa de 433 encontra o comando.
+  assert(screenHas("Ant433"));
+  assert(screenHas("> 433.9"));
+  // Antena de 868 (433 -> 315 -> 868): a app salta para a faixa de 868.
+  SubGhz::handleKey('a');
+  SubGhz::handleKey('a');
+  SubGhz::update();
+  SubGhz::handleKey('p');
   assert(screenHas("Ant868"));
   assert(screenHas("> 868.3"));  // sensor simulado a 868,35 MHz
-  // Antena de 433: a app salta para a faixa de 433 e encontra o comando.
+  // Volta a antena de 433.
   SubGhz::handleKey('a');
   SubGhz::update();
   SubGhz::handleKey('p');
   assert(screenHas("Ant433"));
   assert(screenHas("> 433.9"));
+  // Zoom (z): janela de +-1 MHz e filtro de 58 kHz; outra vez volta a faixa.
+  SubGhz::handleKey('z');
+  SubGhz::update();
+  assert(screenHas("zoom"));
+  assert(screenHas("BW58k"));
+  SubGhz::handleKey('z');
+  SubGhz::update();
+  assert(screenHas("BW325k"));
   SubGhz::handleKey('v');
   assert(screenHas("SUB-GHZ | CASCATA"));
   SubGhz::handleKey('v');
@@ -104,7 +154,21 @@ int main() {
   assert(screenHas("433.9"));
   assert(!screenHas("RSSI -120"));  // ja mediu ao abrir
   assert(screenHas("passo 100k"));
-  // Ouvir: FM -> AM -> desligado; o desmodulador do CC1101 acompanha.
+  const int tonesAtStart = M5Cardputer.Speaker.tones;
+  SubGhz::handleKey('t');
+  assert(M5Cardputer.Speaker.tones == tonesAtStart + 1);
+  assert(M5Cardputer.Speaker.lastFrequency == 1000);
+  assert(screenHas("Teste 1000Hz Vol 86%"));
+  SubGhz::handleKey('-');
+  SubGhz::handleKey('t');
+  assert(M5Cardputer.Speaker.volume == 185);
+  assert(screenHas("Teste 1000Hz Vol 72%"));
+  M5Cardputer.Speaker.toneResult = false;
+  SubGhz::handleKey('t');
+  assert(screenHas("Erro: teste de som falhou."));
+  M5Cardputer.Speaker.toneResult = true;
+  SubGhz::handleKey('=');
+  // Ouvir: NFM -> WFM -> OOK -> desligado.
   SubGhz::handleKey('o');
   assert(Cc1101::demod() == Cc1101::Demod::Fm);
   assert(screenHas("FM"));
@@ -128,9 +192,9 @@ int main() {
   assert(screenHas("WFM"));
   SubGhz::handleKey('o');
   assert(Cc1101::demod() == Cc1101::Demod::Ook);
-  assert(screenHas("AM"));
+  assert(screenHas("OOK"));
   SubGhz::handleKey('o');
-  assert(!screenHas("AM ") && !screenHas("FM "));
+  assert(!screenHas("OOK ") && !screenHas("FM "));
   // Passos LPD433: 25 e 12,5 kHz.
   SubGhz::handleDirection(Direction::Down);
   assert(screenHas("passo 25k"));
@@ -156,6 +220,62 @@ int main() {
   assert(Cc1101::demod() == Cc1101::Demod::Ook);
   SubGhz::handleKey('v');
   SubGhz::handleKey('v');
+  SubGhz::close();
+
+  // Uma configuracao de radio falhada nunca aparece como escuta ativa.
+  SubGhz::open();
+  SubGhz::handleKey('v');
+  SubGhz::handleKey('v');
+  Cc1101::simulateDemodFailure(true);
+  SubGhz::handleKey('o');
+  assert(screenHas("CC1101: erro RadioLib -16."));
+  assert(Cc1101::demod() == Cc1101::Demod::Ook);
+  Cc1101::simulateDemodFailure(false);
+  SubGhz::handleEnter();
+  SubGhz::handleKey('o');
+  assert(screenHas("NFM"));
+  SubGhz::close();
+
+  // Introducao de frequencia na cascata, passo do cursor e limites do radio.
+  SubGhz::open();
+  SubGhz::handleKey('v');
+  SubGhz::handleKey('f');
+  assert(SubGhz::wantsTextInput());
+  for (char k : std::string("439.100")) SubGhz::handleKey(k);
+  SubGhz::update();
+  assert(screenHas("> 439.100_"));
+  SubGhz::handleEnter();
+  assert(!SubGhz::wantsTextInput());
+  assert(screenHas("SUB-GHZ | CASCATA"));
+  assert(screenHas("> 439.100 MHz"));
+  assert(screenHas("BW58k"));
+  SubGhz::handleKey('x');
+  assert(screenHas("zoom x5"));
+  SubGhz::handleDirection(Direction::Right);
+  assert(screenHas("> 439.184 MHz"));
+  SubGhz::handleDirection(Direction::Left);
+  assert(screenHas("> 439.100 MHz"));
+  SubGhz::handleEnter();
+  assert(screenHas("439.100 MHz"));
+  SubGhz::handleKey('v');
+  SubGhz::handleKey('z');
+  assert(screenHas("BW325k"));
+  assert(screenHas("> 439.076 MHz"));
+
+  SubGhz::handleKey('f');
+  for (char k : std::string("439.1.1")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  assert(SubGhz::wantsTextInput());
+  assert(screenHas("Frequencia invalida"));
+  while (SubGhz::wantsTextInput()) assert(SubGhz::handleBack());
+  SubGhz::handleKey('f');
+  for (char k : std::string("928")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  assert(screenHas("> 928.000 MHz"));
+  assert(screenHas("use a antena de 868 MHz"));
+  SubGhz::handleDirection(Direction::Down);
+  assert(screenHas("Ant433"));
+  assert(screenHas("BW325k"));
   SubGhz::close();
 
   // Canais: texto, frequencias e lista base.
@@ -189,6 +309,7 @@ int main() {
   // Vista Canais: cria /radio/canais.tsv, varre, ouve canal a canal, junta e apaga.
   SD.present = true;
   if (!SD.files.count("/")) SD.add("/", true);
+  testMillis += SdBus::SD_RETRY_BACKOFF_MS;
   SubGhz::open();
   SubGhz::handleKey('l');
   assert(screenHas("SUB-GHZ | CANAIS"));
@@ -255,12 +376,91 @@ int main() {
   assert(screenHas("41/41 uso livre"));
   assert(!SubGhz::handleBack());  // na lista: BACKSPACE sai da app
   SubGhz::close();
+
+  // Captura OOK bruta: rejeita ruido abaixo do limiar e preserva os niveis.
+  const uint16_t pulses[] = {0x8000 | 310, 620, 0x8000 | 600, 300,
+                             0x8000 | 320, 610, 0x8000 | 580, 320};
+  OokCapture::Recording captured{};
+  captured.frequencyHz = 433920000;
+  assert(OokCapture::start());
+  OokCapture::simulate(pulses, 8);
+  assert(OokCapture::poll(captured, false) == OokCapture::Result::Waiting);
+  assert(OokCapture::poll(captured, true) == OokCapture::Result::Waiting);
+  OokCapture::simulate(pulses, 8);
+  assert(OokCapture::poll(captured, true) == OokCapture::Result::Captured);
+  assert(OokCapture::stop());
+  assert(captured.count == 8 && std::memcmp(captured.pulses, pulses, sizeof(pulses)) == 0);
+  char captureStatus[64];
+  assert(OokCapture::save(0, captured, captureStatus, sizeof(captureStatus)));
+  assert(SD.exists("/radio/ook0.bin"));
+  const std::string original = SD.files["/radio/ook0.bin"]->content;
+  assert(!OokCapture::save(0, captured, captureStatus, sizeof(captureStatus)));
+  assert(SD.files["/radio/ook0.bin"]->content == original);
+  OokCapture::Recording restored{};
+  assert(OokCapture::load(0, restored, captureStatus, sizeof(captureStatus)));
+  assert(restored.frequencyHz == captured.frequencyHz && restored.count == captured.count &&
+         std::memcmp(restored.pulses, pulses, sizeof(pulses)) == 0);
+  SD.files["/radio/ook0.bin"]->content[12] ^= 1;
+  assert(!OokCapture::load(0, restored, captureStatus, sizeof(captureStatus)));
+  assert(restored.frequencyHz == captured.frequencyHz && restored.count == captured.count);
+  SD.files["/radio/ook0.bin"]->content = original;
+  assert(!OokCapture::load(1, restored, captureStatus, sizeof(captureStatus)));
+  OokCapture::Recording longest{};
+  longest.frequencyHz = captured.frequencyHz;
+  longest.count = OokCapture::MAX_PULSES;
+  for (size_t i = 0; i < longest.count; ++i)
+    longest.pulses[i] = static_cast<uint16_t>((i % 2 ? 0 : 0x8000) | 300);
+  assert(OokCapture::save(2, longest, captureStatus, sizeof(captureStatus)));
+  assert(OokCapture::load(2, restored, captureStatus, sizeof(captureStatus)));
+  assert(restored.count == OokCapture::MAX_PULSES);
+  SD.writeLimit = 5;
+  assert(!OokCapture::save(3, captured, captureStatus, sizeof(captureStatus)));
+  assert(!SD.exists("/radio/ook3.bin"));
+  SD.writeLimit = static_cast<size_t>(-1);
+  SD.failRootOpen = true;
+  assert(!OokCapture::load(0, restored, captureStatus, sizeof(captureStatus)));
+  assert(std::strstr(captureStatus, "raiz do microSD"));
+  SD.failRootOpen = false;
+
+  // A pagina nao sai nem muda de modo enquanto a captura estiver armada.
+  SubGhz::open();
+  SubGhz::handleKey('f');
+  for (char k : std::string("433.920")) SubGhz::handleKey(k);
+  SubGhz::handleEnter();
+  SubGhz::handleKey('k');
+  assert(screenHas("SUB-GHZ | GRAVAR OOK"));
+  assert(screenHas("Freq selecionada: 433.920000 MHz"));
+  SubGhz::handleKey('r');
+  assert(screenHas("A captar: emita; r cancela."));
+  SubGhz::update();
+  assert(OokCapture::start());  // o recetor RMT ainda nao arrancou sem disparo
+  assert(OokCapture::stop());
+  SubGhz::handleEnter();
+  assert(screenHas("SUB-GHZ | GRAVAR OOK"));
+  testMillis += 10001;
+  SubGhz::update();
+  assert(screenHas("Sem disparo de sinal OOK."));
+  SubGhz::handleKey('l');
+  assert(screenHas("Dados: 433.920000 MHz, 8 pulsos"));
+  SubGhz::handleKey('c');
+  assert(screenHas("slot 1 (c)"));
+  SubGhz::handleKey('s');
+  assert(screenHas("Guardado: ook1.bin"));
+  SubGhz::close();
+
   SD.present = false;
+  assert(!OokCapture::save(2, captured, captureStatus, sizeof(captureStatus)));
+  assert(std::strstr(captureStatus, "Sem microSD"));
 
   // Sem CAP: explica e nao rebenta.
   Cc1101::simulateMissing(true);
   SubGhz::open();
   assert(screenHas("CAP CC1101 nao responde."));
+  assert(screenHas("ENTER tentar t som BACK sair"));
+  M5Cardputer.Speaker.enabled = false;
+  SubGhz::handleKey('t');
+  assert(screenHas("Erro: coluna indisponivel."));
+  M5Cardputer.Speaker.enabled = true;
   SubGhz::update();
   SubGhz::handleKey('v');
   SubGhz::close();

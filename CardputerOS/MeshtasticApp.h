@@ -153,6 +153,8 @@ bool sendText(const char* text, uint8_t channel, uint32_t to, char* error,
               size_t errorCapacity);
 bool sendBroadcast(const char* text, char* error, size_t errorCapacity);
 bool prepareForWifi(char* error, size_t errorCapacity);
+// Meshtastic tem o Wi-Fi ligado (configuracao): as apps nao o desligam.
+bool wifiOwnedByMesh();
 
 size_t regionCount();
 bool getRegion(size_t index, RegionOption& region);
@@ -216,6 +218,7 @@ inline bool sendText(const char*, uint8_t, uint32_t, char*, size_t) {
 }
 inline bool sendBroadcast(const char*, char*, size_t) { return false; }
 inline bool prepareForWifi(char*, size_t) { return true; }
+inline bool wifiOwnedByMesh() { return false; }
 inline size_t regionCount() { return 0; }
 inline bool getRegion(size_t, RegionOption&) { return false; }
 inline bool getSettings(Settings&) { return false; }

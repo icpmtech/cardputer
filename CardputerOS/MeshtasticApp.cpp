@@ -459,6 +459,8 @@ bool prepareForWifi(char* error, size_t errorCapacity) {
   return true;
 }
 
+bool wifiOwnedByMesh() { return config.network.wifi_enabled; }
+
 // --- Definicoes -----------------------------------------------------------
 
 namespace {

@@ -17,10 +17,10 @@ $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $build = Join-Path $root '.pio\host-tests'
 New-Item -ItemType Directory -Force -Path $build | Out-Null
 
-$modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault', 'Market',
+$modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
+             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'Market',
              'FirmwareInstall', 'CsiSignal', 'CsiPlaces', 'WifiCsi', 'WifiDiagnostics', 'Gps',
-             'Cc1101', 'SubGhz', 'RadioChannels', 'FirmwareImage', 'AppCatalog', 'AppStore', 'TempoIpma', 'Tempo') |
+             'Cc1101', 'OokCapture', 'SubGhz', 'RadioChannels', 'FirmwareImage', 'AppCatalog', 'AppStore', 'TempoIpma', 'Tempo') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 $marketModules = @('MarketApi', 'MarketJson', 'MarketParser', 'MarketFormat', 'MarketCache', 'MarketAlerts') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
@@ -29,9 +29,9 @@ $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlu
 
 if ($Variant -eq 'mesh') {
     $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_mesh.exe' }
-    $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos',
-                     'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'Sound', 'WifiVault', 'MeshUi',
-                     'WifiDiagnostics', 'Market', 'Cc1101', 'SubGhz', 'RadioChannels',
+    $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
+                     'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi',
+                     'WifiDiagnostics', 'Market', 'Cc1101', 'OokCapture', 'SubGhz', 'RadioChannels',
                      'FirmwareInstall', 'FirmwareImage', 'AppCatalog', 'AppStore',
                      'CsiSignal', 'CsiPlaces', 'WifiCsi', 'Gps', 'TempoIpma', 'Tempo') |
         ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }

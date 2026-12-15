@@ -3,9 +3,11 @@
 #include "Ui.h"
 #include "Storage.h"
 #include "Sensors.h"
+#include "MemoryManager.h"
 #include "SensorApps.h"
 #include "KeyboardTest.h"
 #include "Sabemos.h"
+#include "Pesquisa.h"
 #ifndef CARDPUTER_OS_NO_MESH
 #include "MeshUi.h"
 #include "MeshtasticApp.h"
@@ -105,6 +107,8 @@ void handleEnter() {
     } else if (screen == Screen::KeyboardTest) {
       KeyboardTest::clearKeyboardText();
       KeyboardTest::drawKeyboardTest();
+    } else if (screen == Screen::Search) {
+      Pesquisa::openPesquisa();
     } else if (screen == Screen::Sabemos) {
       Sabemos::openSabemos();
 #ifndef CARDPUTER_OS_NO_MESH
@@ -219,6 +223,8 @@ void handleBack() {
   if (SensorApps::owns(screen)) {
     SensorApps::close();
     showMenu();
+  } else if (screen == Screen::Search) {
+    if (!Pesquisa::handleBack()) showMenu();
   } else if (screen == Screen::Sabemos) {
     Sabemos::handleSabemosBack();
 #ifndef CARDPUTER_OS_NO_MESH
@@ -273,6 +279,8 @@ void handleDirection(Direction direction) {
     Storage::handleDirection(direction);
   } else if (screen == Screen::Settings) {
     Settings::handleDirection(direction);
+  } else if (screen == Screen::Search) {
+    Pesquisa::handleDirection(direction);
   } else if (screen == Screen::Sabemos) {
     Sabemos::handleDirection(direction);
 #ifndef CARDPUTER_OS_NO_MESH
@@ -308,6 +316,15 @@ bool arrowKey(char key, Direction& direction, uint8_t& bit) {
   }
 }
 
+// Alguma app esta a transferir por Wi-Fi (nao desligar o Wi-Fi agora).
+bool wifiAppBusy() {
+  bool busy = Sabemos::busy();
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  busy = busy || AppStore::busy();
+#endif
+  return busy;
+}
+
 void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   static uint8_t heldArrows = 0;
   if (screen == Screen::KeyboardTest) {
@@ -324,6 +341,7 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   textInput = screen == Screen::Market && Market::wantsTextInput();
 #endif
+  textInput = textInput || screen == Screen::Search;
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   textInput = textInput || (screen == Screen::WifiCsi && WifiCsi::wantsTextInput());
 #endif
@@ -352,7 +370,9 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   }
   heldArrows &= present;
 
-  if (screen == Screen::Sabemos) {
+  if (screen == Screen::Search) {
+    Pesquisa::processPesquisaKeys(filtered);
+  } else if (screen == Screen::Sabemos) {
     Sabemos::processSabemosKeys(filtered);
 #ifndef CARDPUTER_OS_NO_MESH
   } else if (screen == Screen::Meshtastic) {
@@ -427,6 +447,10 @@ void setup() {
       CardputerOS::Tempo::open();
     } else
 #endif
+    if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::Sabemos) {
+      CardputerOS::setScreen(CardputerOS::Screen::Sabemos);
+      CardputerOS::Sabemos::openSabemos();
+    } else
     CardputerOS::AppStore::open();
   } else
 #endif
@@ -460,6 +484,7 @@ void loop() {
   Sensors::updateSensors();
   SensorApps::background();
   SensorApps::update();
+  MemoryManager::update(currentScreen(), millis(), wifiAppBusy());
   CPOS_STAGE(13);
   Sabemos::updateSabemos();
   CPOS_STAGE(14);
@@ -472,6 +497,7 @@ void loop() {
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
   if (currentScreen() == Screen::Market) Market::update();
 #endif
+  if (currentScreen() == Screen::Search) Pesquisa::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz) SubGhz::update();
 #endif

@@ -4,12 +4,24 @@
 #include "Ui.h"
 #include "DebugLog.h"
 #include "WifiVault.h"
+#include "FeedList.h"
+#include "Pesquisa.h"
+#ifdef ARDUINO
+#include <SD.h>
+#include "SdBus.h"
+#endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 #include "Settings.h"
 #include "WifiDiagnostics.h"
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
 #include "MeshtasticApp.h"
+#endif
+#if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+// Com Meshtastic nao ha memoria para Wi-Fi + HTTPS: o Sabemos pede para
+// reiniciar sem a malha (modo instalador) e volta ao normal ao sair.
+#include "AppStore.h"
+#define CPOS_SABEMOS_NEEDS_RESTART 1
 #endif
 #include <cstdio>
 #include <cstring>
@@ -24,6 +36,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <time.h>
+#include "MarketApi.h"
 #endif
 
 namespace CardputerOS {
@@ -38,7 +51,7 @@ constexpr uint32_t WIFI_CONNECT_TIMEOUT_MS = 20000;
 constexpr uint32_t TIME_SYNC_TIMEOUT_MS = 20000;
 enum class SabemosPhase {
   Idle, EnterSsid, EnterPassword, Connecting, SyncingTime, Fetching,
-  List, Article, Error
+  List, Article, Error, Feeds, FeedName, FeedUrl, Image
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   , Scanning, Networks, WifiReady
 #endif
@@ -66,6 +79,7 @@ WifiNetwork wifiNetworks[MAX_WIFI_NETWORKS] = {};
 size_t wifiNetworkCount = 0;
 size_t selectedWifiNetwork = 0;
 bool wifiSettingsOnly = false;
+bool wifiReturnToSearch = false;  // aberto pela app Pesquisa: volta a Pesquisa
 bool showWifiPassword = false;
 bool wifiSsidFromScan = false;
 char wifiLogMessage[48] = {};
@@ -83,10 +97,263 @@ portMUX_TYPE sabemosFetchMux = portMUX_INITIALIZER_UNLOCKED;
 bool sabemosFetchFinished = false;
 bool sabemosFetchSucceeded = false;
 char sabemosFetchError[72] = {};
+// Imagem da noticia (ecra Imagem): ver sabemosImageTask.
+constexpr size_t SABEMOS_IMAGE_LIMIT = 40960;
+portMUX_TYPE sabemosImageMux = portMUX_INITIALIZER_UNLOCKED;
+bool sabemosImageFinished = false;
+uint8_t* sabemosImageData = nullptr;  // dona: a app (libertada ao sair)
+size_t sabemosImageSize = 0;
+char sabemosImageError[48] = {};
+bool sabemosImageShown = false;  // o ecra Imagem ja foi desenhado com o resultado
 #endif
 }
 void startSabemosConnection();
 void drawSabemos();
+#ifdef ARDUINO
+void freeSabemosImage();
+#endif
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+bool confirmRestart = false;
+
+// Pergunta antes de reiniciar sem Meshtastic (no aparelho reinicia).
+void drawSabemosConfirm() {
+  frame("SABEMOS | REINICIAR", "Y: reiniciar   N: voltar");
+  auto& display = M5Cardputer.Display;
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 30);
+  display.print("Wi-Fi e HTTPS precisam de memoria.");
+  display.setCursor(3, 48);
+  display.print("Reinicia sem Meshtastic.");
+  display.setCursor(3, 66);
+  display.print("Ao sair, o Meshtastic volta.");
+}
+#endif
+
+// --- Fontes de noticias (vista Feeds) ---
+char feedInput[FeedList::URL_CAPACITY] = {};
+size_t feedInputLength = 0;
+char feedNameDraft[FeedList::NAME_CAPACITY] = {};
+size_t feedSel = 0;
+char feedMessage[48] = {};
+bool feedsLoaded = false;
+
+void setFeedMessage(const char* message) {
+  std::snprintf(feedMessage, sizeof(feedMessage), "%s", message);
+}
+
+#ifdef ARDUINO
+// Le as linhas do ficheiro; linhas maiores que o buffer sao ignoradas.
+// Devolve true se a lista ja tiver a marca das predefinidas (SEED_MARKER).
+bool readFeedLines(File& file) {
+  char line[FeedList::NAME_CAPACITY + FeedList::URL_CAPACITY + 4];
+  size_t length = 0;
+  bool tooLong = false;
+  bool seeded = false;
+  auto takeLine = [&]() {
+    line[length] = '\0';
+    if (std::strcmp(line, FeedList::SEED_MARKER) == 0) seeded = true;
+    FeedList::Feed feed;
+    if (!tooLong && FeedList::feedCount < FeedList::MAX_FEEDS &&
+        FeedList::parseLine(line, feed)) {
+      FeedList::feeds[FeedList::feedCount++] = feed;
+    }
+    length = 0;
+    tooLong = false;
+  };
+  while (file.available()) {
+    const char c = static_cast<char>(file.read());
+    if (c == '\n') {
+      takeLine();
+    } else if (length + 1 < sizeof(line)) {
+      line[length++] = c;
+    } else {
+      tooLong = true;
+    }
+  }
+  if (length || tooLong) takeLine();
+  return seeded;
+}
+#endif
+
+bool saveFeeds();
+
+void loadFeeds() {
+  if (feedsLoaded) return;
+  feedsLoaded = true;
+  FeedList::feedCount = 0;
+  bool seeded = false;
+#ifdef ARDUINO
+  if (SdBus::mount(false) && SD.exists(FeedList::PATH)) {
+    File file = SD.open(FeedList::PATH, FILE_READ);
+    if (file) {
+      seeded = readFeedLines(file);
+      file.close();
+    }
+  }
+#endif
+  FeedList::ensureDefaults();
+  if (!seeded) {
+    // Lista nova ou de versao antiga: acrescenta Mercado e Noticias e grava.
+    FeedList::addBuiltins();
+    saveFeeds();
+  }
+}
+
+bool saveFeeds() {
+#ifdef ARDUINO
+  if (!SdBus::mount(true)) {
+    setFeedMessage("Sem microSD: nao guardado.");
+    return false;
+  }
+  if (!SD.exists(FeedList::DIR)) SD.mkdir(FeedList::DIR);
+  if (SD.exists(FeedList::PATH)) SD.remove(FeedList::PATH);
+  File file = SD.open(FeedList::PATH, FILE_WRITE);
+  if (!file) {
+    setFeedMessage("Erro a escrever no microSD.");
+    return false;
+  }
+  file.print("# Fontes da app Sabemos. A primeira e a ativa.\n");
+  file.print(FeedList::SEED_MARKER);
+  file.print("\n");
+  for (size_t i = 0; i < FeedList::feedCount; ++i) {
+    char line[FeedList::NAME_CAPACITY + FeedList::URL_CAPACITY + 4];
+    if (FeedList::formatLine(FeedList::feeds[i], line, sizeof(line))) file.print(line);
+  }
+  file.close();
+#endif
+  return true;
+}
+
+void drawSabemosFeeds() {
+  frame("SABEMOS | FEEDS", "ENTER ativar  A novo  D apagar");
+  auto& display = M5Cardputer.Display;
+  const size_t first = feedSel >= 5 ? feedSel - 4 : 0;
+  for (size_t i = first; i < FeedList::feedCount && i < first + 5; ++i) {
+    char line[36];
+    std::snprintf(line, sizeof(line), "%s%.30s", i == 0 ? "* " : "  ",
+                  FeedList::feeds[i].name);
+    display.setTextColor(i == feedSel ? UI_ACCENT : UI_TEXT, UI_BACKGROUND);
+    display.setCursor(3, 24 + static_cast<int>(i - first) * 14);
+    display.print(line);
+  }
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 96);
+  if (feedSel < FeedList::feedCount) {
+    char url[40];
+    std::snprintf(url, sizeof(url), "%.38s", FeedList::feeds[feedSel].url);
+    display.print(url);
+  }
+  display.setCursor(3, 112);
+  display.print(feedMessage[0] ? feedMessage : "* = fonte ativa");
+}
+
+void drawSabemosFeedInput() {
+  const bool nameStep = sabemosPhase == SabemosPhase::FeedName;
+  frame(nameStep ? "SABEMOS | NOME" : "SABEMOS | ENDERECO",
+        "ENTER seguinte  Backspace apagar");
+  auto& display = M5Cardputer.Display;
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 26);
+  display.print(nameStep ? "Nome da fonte:" : "Endereco (http://...):");
+  const size_t visible = 36;
+  const char* shown = feedInputLength > visible
+                          ? feedInput + feedInputLength - visible
+                          : feedInput;
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
+  display.setCursor(3, 50);
+  display.print(shown);
+  if (feedMessage[0]) {
+    display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+    display.setCursor(3, 96);
+    display.print(feedMessage);
+  }
+}
+
+void openFeeds() {
+  loadFeeds();
+  feedMessage[0] = '\0';
+  sabemosPhase = SabemosPhase::Feeds;
+  drawSabemos();
+}
+
+void leaveFeeds() {
+  feedMessage[0] = '\0';
+  sabemosPhase = SabemosPhase::List;
+  drawSabemos();
+}
+
+void moveFeedSel(int delta) {
+  if (!FeedList::feedCount) return;
+  int next = static_cast<int>(feedSel) + delta;
+  if (next < 0) next = 0;
+  if (next >= static_cast<int>(FeedList::feedCount)) {
+    next = static_cast<int>(FeedList::feedCount) - 1;
+  }
+  feedSel = static_cast<size_t>(next);
+  drawSabemos();
+}
+
+void startFeedInput() {
+  feedInput[0] = '\0';
+  feedInputLength = 0;
+  feedMessage[0] = '\0';
+  sabemosPhase = SabemosPhase::FeedName;
+  drawSabemos();
+}
+
+void appendFeedInput(char character) {
+  const size_t limit = sabemosPhase == SabemosPhase::FeedName
+                           ? FeedList::NAME_CAPACITY - 1
+                           : FeedList::URL_CAPACITY - 1;
+  if (character < 32 || character > 126 || feedInputLength >= limit) return;
+  feedInput[feedInputLength++] = character;
+  feedInput[feedInputLength] = '\0';
+}
+
+void confirmFeedInput() {
+  feedMessage[0] = '\0';
+  if (sabemosPhase == SabemosPhase::FeedName) {
+    if (!FeedList::validName(feedInput)) {
+      setFeedMessage("Nome vazio ou invalido.");
+    } else {
+      std::snprintf(feedNameDraft, sizeof(feedNameDraft), "%s", feedInput);
+      std::snprintf(feedInput, sizeof(feedInput), "http://");
+      feedInputLength = 7;
+      sabemosPhase = SabemosPhase::FeedUrl;
+    }
+  } else if (!FeedList::validUrl(feedInput)) {
+    setFeedMessage("Endereco invalido ou HTTPS sem certificado.");
+  } else if (!FeedList::add(feedNameDraft, feedInput)) {
+    setFeedMessage("Lista cheia ou fonte repetida.");
+  } else {
+    feedSel = FeedList::feedCount - 1;
+    sabemosPhase = SabemosPhase::Feeds;
+    if (saveFeeds()) setFeedMessage("Fonte adicionada.");
+  }
+  drawSabemos();
+}
+
+void deleteFeed() {
+  if (!FeedList::removeAt(feedSel)) {
+    setFeedMessage("Tem de haver uma fonte.");
+  } else {
+    if (feedSel >= FeedList::feedCount) feedSel = FeedList::feedCount - 1;
+    if (saveFeeds()) setFeedMessage("Fonte apagada.");
+  }
+  drawSabemos();
+}
+
+// Sair do Sabemos em modo instalador reinicia com Meshtastic (como o Tempo).
+void leaveSabemosToMenu() {
+#ifdef ARDUINO
+  freeSabemosImage();
+#endif
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+  confirmRestart = false;
+  AppStore::leaveInstallerMode();
+#endif
+  showMenu();
+}
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void startWifiScan();
 
@@ -95,10 +362,16 @@ void returnFromWifi() {
   if (wifiSettingsOnly) {
     wifiSettingsOnly = false;
     if (sabemosPhase != SabemosPhase::Fetching) sabemosPhase = SabemosPhase::Idle;
+    if (wifiReturnToSearch) {
+      wifiReturnToSearch = false;
+      setScreen(Screen::Search);
+      Pesquisa::resume();
+      return;
+    }
     setScreen(Screen::Settings);
     Settings::drawSettings();
   } else {
-    showMenu();
+    leaveSabemosToMenu();
   }
 }
 #endif
@@ -181,7 +454,16 @@ void drawWifiNetworks() {
 #endif
 
 void drawSabemosList() {
-  frame("SABEMOS | NOTICIAS", "setas ENTER R atualizar C Wi-Fi");
+  // Cabecalho com o nome da fonte ativa em maiusculas (SABEMOS, MERCADO, NOTICIAS).
+  char title[40];
+  const char* name = FeedList::active().name;
+  size_t length = 0;
+  for (; name[length] && length < 20; ++length) {
+    const char c = name[length];
+    title[length] = (c >= 'a' && c <= 'z') ? static_cast<char>(c - 'a' + 'A') : c;
+  }
+  std::snprintf(title + length, sizeof(title) - length, " | NOTICIAS");
+  frame(title, "ENTER ler R atu. F feeds C Wi-Fi");
   auto& display = M5Cardputer.Display;
   if (!sabemosItemCount) {
     display.setCursor(3, 34);
@@ -201,7 +483,9 @@ void drawSabemosList() {
 }
 
 void drawSabemosArticle() {
-  frame("SABEMOS | NOTICIA", "setas rolar C Wi-Fi BACK voltar");
+  frame("SABEMOS | NOTICIA",
+        sabemosItems[selectedSabemosItem].image[0] ? "I imagem setas rolar BACK voltar"
+                                                   : "setas rolar C Wi-Fi BACK voltar");
   if (selectedSabemosItem >= sabemosItemCount) return;
   auto& display = M5Cardputer.Display;
   char titleLines[4][40] = {};
@@ -246,7 +530,47 @@ void drawSabemosArticle() {
   }
 }
 
+// Ecra Imagem: a miniatura da noticia, a largura toda, abaixo do cabecalho.
+void drawSabemosImage() {
+  frame("SABEMOS | IMAGEM", "BACKSPACE voltar");
+  auto& display = M5Cardputer.Display;
+#ifdef ARDUINO
+  if (!sabemosImageFinished) {
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+    display.setCursor(3, 40);
+    display.print("A carregar imagem...");
+    return;
+  }
+  if (!sabemosImageData) {
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+    display.setCursor(3, 40);
+    display.print(sabemosImageError[0] ? sabemosImageError : "Sem imagem.");
+    return;
+  }
+  const bool png = sabemosImageSize >= 8 && sabemosImageData[0] == 0x89 &&
+                   sabemosImageData[1] == 'P';
+  const bool ok = png
+      ? display.drawPng(sabemosImageData, sabemosImageSize, 0, 20, 240, 96, 0, 0, 0.0f, 0.0f)
+      : display.drawJpg(sabemosImageData, sabemosImageSize, 0, 20, 240, 96, 0, 0, 0.0f, 0.0f);
+  if (!ok) {
+    display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+    display.setCursor(3, 40);
+    display.print("Imagem ilegivel (JPG ou PNG).");
+  }
+#else
+  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
+  display.setCursor(3, 40);
+  display.print("Imagens so no Cardputer.");
+#endif
+}
+
 void drawSabemos() {
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+  if (confirmRestart) {
+    drawSabemosConfirm();
+    return;
+  }
+#endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   if (sabemosPhase == SabemosPhase::Networks) {
     drawWifiNetworks();
@@ -266,10 +590,17 @@ void drawSabemos() {
   if (sabemosPhase == SabemosPhase::EnterSsid ||
       sabemosPhase == SabemosPhase::EnterPassword) {
     drawSabemosSetup();
+  } else if (sabemosPhase == SabemosPhase::Feeds) {
+    drawSabemosFeeds();
+  } else if (sabemosPhase == SabemosPhase::FeedName ||
+             sabemosPhase == SabemosPhase::FeedUrl) {
+    drawSabemosFeedInput();
   } else if (sabemosPhase == SabemosPhase::List) {
     drawSabemosList();
   } else if (sabemosPhase == SabemosPhase::Article) {
     drawSabemosArticle();
+  } else if (sabemosPhase == SabemosPhase::Image) {
+    drawSabemosImage();
   } else if (sabemosPhase == SabemosPhase::Error) {
     frame("SABEMOS | ERRO", "R: tentar  C: Wi-Fi  Backspace: menu");
     char errorLines[2][40] = {};
@@ -308,6 +639,29 @@ void drawSabemos() {
 // entre CAs (Google Trust Services, Let's Encrypt, GlobalSign); com uma so
 // raiz fixa, a troca de cadeia partia o HTTPS (X509 verification failed).
 // Raizes copiadas do pacote certifi (Mozilla).
+// Raiz "GlobalSign Root CA - R3": valida feeds.bbci.co.uk e ichef.bbci.co.uk
+// (feed de noticias e imagens das miniaturas). Exportada do repositorio de
+// certificados do Windows e verificada com openssl (cadeia OK).
+const char GLOBALSIGN_R3_ROOT_CA[] = R"PEM(-----BEGIN CERTIFICATE-----
+MIIDXzCCAkegAwIBAgILBAAAAAABIVhTCKIwDQYJKoZIhvcNAQELBQAwTDEgMB4GA1UECxMXR2xv
+YmFsU2lnbiBSb290IENBIC0gUjMxEzARBgNVBAoTCkdsb2JhbFNpZ24xEzARBgNVBAMTCkdsb2Jh
+bFNpZ24wHhcNMDkwMzE4MTAwMDAwWhcNMjkwMzE4MTAwMDAwWjBMMSAwHgYDVQQLExdHbG9iYWxT
+aWduIFJvb3QgQ0EgLSBSMzETMBEGA1UEChMKR2xvYmFsU2lnbjETMBEGA1UEAxMKR2xvYmFsU2ln
+bjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAMwldpB5BngiFvXAg7aEyiie/QV2EcWt
+iHL8RgJDx7KKnQRfJMsuS+FggkbhUqsMgUdwbN1k0ev1LKMPgj0MK66X17YUhhB5uzsTgHeMCOFJ
+0mpiLx9e+pZo34knlTifBtc+ycsmWQ1z3rDI6SYOgxXG71uL0gRgykmmKPZpO/bLyCiR5Z2KYVc3
+rHQU3HTgOu5yLy6c+9C7v/U9AOEGM+iCK65TpjoWc4zdQQ4gOsC0p6Hpsk+QLjJg6VfLuQSSaGjl
+OCZgdbKfd/+RFO+uIEn8rUAVSNECMWEZXriX7613t2Saer9fwRPvm2L7DWzgVGkWqQPabumDk3F2
+xmmFghcCAwEAAaNCMEAwDgYDVR0PAQH/BAQDAgEGMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0OBBYE
+FI/wS3+oLkUkrk1Q+mOai97i3Ru8MA0GCSqGSIb3DQEBCwUAA4IBAQBLQNvAUKr+yAzv95ZURUm7
+lgAJQayzE4aGKAczymvmdLm6AC2upArT9fHxD4q/c2dKg8dEe3jgr25sbwMpjjM5RcOO5LlXbKr8
+EpbsU8Yt5CRsuZRj+9xTaGdWPoO4zzUhw8lo/s7awlOqzJCK6fBdRoyV3XpYKBovHd7NADdBj+1E
+bddTKJd+82cEHhXXipa0095MJ6RMG3NzdvQXmcIfeg7jLQitChws/zyrVQ4PkX4268NXSb7hLi18
+YIvDQVETI53O9zJrlAGomecsMx86OyXShkDOOyyGeMlhLxS67ttVb9+E7gUJTb0o2HLO02JQZR7r
+kpeDMdmztcpHWD9f
+-----END CERTIFICATE-----
+)PEM";
+
 const char SABEMOS_ROOT_CA[] =
   // GTS Root R4
   "-----BEGIN CERTIFICATE-----\n"
@@ -425,6 +779,24 @@ constexpr size_t SABEMOS_TLS_HEAP_NEEDED = 45000;
 
 // Le o corpo da resposta para um buffer novo (terminado em '\0'), sem
 // passar SABEMOS_FEED_LIMIT. Devolve nullptr e preenche error em caso de falha.
+#ifdef ARDUINO
+// PEM da raiz que valida o site (nullptr = sem raiz: o HTTPS e recusado).
+// Feeds da Sabemos, do Mercado (Yahoo, DigiCert G2) e das noticias (BBC).
+const char* rootPem(FeedList::TlsRoot root) {
+  switch (root) {
+    case FeedList::TlsRoot::Sabemos: return SABEMOS_ROOT_CA;
+    case FeedList::TlsRoot::DigiCertG2: return MarketApi::digicertGlobalRootG2();
+    case FeedList::TlsRoot::GlobalSignR3: return GLOBALSIGN_R3_ROOT_CA;
+    default: return nullptr;
+  }
+}
+
+// Identificacao nos pedidos: alguns sites (Yahoo) devolvem 404 a clientes sem
+// navegador.
+constexpr const char* FEED_USER_AGENT =
+    "Mozilla/5.0 (compatible; CardputerOS/0.3; +https://sabemos.app)";
+#endif
+
 char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
   const int declared = http.getSize();
   if (declared > static_cast<int>(SABEMOS_FEED_LIMIT)) {
@@ -484,17 +856,29 @@ void sabemosFetchTask(void*) {
   char error[72] = {};
   if (!parsed) {
     std::snprintf(error, sizeof(error), "Sem memoria para os itens do feed.");
-  } else if (ESP.getMaxAllocHeap() < SABEMOS_TLS_HEAP_NEEDED) {
+  } else if (FeedList::isSecure(FeedList::active().url) &&
+             !rootPem(FeedList::rootFor(FeedList::active().url))) {
+    std::snprintf(error, sizeof(error), "Sem certificado para este site.");
+  } else if (FeedList::isSecure(FeedList::active().url) &&
+             ESP.getMaxAllocHeap() < SABEMOS_TLS_HEAP_NEEDED) {
     std::snprintf(error, sizeof(error), "Pouca memoria livre para HTTPS (%u B).",
                   static_cast<unsigned>(ESP.getMaxAllocHeap()));
   } else {
-    WiFiClientSecure client;
-    client.setCACert(SABEMOS_ROOT_CA);
-    client.setHandshakeTimeout(8);
+    WiFiClientSecure secureClient;
+    WiFiClient plainClient;
+    const char* feedUrl = FeedList::active().url;
+    const bool secure = FeedList::isSecure(feedUrl);
+    if (secure) {
+      secureClient.setCACert(rootPem(FeedList::rootFor(feedUrl)));
+      secureClient.setHandshakeTimeout(8);
+    }
     HTTPClient http;
-    if (!http.begin(client, "https://sabemos.app/rss.xml")) {
+    const bool begun = secure ? http.begin(secureClient, feedUrl)
+                              : http.begin(plainClient, feedUrl);
+    if (!begun) {
       std::snprintf(error, sizeof(error), "Nao foi possivel iniciar HTTPS.");
     } else {
+      http.setUserAgent(FEED_USER_AGENT);
       http.setTimeout(8000);
       const int status = http.GET();
       if (status != HTTP_CODE_OK) {
@@ -533,6 +917,116 @@ void sabemosFetchTask(void*) {
   portEXIT_CRITICAL(&sabemosFetchMux);
   delete[] parsed;
   vTaskDelete(nullptr);
+}
+#endif
+
+#ifdef ARDUINO
+// --- Imagem da noticia (ecra Imagem) ---
+// Descarregada numa tarefa, como o feed. Imagens grandes sao recusadas: o
+// ESP32-S3 do Cardputer nao tem PSRAM e o bloco livre contiguo e pequeno.
+void freeSabemosImage() {
+  free(sabemosImageData);
+  sabemosImageData = nullptr;
+  sabemosImageSize = 0;
+  sabemosImageFinished = false;
+  sabemosImageError[0] = '\0';
+}
+
+void sabemosImageTask(void* parameter) {
+  char* url = static_cast<char*>(parameter);
+  uint8_t* data = nullptr;
+  size_t size = 0;
+  char error[48] = {};
+  const bool secure = FeedList::isSecure(url);
+  if (secure && !rootPem(FeedList::rootFor(url))) {
+    std::snprintf(error, sizeof(error), "Sem certificado para esta imagem.");
+  } else if (secure && ESP.getMaxAllocHeap() < SABEMOS_TLS_HEAP_NEEDED) {
+    std::snprintf(error, sizeof(error), "Pouca memoria para HTTPS.");
+  } else {
+    WiFiClientSecure secureClient;
+    WiFiClient plainClient;
+    if (secure) {
+      secureClient.setCACert(rootPem(FeedList::rootFor(url)));
+      secureClient.setHandshakeTimeout(8);
+    }
+    HTTPClient http;
+    const bool begun = secure ? http.begin(secureClient, url) : http.begin(plainClient, url);
+    if (!begun) {
+      std::snprintf(error, sizeof(error), "Nao foi possivel pedir a imagem.");
+    } else {
+      http.setUserAgent(FEED_USER_AGENT);
+      http.setTimeout(8000);
+      const int status = http.GET();
+      if (status != HTTP_CODE_OK) {
+        std::snprintf(error, sizeof(error), status < 0 ? "Sem ligacao a imagem." : "Imagem: HTTP %d", status);
+      } else {
+        const int declared = http.getSize();
+        if (declared > static_cast<int>(SABEMOS_IMAGE_LIMIT)) {
+          std::snprintf(error, sizeof(error), "Imagem grande de mais (%d B).", declared);
+        } else {
+          const size_t capacity = declared > 0 ? static_cast<size_t>(declared) : SABEMOS_IMAGE_LIMIT;
+          data = static_cast<uint8_t*>(malloc(capacity));
+          if (!data) {
+            std::snprintf(error, sizeof(error), "Sem memoria para a imagem.");
+          } else {
+            WiFiClient* stream = http.getStreamPtr();
+            uint32_t lastData = millis();
+            while (size < capacity) {
+              if (declared > 0 && size >= static_cast<size_t>(declared)) break;
+              const size_t available = stream ? stream->available() : 0;
+              if (available) {
+                const int got = stream->readBytes(reinterpret_cast<char*>(data + size),
+                                                  std::min(available, capacity - size));
+                if (got > 0) {
+                  size += static_cast<size_t>(got);
+                  lastData = millis();
+                }
+              } else if (!http.connected() || millis() - lastData > 8000) {
+                break;
+              } else {
+                delay(5);
+              }
+            }
+            if (!size) {
+              std::snprintf(error, sizeof(error), "Imagem vazia.");
+              free(data);
+              data = nullptr;
+            }
+          }
+        }
+      }
+      http.end();
+    }
+  }
+  free(url);
+  portENTER_CRITICAL(&sabemosImageMux);
+  sabemosImageData = data;
+  sabemosImageSize = size;
+  std::snprintf(sabemosImageError, sizeof(sabemosImageError), "%s", error);
+  sabemosImageFinished = true;
+  portEXIT_CRITICAL(&sabemosImageMux);
+  vTaskDelete(nullptr);
+}
+
+// Pede a imagem do item selecionado e passa ao ecra Imagem.
+void startSabemosImage() {
+  freeSabemosImage();
+  const char* source = sabemosItems[selectedSabemosItem].image;
+  char* url = static_cast<char*>(malloc(std::strlen(source) + 1));
+  if (!url) {
+    std::snprintf(sabemosImageError, sizeof(sabemosImageError), "Sem memoria para a imagem.");
+    sabemosImageFinished = true;
+  } else {
+    std::strcpy(url, source);
+    if (xTaskCreate(sabemosImageTask, "sabemos-img", 12288, url, 1, nullptr) != pdPASS) {
+      free(url);
+      std::snprintf(sabemosImageError, sizeof(sabemosImageError), "Sem memoria para a imagem.");
+      sabemosImageFinished = true;
+    }
+  }
+  sabemosImageShown = false;
+  sabemosPhase = SabemosPhase::Image;
+  drawSabemos();
 }
 #endif
 
@@ -608,7 +1102,7 @@ bool prepareSabemosWifi() {
     const uint32_t block = ESP.getMaxAllocHeap();
     if (freeHeap < WIFI_START_MIN_FREE || block < WIFI_START_MIN_BLOCK) {
       std::snprintf(sabemosError, sizeof(sabemosError),
-                    "Pouca memoria para o Wi-Fi: %u KB livres (precisa %u). Feche apps.",
+                    "Pouca memoria: %u KB livres (Wi-Fi precisa %u). Definicoes, L.",
                     static_cast<unsigned>(freeHeap / 1024),
                     static_cast<unsigned>(WIFI_START_MIN_FREE / 1024));
       CPOS_LOGW("wifi", "sem memoria para arrancar: %u livres, bloco %u",
@@ -763,7 +1257,26 @@ void retrySabemos() {
 #endif
 }
 
+// Para a pesquisa (Pesquisa.cpp): raiz TLS de um feed e lista de fontes do SD.
+const char* tlsRootPem(FeedList::TlsRoot root) {
+#ifdef ARDUINO
+  return rootPem(root);
+#else
+  (void)root;
+  return nullptr;
+#endif
+}
+
+void ensureFeedsLoaded() { loadFeeds(); }
+
 void openSabemos() {
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+  if (!AppStore::installerMode()) {
+    confirmRestart = true;
+    drawSabemosConfirm();
+    return;
+  }
+#endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   wifiSettingsOnly = false;
   if (sabemosPhase == SabemosPhase::WifiReady) sabemosPhase = SabemosPhase::Idle;
@@ -788,6 +1301,7 @@ void openSabemos() {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings() {
   wifiSettingsOnly = true;
+  wifiReturnToSearch = false;
   showWifiPassword = false;
   if (sabemosPhase == SabemosPhase::Fetching) {
     drawSabemos();
@@ -795,12 +1309,27 @@ void openWifiSettings() {
     startWifiScan();
   }
 }
+
+// Configurar o Wi-Fi a partir da app Pesquisa: ao terminar, volta a Pesquisa.
+void openWifiSettingsFromSearch() {
+  setScreen(Screen::Sabemos);
+  openWifiSettings();
+  wifiReturnToSearch = true;
+}
 #endif
 
 void autoConnectSaved() {
 #ifdef ARDUINO
-  if (WiFi.status() == WL_CONNECTED || wifiSsid[0]) return;
-  if (!loadLastSavedNetwork()) return;
+  // Antes: saia se ja houvesse um SSID em memoria, mesmo com o Wi-Fi desligado
+  // (a gestao de memoria desliga-o depois de usar a Sabemos). Assim, Tempo,
+  // Mercado e Wi-Fi CSI nunca voltavam a ligar. Agora so respeita uma ligacao
+  // ja em curso.
+  if (WiFi.status() == WL_CONNECTED) return;
+  if (autoConnecting &&
+      static_cast<uint32_t>(millis() - autoConnectStarted) < WIFI_CONNECT_TIMEOUT_MS) {
+    return;
+  }
+  if (!wifiSsid[0] && !loadLastSavedNetwork()) return;
   if (!prepareSabemosWifi()) {
     CPOS_LOGW("wifi", "ligacao automatica: %s", sabemosError);
     sabemosError[0] = '\0';
@@ -815,6 +1344,17 @@ void autoConnectSaved() {
 
 void updateSabemos() {
 #ifdef ARDUINO
+  // A imagem chega numa tarefa: quando termina, o ecra Imagem redesenha-se.
+  if (sabemosPhase == SabemosPhase::Image && !sabemosImageShown) {
+    bool finished = false;
+    portENTER_CRITICAL(&sabemosImageMux);
+    finished = sabemosImageFinished;
+    portEXIT_CRITICAL(&sabemosImageMux);
+    if (finished) {
+      sabemosImageShown = true;
+      drawSabemos();
+    }
+  }
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   if (wifiScanPending) {
     const int result = WiFi.scanComplete();
@@ -987,7 +1527,38 @@ void eraseSabemosInput() {
   drawSabemos();
 }
 
+bool busy() {
+  return sabemosPhase == SabemosPhase::Connecting ||
+         sabemosPhase == SabemosPhase::SyncingTime ||
+         sabemosPhase == SabemosPhase::Fetching;
+}
+
 void handleSabemosBack() {
+  if (sabemosPhase == SabemosPhase::Feeds) {
+    leaveFeeds();
+    return;
+  }
+  if (sabemosPhase == SabemosPhase::FeedName ||
+      sabemosPhase == SabemosPhase::FeedUrl) {
+    feedMessage[0] = '\0';
+    sabemosPhase = SabemosPhase::Feeds;
+    drawSabemos();
+    return;
+  }
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+  if (confirmRestart) {
+    leaveSabemosToMenu();
+    return;
+  }
+#endif
+  if (sabemosPhase == SabemosPhase::Image) {
+#ifdef ARDUINO
+    freeSabemosImage();
+#endif
+    sabemosPhase = SabemosPhase::Article;
+    drawSabemos();
+    return;
+  }
   if (sabemosPhase == SabemosPhase::Article) {
     sabemosPhase = SabemosPhase::List;
     articleScrollLine = 0;
@@ -1004,7 +1575,7 @@ void handleSabemosBack() {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
     returnFromWifi();
 #else
-    showMenu();
+    leaveSabemosToMenu();
 #endif
   } else if (sabemosPhase == SabemosPhase::EnterPassword) {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
@@ -1025,7 +1596,7 @@ void handleSabemosBack() {
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
     returnFromWifi();
 #else
-    showMenu();
+    leaveSabemosToMenu();
 #endif
   }
 }
@@ -1062,6 +1633,11 @@ void moveSabemosSelection(int delta) {
 }
 
 void handleDirection(Direction direction) {
+  if (sabemosPhase == SabemosPhase::Feeds &&
+      (direction == Direction::Up || direction == Direction::Down)) {
+    moveFeedSel(direction == Direction::Up ? -1 : 1);
+    return;
+  }
   if (direction != Direction::Up && direction != Direction::Down) return;
   if (sabemosPhase != SabemosPhase::List && sabemosPhase != SabemosPhase::Article
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
@@ -1072,6 +1648,25 @@ void handleDirection(Direction direction) {
 }
 
 void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
+#ifdef CPOS_SABEMOS_NEEDS_RESTART
+  if (confirmRestart) {
+    for (char character : keys.word) {
+      if (character == 'y' || character == 'Y') {
+        confirmRestart = false;
+        AppStore::restartWithoutMesh(Screen::Sabemos);
+        // So chega aqui no emulador (no aparelho reinicia).
+        if (AppStore::installerMode()) openSabemos();
+        return;
+      }
+      if (character == 'n' || character == 'N') {
+        leaveSabemosToMenu();
+        return;
+      }
+    }
+    if (keys.del) leaveSabemosToMenu();
+    return;
+  }
+#endif
   if (keys.fn && keys.del) {
     if (sabemosPhase == SabemosPhase::Connecting ||
         sabemosPhase == SabemosPhase::SyncingTime) {
@@ -1088,8 +1683,56 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
     sabemosInputLength = 0;
     returnFromWifi();
 #else
-    showMenu();
+    leaveSabemosToMenu();
 #endif
+    return;
+  }
+  if (sabemosPhase == SabemosPhase::Feeds) {
+    if (keys.del) {
+      leaveFeeds();
+      return;
+    }
+    if (keys.enter && feedSel < FeedList::feedCount) {
+      FeedList::makeFirst(feedSel);
+      feedSel = 0;
+      saveFeeds();
+      sabemosPhase = SabemosPhase::List;
+      retrySabemos();
+      return;
+    }
+    for (char character : keys.word) {
+      char lower = character;
+      if (lower >= 'A' && lower <= 'Z') lower += 'a' - 'A';
+      if (lower == 'a') {
+        startFeedInput();
+        return;
+      }
+      if (lower == 'd') {
+        deleteFeed();
+        return;
+      }
+    }
+    return;
+  }
+  if (sabemosPhase == SabemosPhase::FeedName ||
+      sabemosPhase == SabemosPhase::FeedUrl) {
+    if (keys.del) {
+      if (feedInputLength) {
+        feedInput[--feedInputLength] = '\0';
+        drawSabemos();
+      } else {
+        sabemosPhase = SabemosPhase::Feeds;
+        feedMessage[0] = '\0';
+        drawSabemos();
+      }
+      return;
+    }
+    for (char character : keys.word) appendFeedInput(character);
+    if (keys.enter) {
+      confirmFeedInput();
+      return;
+    }
+    drawSabemos();
     return;
   }
   if (sabemosPhase == SabemosPhase::EnterSsid ||
@@ -1168,9 +1811,20 @@ void processSabemosKeys(const Keyboard_Class::KeysState& keys) {
       resetSabemosCredentials();
       return;
     }
+    if (character == 'i' && sabemosPhase == SabemosPhase::Article &&
+        selectedSabemosItem < sabemosItemCount &&
+        sabemosItems[selectedSabemosItem].image[0]) {
+#ifdef ARDUINO
+      startSabemosImage();
+#endif
+      return;
+    }
     if (sabemosPhase == SabemosPhase::List) {
       if (character == 'r') {
         retrySabemos();
+      } else if (character == 'f') {
+        openFeeds();
+        return;
       }
     } else if (sabemosPhase == SabemosPhase::Error) {
       if (character == 'r') {

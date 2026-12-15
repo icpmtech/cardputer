@@ -4,7 +4,7 @@ namespace CardputerOS {
 enum class Screen {
   Menu, Library, Reader, Sensors, About, KeyboardTest, Sabemos, Meshtastic,
   Explorer, Settings, FirmwareInstall, WifiCsi, Gps, Market, SubGhz, Apps, Tempo,
-  Level, SoundMeter, Battery, Ultrasonic
+  Level, SoundMeter, Battery, Ultrasonic, Search
 };
 enum class Direction { Up, Down, Left, Right };
 

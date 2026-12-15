@@ -2,6 +2,7 @@
 #include "Ui.h"
 #include "Sound.h"
 #include "WifiVault.h"
+#include "MemoryManager.h"
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 #include "Sabemos.h"
 #include "Navigation.h"
@@ -15,7 +16,7 @@ using namespace Ui;
 namespace {
 int brightnessPercent = 100;
 // Opcoes da lista: cima/baixo escolhe, esquerda/direita (ou ENTER) altera.
-enum Item { Brightness = 0, NavigationSound, QuoteSound, ITEM_COUNT };
+enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory, ITEM_COUNT };
 int selectedItem = Brightness;
 [[maybe_unused]] char settingsMessage[40] = {};
 
@@ -41,6 +42,14 @@ void changeSelected(bool increase) {
     Sound::setQuotesEnabled(!Sound::quotesEnabled());
   }
 }
+
+// Liberta o Wi-Fi e as caches e mostra quanto ganhou.
+void freeMemoryNow() {
+  const uint32_t gained = MemoryManager::releaseAll();
+  const MemoryManager::Stats now = MemoryManager::stats();
+  std::snprintf(settingsMessage, sizeof(settingsMessage), "Libertados %u KB. Livres %u KB.",
+                static_cast<unsigned>(gained / 1024), static_cast<unsigned>(now.freeHeap / 1024));
+}
 }
 
 void drawSettings() {
@@ -55,23 +64,25 @@ void drawSettings() {
   drawItem(Brightness, 26, "Brilho", brightness);
   drawItem(NavigationSound, 40, "Som ao navegar", Sound::navigationEnabled() ? "SIM" : "NAO");
   drawItem(QuoteSound, 54, "Som cotacoes/alertas", Sound::quotesEnabled() ? "SIM" : "NAO");
+  const MemoryManager::Stats memory = MemoryManager::stats();
+  char freeText[24];
+  std::snprintf(freeText, sizeof(freeText), "%u KB%s",
+                static_cast<unsigned>(memory.freeHeap / 1024), memory.wifiOn ? " +Wi-Fi" : "");
+  drawItem(FreeMemory, 68, "Memoria livre", freeText);
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
-  display.setCursor(3, 72);
-  display.print("Brilho reinicia a 100%; o som fica");
-  display.setCursor(3, 82);
-  display.print("guardado no aparelho.");
-#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  display.setCursor(3, 84);
+  display.print("ENTER/L libertar memoria e Wi-Fi.");
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
-  display.setCursor(3, 96);
-  display.print("W: configurar rede Wi-Fi");
-  display.setCursor(3, 106);
   if (settingsMessage[0]) {
     display.setTextColor(UI_ACCENT, UI_BACKGROUND);
+    display.setCursor(3, 96);
     display.print(settingsMessage);
     display.setTextColor(UI_TEXT, UI_BACKGROUND);
-  } else {
-    display.print("E: esquecer redes guardadas");
   }
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  display.setTextColor(UI_TEXT, UI_BACKGROUND);
+  display.setCursor(3, 108);
+  display.print("W: Wi-Fi   E: esquecer redes");
 #endif
 }
 
@@ -90,11 +101,21 @@ void handleDirection(Direction direction) {
 
 void handleEnter() {
   if (selectedItem == Brightness) return;
+  if (selectedItem == FreeMemory) {
+    freeMemoryNow();
+    drawSettings();
+    return;
+  }
   changeSelected(true);
   drawSettings();
 }
 
 void handleKey(char key) {
+  if (key == 'l') {
+    freeMemoryNow();
+    drawSettings();
+    return;
+  }
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   if (key == 'e') {
     // Apaga o ficheiro cifrado e a chave da NVS: as palavras-passe guardadas

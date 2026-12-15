@@ -111,6 +111,7 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::About: return "About";
     case Screen::KeyboardTest: return "KeyboardTest";
     case Screen::Sabemos: return "Sabemos";
+    case Screen::Search: return "Pesquisa";
     case Screen::Meshtastic: return "Meshtastic";
     case Screen::Explorer: return "Explorer";
     case Screen::Settings: return "Settings";

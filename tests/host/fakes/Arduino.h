@@ -20,12 +20,28 @@ inline uint32_t millis() { return testMillis; }
 inline void delay(int) {}
 inline double radians(double value) { return value * 0.017453292519943295; }
 inline double degrees(double value) { return value * 57.29577951308232; }
+constexpr int INPUT = 0;
 constexpr int OUTPUT = 1;
+constexpr int INPUT_PULLUP = 2;
+constexpr int INPUT_PULLDOWN = 4;
+constexpr int LOW = 0;
 constexpr int HIGH = 1;
 inline std::map<int, int> testPinModes;
 inline std::map<int, int> testPinValues;
+inline std::map<int, int> testPinInputs;  // nivel que digitalRead devolve (0 por defeito)
+inline int (*testDigitalReadHook)(int) = nullptr;
 inline void pinMode(int pin, int mode) { testPinModes[pin] = mode; }
 inline void digitalWrite(int pin, int value) { testPinValues[pin] = value; }
+inline int digitalRead(int pin) {
+  if (testDigitalReadHook) return testDigitalReadHook(pin);
+  const auto found = testPinInputs.find(pin);
+  return found == testPinInputs.end() ? 0 : found->second;
+}
+// Cada leitura avanca 1 us: os ciclos de espera (p. ex. o eco do ultrassom)
+// terminam no emulador em vez de ficarem presos num relogio parado.
+inline uint32_t testMicrosNow = 0;
+inline uint32_t micros() { return testMicrosNow++; }
+inline void delayMicroseconds(uint32_t) {}
 
 constexpr int SERIAL_8N1 = 0;
 struct TestGpsSerial {

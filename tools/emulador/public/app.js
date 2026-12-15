@@ -568,7 +568,14 @@
   }
   document.querySelectorAll('.source-btn').forEach((b) => b.addEventListener('click', () => setSource(b.dataset.source)));
 
+  function updateDebugToggle() {
+    const debugBtn = document.getElementById('debugToggleBtn');
+    const open = Boolean(deviceStatus && deviceStatus.portOpen);
+    debugBtn.textContent = open ? 'Desativar debug' : 'Ativar debug';
+    debugBtn.classList.toggle('danger', open);
+  }
   function updateDeviceHeader() {
+    updateDebugToggle();
     if (source !== 'device') return;
     const name = deviceHeartbeat ? deviceHeartbeat.screen + ' (aparelho)' : 'Aparelho';
     screenNameEl.textContent = name;
@@ -805,6 +812,12 @@
   document.getElementById('connectBtn').addEventListener('click', () => connect(true));
   document.getElementById('connectResetBtn').addEventListener('click', () => connect(false));
   document.getElementById('disconnectBtn').addEventListener('click', () => deviceRequest('/device/disconnect'));
+  // Ativar debug = ligar a porta (arranque pelo esptool) e espelho; desativar
+  // = desligar a porta, que envia @@BYE e liberta a memoria do espelho.
+  document.getElementById('debugToggleBtn').addEventListener('click', () => {
+    if (deviceStatus && deviceStatus.portOpen) deviceRequest('/device/disconnect');
+    else connect(true);
+  });
   document.getElementById('bootloaderBtn').addEventListener('click', () =>
     deviceRequest('/device/leave-bootloader', { port: portSelect.value }));
   mirrorToggleBtn.addEventListener('click', () => deviceSend({ type: 'mirror', on: !mirrorOn }));

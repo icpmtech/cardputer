@@ -283,6 +283,14 @@ struct WiFiClient {
 
 class HTTPClient {
  public:
+  bool begin(WiFiClient&, const char* url) {
+    ++fakeNetworkCallCount;
+    lastRequestedUrl = url ? url : "";
+    selected_ = &EmulatorData::pickResponse(lastRequestedUrl);
+    stream_ = WiFiClient{};
+    stream_.response = selected_;
+    return true;
+  }
   bool begin(WiFiClientSecure&, const char* url) {
     ++fakeNetworkCallCount;
     lastRequestedUrl = url ? url : "";

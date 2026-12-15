@@ -329,6 +329,8 @@ bool sendBroadcast(const char* text, char* error, size_t errorCapacity) {
   return sendText(text, 0, BROADCAST, error, errorCapacity);
 }
 
+bool wifiOwnedByMesh() { return state.meshWifi; }
+
 bool prepareForWifi(char* error, size_t errorCapacity) {
   if (state.meshWifi) {
     setError(error, errorCapacity, "Desative o Wi-Fi Meshtastic antes de usar Sabemos.");

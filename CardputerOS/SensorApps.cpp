@@ -1,4 +1,5 @@
 #include "SensorApps.h"
+#include "DebugLog.h"
 #include "SensorMath.h"
 #include "Sound.h"
 #include "Ui.h"
@@ -346,9 +347,9 @@ void drawBattery() {
   d.print("4,2 V");
   d.setCursor(132, 102);
   d.print("3,3 V");
-  d.setCursor(170, 84);
+  d.setCursor(160, 84);
   d.printf("%d amostras", batteryCount);
-  d.setCursor(170, 94);
+  d.setCursor(160, 94);
   d.print("1 a cada 30 s");
   d.setTextColor(UI_TEXT, UI_BACKGROUND);
 }
@@ -368,6 +369,7 @@ void updateBattery(uint32_t now) {
 constexpr int ULTRA_PIN = 2;
 constexpr uint32_t ULTRA_PERIOD_MS = 100;
 uint32_t lastPing = 0;
+uint32_t lastEdges = 0;  // transicoes do sinal no ultimo disparo (diagnostico)
 uint32_t lastCm = 0;
 bool lastValid = false;
 uint32_t minCm = 0;
@@ -382,6 +384,33 @@ uint32_t testEcho = 0;
 bool testEchoSet = false;
 #endif
 
+// Auto-verificacao dos pinos do Grove (G1=GPIO1, G2=GPIO2): escreve alto e
+// baixo e le de volta, e testa com pull-up e pull-down. Os resultados vao
+// para o registo serie (grove), para se ver se cada pino responde.
+void groveSelfTest() {
+#if CPOS_SENSOR_HW
+  const int pins[] = {1, 2};
+  for (int pin : pins) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, HIGH);
+    delayMicroseconds(50);
+    const int high = digitalRead(pin);
+    digitalWrite(pin, LOW);
+    delayMicroseconds(50);
+    const int low = digitalRead(pin);
+    pinMode(pin, INPUT_PULLUP);
+    delayMicroseconds(50);
+    const int up = digitalRead(pin);
+    pinMode(pin, INPUT_PULLDOWN);
+    delayMicroseconds(50);
+    const int down = digitalRead(pin);
+    pinMode(pin, INPUT);
+    CPOS_LOGI("grove", "GPIO%d: escrita alta->%d baixa->%d | pull-up=%d pull-down=%d",
+              pin, high, low, up, down);
+  }
+#endif
+}
+
 uint32_t measureEcho() {
 #if CPOS_SENSOR_HW
   pinMode(ULTRA_PIN, OUTPUT);
@@ -391,7 +420,25 @@ uint32_t measureEcho() {
   delayMicroseconds(10);
   digitalWrite(ULTRA_PIN, LOW);
   pinMode(ULTRA_PIN, INPUT);
-  return pulseIn(ULTRA_PIN, HIGH, ULTRASONIC_TIMEOUT_US);
+  // Le o eco a mao (o mesmo resultado do pulseIn) e conta as transicoes do
+  // sinal: se nao houver nenhuma, nao chega nada ao pino (alimentacao ou fio).
+  const uint32_t start = micros();
+  bool last = digitalRead(ULTRA_PIN);
+  uint32_t edges = 0;
+  uint32_t riseAt = 0;
+  uint32_t width = 0;
+  while (micros() - start < ULTRASONIC_TIMEOUT_US) {
+    const bool level = digitalRead(ULTRA_PIN);
+    if (level != last) {
+      ++edges;
+      const uint32_t at = micros();
+      if (level) riseAt = at;
+      else if (riseAt && !width) width = at - riseAt;
+      last = level;
+    }
+  }
+  lastEdges = edges;
+  return width;
 #else
   if (testEchoSet) return testEcho;
   // Emulador: um objeto que se aproxima e afasta (20..220 cm).
@@ -445,15 +492,17 @@ void drawUltrasonic() {
   d.setCursor(6, 78);
   d.printf("leituras %lu/%lu   bip %s", static_cast<unsigned long>(goodReads),
            static_cast<unsigned long>(reads), beep ? "ligado" : "desligado");
-  d.setCursor(6, 94);
+  d.setCursor(6, 89);
   if (!lastValid) {
     d.setTextColor(UI_NEGATIVE, UI_BACKGROUND);
     d.print("Sem eco: ligue o Ranger na porta Grove");
-    d.setCursor(6, 104);
+    d.setCursor(6, 98);
     d.print("ou aponte para algo a 2-350 cm.");
+    d.setCursor(6, 107);
+    d.printf("diagnostico: %lu transicoes no G2", static_cast<unsigned long>(lastEdges));
   } else {
     d.print("Grove: amarelo=G2 (SIG), vermelho=5V");
-    d.setCursor(6, 104);
+    d.setCursor(6, 98);
     d.print("Alcance 2-350 cm, resolucao 1 cm.");
   }
   d.setTextColor(UI_TEXT, UI_BACKGROUND);
@@ -526,9 +575,10 @@ void open(Screen screen) {
     lastDraw = millis() - 1000;
     updateBattery(millis());
   } else if (screen == Screen::Ultrasonic) {
-    frame("ULTRASSOM GROVE", "B bip  U unidade  Z limpar");
+    frame("ULTRASSOM GROVE", "B bip U unidade Z limpar BACK sair");
     reads = goodReads = 0;
     lastValid = false;
+    groveSelfTest();
     lastPing = millis() - ULTRA_PERIOD_MS;
     drawUltrasonic();
   }

@@ -4,8 +4,7 @@
 #include "Navigation.h"
 
 // App "Sub-GHz": analisador de espectro com o Cap CC1101 (so rececao).
-// Vistas: Espectro (varrimento com pico), Cascata (historico em cores) e
-// Sintonia (RSSI numa frequencia, ruido e rajadas).
+// Espectro, Cascata, Sintonia, Canais e captura OOK bruta no microSD.
 namespace CardputerOS {
 namespace SubGhz {
 
