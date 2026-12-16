@@ -33,6 +33,13 @@ A variante do ADV procura o expansor no arranque e, se o encontrar, liga P0 com 
 
 O **Cardputer OS deste projeto** inclui a sua propria app Meshtastic no launcher, ao lado de Biblioteca, Sensores, Sabemos, microSD, Definicoes e Mercado. Instala-se o firmware completo, nao um pacote de app independente.
 
+Nas **Definicoes do OS**, selecione **Meshtastic** e confirme com `Y` para
+ligar ou desligar a malha. O aparelho reinicia e conserva a escolha na NVS
+ate ser alterada. Desligada, a malha nao arranca, libertando as suas
+alocacoes dinamicas para outras apps; a RAM estatica continua reservada.
+LoRa Meshtastic, BLE de configuracao e o GPS da malha ficam indisponiveis. Antes de reativar
+com um CAP, instale a antena e confirme a regiao e o estado de TX.
+
 A variante `cardputer-os` nao inclui Meshtastic nem suporte de malha LoRa. Para este capitulo, escolha a versao completa `cardputer-adv`.
 
 O mesmo `cardputer-adv` tambem inclui Sub-GHz/RF para o CAP CC1101. Depois de

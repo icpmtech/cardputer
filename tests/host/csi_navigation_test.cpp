@@ -25,6 +25,20 @@ int main() {
   assert(currentScreen() == Screen::WifiCsi);
   assert(M5Cardputer.Display.lines[49].find("CSI requer o Cardputer") !=
          std::string::npos);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  handleKey('w');
+  assert(currentScreen() == Screen::Sabemos);
+  assert(CardputerOS::Sabemos::wifiReturnToCsi);
+  handleBack();
+  assert(currentScreen() == Screen::WifiCsi);
+  assert(!CardputerOS::Sabemos::wifiReturnToCsi);
+  handleKey('w');
+  CardputerOS::Sabemos::sabemosPhase = CardputerOS::Sabemos::SabemosPhase::WifiReady;
+  CardputerOS::Sabemos::drawSabemos();
+  assert(M5Cardputer.Display.lines[120].find("BACKSPACE: Wi-Fi CSI") != std::string::npos);
+  handleBack();
+  assert(currentScreen() == Screen::WifiCsi);
+#endif
   CardputerOS::WifiCsi::errorText[0] = '\0';
   CardputerOS::WifiCsi::running = true;
   CardputerOS::WifiCsi::draw();

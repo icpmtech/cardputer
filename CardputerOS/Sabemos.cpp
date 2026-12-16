@@ -13,6 +13,9 @@
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 #include "Settings.h"
 #include "WifiDiagnostics.h"
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+#include "WifiCsi.h"
+#endif
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
 #include "MeshtasticApp.h"
@@ -81,6 +84,9 @@ NearbyScan nearbyState = NearbyScan::Idle;
 char nearbyError[72] = {};
 bool wifiSettingsOnly = false;
 bool wifiReturnToSearch = false;  // aberto pela app Pesquisa: volta a Pesquisa
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+bool wifiReturnToCsi = false;
+#endif
 bool showWifiPassword = false;
 bool wifiSsidFromScan = false;
 char wifiLogMessage[48] = {};
@@ -367,6 +373,14 @@ void returnFromWifi() {
   if (wifiSettingsOnly) {
     wifiSettingsOnly = false;
     if (sabemosPhase != SabemosPhase::Fetching) sabemosPhase = SabemosPhase::Idle;
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+    if (wifiReturnToCsi) {
+      wifiReturnToCsi = false;
+      setScreen(Screen::WifiCsi);
+      WifiCsi::open();
+      return;
+    }
+#endif
     if (wifiReturnToSearch) {
       wifiReturnToSearch = false;
       setScreen(Screen::Search);
@@ -582,7 +596,11 @@ void drawSabemos() {
     return;
   }
   if (sabemosPhase == SabemosPhase::WifiReady) {
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+    frame("WI-FI | LIGADO", wifiReturnToCsi ? "BACKSPACE: Wi-Fi CSI" : "BACKSPACE: definicoes");
+#else
     frame("WI-FI | LIGADO", "BACKSPACE: definicoes");
+#endif
     M5Cardputer.Display.setCursor(3, 30);
     M5Cardputer.Display.print("Ligado a rede Wi-Fi.");
     M5Cardputer.Display.setCursor(3, 48);
@@ -1107,9 +1125,11 @@ bool prepareSabemosWifi() {
     const uint32_t block = ESP.getMaxAllocHeap();
     if (freeHeap < WIFI_START_MIN_FREE || block < WIFI_START_MIN_BLOCK) {
       std::snprintf(sabemosError, sizeof(sabemosError),
-                    "Pouca memoria: %u KB livres (Wi-Fi precisa %u). Definicoes, L.",
+                    "Wi-Fi: %u/%u KB livres, bloco %u/%u KB.",
                     static_cast<unsigned>(freeHeap / 1024),
-                    static_cast<unsigned>(WIFI_START_MIN_FREE / 1024));
+                    static_cast<unsigned>(WIFI_START_MIN_FREE / 1024),
+                    static_cast<unsigned>(block / 1024),
+                    static_cast<unsigned>(WIFI_START_MIN_BLOCK / 1024));
       CPOS_LOGW("wifi", "sem memoria para arrancar: %u livres, bloco %u",
                 static_cast<unsigned>(freeHeap), static_cast<unsigned>(block));
       return false;
@@ -1308,6 +1328,9 @@ void openSabemos() {
 void openWifiSettings() {
   wifiSettingsOnly = true;
   wifiReturnToSearch = false;
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+  wifiReturnToCsi = false;
+#endif
   showWifiPassword = false;
   if (sabemosPhase == SabemosPhase::Fetching) {
     drawSabemos();
@@ -1322,6 +1345,14 @@ void openWifiSettingsFromSearch() {
   openWifiSettings();
   wifiReturnToSearch = true;
 }
+
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+void openWifiSettingsFromCsi() {
+  setScreen(Screen::Sabemos);
+  openWifiSettings();
+  wifiReturnToCsi = true;
+}
+#endif
 #endif
 
 bool startNearbyScan(char* error, size_t capacity) {

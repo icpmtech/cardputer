@@ -3,6 +3,9 @@
 # trunk-ignore-all(flake8/F821): For SConstruct imports
 import sys
 from os.path import join
+import hashlib
+import os
+from functools import lru_cache
 import subprocess
 import json
 import re
@@ -12,6 +15,90 @@ from typing import Dict
 from readprops import readProps
 
 Import("env")
+
+
+def _quote_response_arg(value):
+    value = value.replace("\\", "/")
+    return '"' + value.replace('"', '\\"') + '"'
+
+
+@lru_cache(maxsize=32)
+def _compressed_cpp_include_response(paths):
+    args = []
+    index = 0
+
+    while index < len(paths):
+        best_end = index
+        best_prefix = None
+        best_saving = 0
+        prefix = paths[index]
+
+        for end in range(index + 1, len(paths)):
+            try:
+                prefix = os.path.commonpath([prefix, paths[end]])
+            except ValueError:
+                break
+            if len(prefix) < 12:
+                break
+
+            group_prefix = prefix
+            if any(os.path.normcase(path) == os.path.normcase(prefix)
+                   for path in paths[index:end + 1]):
+                group_prefix = os.path.dirname(prefix)
+            if len(group_prefix) < 12:
+                continue
+
+            original_size = sum(len(path) + 5 for path in paths[index:end + 1])
+            relative_paths = [
+                os.path.relpath(path, group_prefix)
+                for path in paths[index:end + 1]
+            ]
+            compressed_size = len(group_prefix) + 13 + sum(
+                len(path) + 24 for path in relative_paths
+            )
+            saving = original_size - compressed_size
+            if saving > best_saving:
+                best_end = end
+                best_prefix = group_prefix
+                best_saving = saving
+
+        if best_prefix is None:
+            args.append("-I" + paths[index])
+            index += 1
+            continue
+
+        args.append("-iprefix" + best_prefix + os.sep)
+        for path in paths[index:best_end + 1]:
+            relative_path = os.path.relpath(path, best_prefix)
+            args.append("-iwithprefixbefore" + relative_path)
+        index = best_end + 1
+
+    response_text = "\n".join(_quote_response_arg(arg) for arg in args) + "\n"
+    digest = hashlib.sha1(response_text.encode("utf-8")).hexdigest()[:12]
+    return response_text, digest
+
+
+def _short_cpp_include_flags(target, source, build_env, for_signature):
+    paths = tuple(
+        os.path.normpath(os.path.abspath(build_env.subst(str(path))))
+        for path in build_env.get("CPPPATH", [])
+    )
+    response_text, digest = _compressed_cpp_include_response(paths)
+    response_path = os.path.join(
+        build_env.subst("$BUILD_DIR"), "cpp-includes-" + digest + ".rsp"
+    )
+    if not for_signature:
+        os.makedirs(os.path.dirname(response_path), exist_ok=True)
+        needs_write = not os.path.isfile(response_path)
+        if not needs_write:
+            with open(response_path, "r", encoding="utf-8") as fp:
+                needs_write = fp.read() != response_text
+        if needs_write:
+            with open(response_path, "w", encoding="utf-8", newline="\n") as fp:
+                fp.write(response_text)
+    return "@" + _quote_response_arg(response_path)
+
+
 platform = env.PioPlatform()
 progname = env.get("PROGNAME")
 lfsbin = f"{progname.replace('firmware-', 'littlefs-')}.bin"
@@ -198,6 +285,13 @@ def manifest_write(files, env):
         json.dump(manifest, f, indent=2)
 
 Import("projenv")
+
+if sys.platform == "win32" and env.get("PIOENV") == "cardputer-adv-debug":
+    # Keep the ESP-IDF include list below Windows' compiler command-line limit.
+    projenv["_short_cpp_include_flags"] = _short_cpp_include_flags
+    projenv["_CPPINCFLAGS"] = (
+        "${_short_cpp_include_flags(TARGET, SOURCE, __env__, False)}"
+    )
 
 prefsLoc = projenv["PROJECT_DIR"] + "/version.properties"
 verObj = readProps(prefsLoc)

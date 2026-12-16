@@ -38,7 +38,18 @@ directory` por causa de caminhos longos, use
 `.\scripts\Build-CardputerAdv.ps1`. O script usa temporariamente um
 caminho curto para os pacotes ja instalados e remove-o no fim.
 
+Para recompilar a variante de diagnostico no Windows, use
+`.\scripts\Build-CardputerAdvDebug.ps1`. O PlatformIO reutiliza os objetos em
+`.pio\build-audio-check\cardputer-adv-debug`; nao limpe a pasta nem execute
+outro build nela ao mesmo tempo. Alterar flags ou dependencias pode obrigar a
+recompilar mais ficheiros. Os caminhos de inclusao comprimidos sao reutilizados
+durante o build. O script nao grava o dispositivo.
+
 Para compilar o OS sem Meshtastic, use `platformio run -e cardputer-os`. Os seus binarios ficam em `.pio\build\cardputer-os`; esta versao nao inclui malha LoRa.
+
+Ao arrancar, o ecra mostra **sabemos.app** e "A iniciar..." durante a
+inicializacao. O menu ou a aplicacao de arranque substitui essa imagem quando
+estiver pronta; nao ha uma espera artificial para o logotipo.
 
 Para os exemplos Arduino do livro, use o respetivo sketch no Arduino IDE. O empacotador deste projeto usa caminhos e parametros especificos do Cardputer OS.
 

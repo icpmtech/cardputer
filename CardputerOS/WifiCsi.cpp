@@ -4,6 +4,13 @@
 #include "Ui.h"
 #include "DebugLog.h"
 #include "Sabemos.h"
+#if defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL) && defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+#include "AppStore.h"
+#define CPOS_CSI_NEEDS_RESTART 1
+#endif
+#if defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL) && defined(CARDPUTER_DEBUG_MIRROR)
+#include "DebugMirror.h"
+#endif
 #include <M5Cardputer.h>
 #include <cmath>
 #include <cstdio>
@@ -86,6 +93,9 @@ bool placeProfileReady = false;
 CsiPlaces::Match placeMatch;
 char placesMessage[40] = {};
 bool confirmForget = false;
+#ifdef CPOS_CSI_NEEDS_RESTART
+bool confirmWifiRestart = false;
+#endif
 char bssidText[18] = {};
 [[maybe_unused]] bool placesLoaded = false;
 
@@ -629,7 +639,28 @@ void drawPlaces() {
 }
 
 void draw() {
+#ifdef CPOS_CSI_NEEDS_RESTART
+  if (confirmWifiRestart) {
+    Ui::frame("WI-FI CSI | REINICIAR", "Y confirmar   N cancelar");
+    auto& display = M5Cardputer.Display;
+    display.setCursor(3, 30);
+    display.print("Reiniciar sem Meshtastic?");
+    display.setCursor(3, 46);
+#ifdef CARDPUTER_DEBUG_MIRROR
+    display.print("O espelho de debug sera pausado.");
+#else
+    display.print("A malha fica desligada.");
+#endif
+    display.setCursor(3, 62);
+    display.print("Ao sair, Meshtastic volta.");
+    return;
+  }
+#endif
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  Ui::frame("WI-FI CSI | EXPERIMENTAL", "W Wi-Fi V vista C cal R BACK");
+#else
   Ui::frame("WI-FI CSI | EXPERIMENTAL", "V vista C calibrar R tentar BACK");
+#endif
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 21);
   if (!connected) {
@@ -652,7 +683,11 @@ void draw() {
   if (errorText[0]) {
     display.print(Ui::displayName(String(errorText), 39));
     display.setCursor(3, 64);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+    display.print(connected ? "Verifique o CSI." : "W: ligar Wi-Fi");
+#else
     display.print(connected ? "Verifique o CSI." : "Wi-Fi: Definicoes > W");
+#endif
     display.setCursor(3, 76);
     display.print("R: tentar novamente");
     return;
@@ -752,6 +787,9 @@ void draw() {
 }
 
 void open() {
+#ifdef CPOS_CSI_NEEDS_RESTART
+  confirmWifiRestart = false;
+#endif
   detector.reset();
   errorText[0] = '\0';
   running = false;
@@ -821,13 +859,59 @@ void open() {
 
 void close() {
   learn = Learn::Off;
+#ifdef CPOS_CSI_NEEDS_RESTART
+  confirmWifiRestart = false;
+#endif
 #ifdef ARDUINO
   waitingWifi = false;
   if (csiEnabled || callbackRegistered || powerSaveChanged) release();
 #endif
 }
 
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void openWifiSetup() {
+  learn = Learn::Off;
+#ifdef ARDUINO
+  waitingWifi = false;
+  if ((csiEnabled || callbackRegistered || powerSaveChanged) && !release()) {
+    draw();
+    return;
+  }
+#endif
+#ifdef CARDPUTER_DEBUG_MIRROR
+  DebugMirror::pauseForWifi();
+#endif
+  Sabemos::openWifiSettingsFromCsi();
+}
+#endif
+
 void handleKey(char key) {
+#ifdef CPOS_CSI_NEEDS_RESTART
+  if (confirmWifiRestart) {
+    if (key == 'y') {
+      confirmWifiRestart = false;
+      AppStore::restartWithoutMesh(Screen::WifiCsi);
+      if (AppStore::installerMode()) openWifiSetup();
+    } else if (key == 'n') {
+      confirmWifiRestart = false;
+      draw();
+    }
+    return;
+  }
+#endif
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  if (key == 'w') {
+#ifdef CPOS_CSI_NEEDS_RESTART
+    if (!AppStore::installerMode()) {
+      confirmWifiRestart = true;
+      draw();
+      return;
+    }
+#endif
+    openWifiSetup();
+    return;
+  }
+#endif
 #ifdef ARDUINO
   if (key == 'r') {
     open();

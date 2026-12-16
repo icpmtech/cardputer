@@ -18,6 +18,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#if defined(ARDUINO) && !defined(CARDPUTER_OS_NO_MESH)
+#include <Preferences.h>
+#endif
 
 namespace CardputerOS {
 namespace AppStore {
@@ -46,6 +49,8 @@ constexpr uint32_t INSTALLER_MAGIC = 0xA9915701;
 RTC_NOINIT_ATTR uint32_t installerBoot;
 RTC_NOINIT_ATTR uint32_t installerTarget;
 bool installer = false;
+bool meshPreference = true;
+bool preferenceAvailable = true;
 Screen target = Screen::Apps;
 
 enum class View { Home, Catalog, Detail, SdApps, Busy, Message, ConfirmRestart };
@@ -279,7 +284,7 @@ bool memoryForTls(char* why, size_t capacity) {
 void startJob(Job next) {
 #ifndef CARDPUTER_OS_NO_MESH
   // Com a malha a correr nao ha memoria para Wi-Fi + HTTPS.
-  if (!installer) {
+  if (!installerMode()) {
     view = View::ConfirmRestart;
     draw();
     return;
@@ -768,16 +773,57 @@ void openCatalog(bool online) {
 }  // namespace
 
 bool takeInstallerBoot() {
+#if defined(ARDUINO) && !defined(CARDPUTER_OS_NO_MESH)
+  Preferences preferences;
+  preferenceAvailable = preferences.begin("cpos", false);
+  if (preferenceAvailable) {
+    meshPreference = preferences.getBool("mesh_on", true);
+    preferences.end();
+  } else {
+    meshPreference = false;
+    CPOS_LOGE("mesh", "falha ao ler preferencia; Meshtastic nao iniciado");
+  }
+#endif
   installer = installerBoot == INSTALLER_MAGIC;
   const Screen wanted = static_cast<Screen>(installerTarget);
-  target = installer && (wanted == Screen::Tempo || wanted == Screen::Sabemos) ? wanted
-                                                                              : Screen::Apps;
+  target = installer && (wanted == Screen::Tempo || wanted == Screen::Sabemos
+#if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) && defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
+                         || wanted == Screen::WifiCsi
+#endif
+                         ) ? wanted : Screen::Apps;
   installerBoot = 0;
   installerTarget = 0;
   return installer;
 }
 
-bool installerMode() { return installer; }
+bool installerMode() { return installer || !meshPreference; }
+
+bool meshEnabled() { return meshPreference; }
+
+bool meshPreferenceAvailable() { return preferenceAvailable; }
+
+bool setMeshEnabledAndRestart(bool enabled) {
+#if defined(ARDUINO) && !defined(CARDPUTER_OS_NO_MESH)
+  Preferences preferences;
+  if (!preferences.begin("cpos", false)) {
+    CPOS_LOGE("mesh", "falha ao abrir preferencia");
+    return false;
+  }
+  const bool saved = preferences.putBool("mesh_on", enabled) != 0;
+  preferences.end();
+  if (!saved) {
+    CPOS_LOGE("mesh", "falha ao guardar preferencia");
+    return false;
+  }
+  delay(100);
+  ESP.restart();
+#else
+  meshPreference = enabled;
+  preferenceAvailable = true;
+  installer = false;
+#endif
+  return true;
+}
 
 Screen bootTarget() { return target; }
 

@@ -5,6 +5,9 @@
 namespace CardputerOS {
 namespace WifiCsi {
 void open();
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+void openWifiSetup();
+#endif
 void close();
 void handleKey(char key);
 void update();

@@ -267,10 +267,16 @@ do outro costumam confundir-se.
 | `X` `X` | Na vista Lugares: apagar todos os lugares |
 | `C` | Calibrar de novo (fique quieto 10 s) |
 | `R` | Tentar novamente depois de um erro |
+| `W` | Ligar Wi-Fi e regressar ao CSI |
 | Backspace | Voltar ao menu |
 
-A app precisa de Wi-Fi ligado (Sabemos ou Definicoes > `W`). Sem rede mostra
-o erro e a indicacao de onde ligar.
+A app precisa de Wi-Fi ligado. `W` abre a escolha de rede; ao regressar, o
+CSI tenta usar a ligacao. Se o Meshtastic estiver ativo, pede confirmacao para
+reiniciar temporariamente sem a malha e volta ao modo normal ao sair do CSI.
+Se estiver desligado nas Definicoes, continua desligado ao sair. Na variante de
+depuracao o espelho e pausado para libertar memoria para o Wi-Fi; use o ecra
+e o teclado do aparelho. Sem microSD, a rede nao fica guardada para o
+proximo arranque.
 
 ![Wi-Fi CSI sem rede](../../imagens/ecras/csi-sem-wifi.png)
 

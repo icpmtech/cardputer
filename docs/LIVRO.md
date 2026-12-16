@@ -1,6 +1,8 @@
-# Aprender Cardputer: do primeiro programa ao nosso OS
+# Cardputer ADV: do Zero ao Seu Próprio Sistema
 
-![Capa de Aprender Cardputer: um Cardputer a mostrar o radar Wi-Fi CSI; Dr. Pedro Martins, Solution Arquitecto](imagens/capa.svg)
+![Capa do livro: um Cardputer a mostrar o radar Wi-Fi CSI; Dr. Pedro Martins, Solution Arquitecto](imagens/capa.svg)
+
+**Um guia prático de programação, aplicações, sensores e conectividade.**
 
 **Autor: Dr. Pedro Martins** · Solution Arquitecto
 
@@ -8,9 +10,23 @@
 
 [Instalador USB do Cardputer OS](https://livro.sabemos.app/flash/) — consulte a disponibilidade da imagem; a gravacao substitui o firmware existente.
 
-**2.a edicao.** Inclui os capitulos 19 a 24: Wi-Fi CSI, espelho de depuracao, som e redes, galeria, Sub-GHz e catalogo de apps. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
+**2.ª edição.** Inclui os capítulos 19 a 24: Wi-Fi CSI, espelho de depuração, som e redes, galeria, Sub-GHz e catálogo de apps. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
 
-Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. 
+Este livro é um percurso prático pelo **M5Stack Cardputer ADV**, desde os primeiros conceitos de hardware e C++ até à exploração do Cardputer OS e das suas aplicações. Ao longo de 24 capítulos, vai escrever pequenos programas, conhecer o firmware real e aprender a testar as suas ideias.
+
+### Para quem é
+
+Para curiosos, estudantes e criadores que querem aprender com um computador de bolso. Não precisa de experiência prévia com o Cardputer: os primeiros capítulos apresentam as ferramentas e os conceitos essenciais. Um computador com acesso à Internet ajuda a compilar, consultar as fontes e usar o emulador.
+
+### O que vai aprender
+
+- Distinguir memória, armazenamento, firmware e aplicações.
+- Programar em C++, desenhar no ecrã e ler o teclado sem bloquear o sistema.
+- Guardar e consultar ficheiros no microSD e compreender a partilha do barramento SPI.
+- Explorar sensores, Wi-Fi, Meshtastic, Sub-GHz e aplicações experimentais.
+- Compilar, experimentar no emulador e diagnosticar problemas no aparelho.
+
+Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de rádio ou outros acessórios identificam o hardware necessário; disponibilidade e comportamento dependem da variante de firmware e do equipamento.
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
@@ -53,6 +69,8 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**.
 
 No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as setas esquerda e direita. Em **Leitura Aa** pode mudar o tema, o tipo e o tamanho de letra; as preferencias ficam guardadas neste navegador. Use **Leitura continua** para voltar ao formato normal. Blocos de codigo e tabelas extensas podem ser percorridos dentro da pagina; os links do capitulo abrem os capitulos seguintes.
 
+Se está a começar, siga os capítulos 1 a 12 pela ordem. Para explorar uma funcionalidade específica, consulte os capítulos 13 a 24 e regresse aos fundamentos sempre que precisar. O emulador ajuda a conhecer os ecrãs, mas não substitui os testes no dispositivo.
+
 1. Leia o objetivo e observe a imagem.
 2. Siga o diagrama antes de ler o codigo.
 3. Distinga trechos explicativos de sketches completos.
@@ -62,7 +80,7 @@ No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as set
 
 Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alteracoes ao sketch do capitulo 7. O capitulo 9 estuda o firmware principal, que continua separado desses exemplos.
 
-**Gravar substitui o firmware existente.** Guarde uma copia de seguranca antes de experimentar. O autor nao garante que os sketches foram testados no seu dispositivo.
+**Gravar substitui o firmware existente.** Guarde uma copia de seguranca antes de experimentar. O autor nao garante que os sketches foram testados no seu dispositivo. Desligue a alimentacao antes de ligar ou remover um CAP e instale a antena adequada antes de alimentar um CAP de radio.
 
 ## Formato e limites
 
@@ -77,12 +95,14 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 
 ## O projeto que acompanha o livro
 
-O [firmware atual](../CardputerOS/CardputerOS.cpp) implementa menu de apps, biblioteca e explorador de TXT, definicoes de brilho, Sensores, Sobre, teste de teclado, leitor RSS do Sabemos e uma app Meshtastic para o CAP LoRa-1262. Sensores mostra acelerometro, giroscopio e bateria do ADV e identifica o microfone sem captar audio. Sabemos usa Wi-Fi; Meshtastic usa BLE para configuracao e LoRa para a malha. Iniciar Sabemos desliga BLE ate reiniciar. A variante Lite experimental acrescenta Wi-Fi CSI, GPS e Mercado (com alertas de preco); todas as variantes tem sons configuraveis e um cofre de redes Wi-Fi cifrado no microSD. A variante de depuracao envia o ecra e os registos para o PC. O nosso OS e um ambiente de apps integradas, nao um kernel independente nem um instalador de executaveis do cartao.
+O [firmware atual](../CardputerOS/CardputerOS.cpp) reune um menu de apps, biblioteca e explorador de TXT, definicoes, sensores, Sabemos e Meshtastic. Outras funcionalidades incluem GPS, Mercado, Wi-Fi CSI, depuracao e catalogo de apps, conforme a variante e o hardware disponivel. Audio Lab e uma experiencia de gravacao no microSD; o envio Wi-Fi ainda nao foi testado no aparelho. Meshtastic usa BLE para configuracao e LoRa para a malha; iniciar Sabemos desliga BLE ate reiniciar.
+
+O Cardputer OS e um ambiente de apps integradas, nao um kernel independente. O catalogo e o instalador de imagens de firmware sao experimentais: consulte o [capitulo 24](capitulos/24-apps-catalogo/README.md) e confirme as limitacoes antes de gravar.
 
 Notas, brilho persistente, marcadores persistentes e Unicode completo continuam a ser ideias futuras; as opcoes de som ja sao guardadas. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
 
 Consulte o [README principal](../README.md) para a instalacao e o [capitulo 11](capitulos/11-flash-testes/README.md) para a gravacao pelo Chrome na porta **8090**.
 
-![Contracapa: resumo do livro e quatro capturas das apps](imagens/contracapa.svg)
+![Contracapa: resumo do livro e cinco capturas das apps, incluindo Meshtastic](imagens/contracapa.svg)
 
 [Comecar no capitulo 1](capitulos/01-conhecer-cardputer/README.md) | [Indice principal](../README.md#livro-aprender-cardputer)

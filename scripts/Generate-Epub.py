@@ -19,7 +19,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 OUTPUT = DOCS / "aprender-cardputer.epub"
-TITLE = "Aprender Cardputer: do primeiro programa ao nosso OS"
+TITLE = "Cardputer ADV: do Zero ao Seu Próprio Sistema"
 AUTHOR = "Dr. Pedro Martins"
 CHAPTERS = sorted((DOCS / "capitulos").glob("*/README.md"))
 EXPECTED_CHAPTERS = 24
@@ -111,7 +111,7 @@ def convert(path, chapters, image_page, diagram_page, assets, diagram_number):
         text = re.sub(r"\[Descarregar o livro em EPUB\].*?\n", "", text)
         text = re.sub(r"- Para atualizar o EPUB apos alterar o livro,.*?\n", "", text)
         # A capa e a contracapa ja sao paginas proprias do EPUB.
-        text = re.sub(r"!\[Capa de Aprender Cardputer[^\n]*\n", "", text)
+        text = re.sub(r"!\[Capa do livro[^\n]*\n", "", text)
         text = re.sub(r"!\[Contracapa[^\n]*\n", "", text)
         text = text.replace(
             "cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.",

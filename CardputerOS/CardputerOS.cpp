@@ -56,6 +56,26 @@ bool mountShared() { return mount(false); }
 namespace CardputerOS {
 namespace {
 Screen screen = Screen::Menu;
+
+void drawBoot() {
+  auto& display = M5Cardputer.Display;
+  display.fillScreen(Ui::UI_BACKGROUND);
+  display.fillRoundRect(108, 24, 24, 24, 5, Ui::UI_ACCENT);
+  display.fillRect(114, 29, 12, 3, Ui::UI_TEXT);
+  display.fillRect(114, 29, 3, 8, Ui::UI_TEXT);
+  display.fillRect(114, 35, 12, 3, Ui::UI_TEXT);
+  display.fillRect(123, 35, 3, 8, Ui::UI_TEXT);
+  display.fillRect(114, 41, 12, 3, Ui::UI_TEXT);
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+  display.setTextSize(2);
+  display.setCursor(60, 58);
+  display.print("Sabemos OS");
+  display.setTextSize(1);
+  display.setTextColor(Ui::UI_SUBTEXT, Ui::UI_BACKGROUND);
+  display.setCursor(87, 88);
+  display.print("A iniciar...");
+  display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
+}
 }
 
 Screen currentScreen() { return screen; }
@@ -113,16 +133,24 @@ void handleEnter() {
       Sabemos::openSabemos();
 #ifndef CARDPUTER_OS_NO_MESH
     } else if (screen == Screen::Meshtastic) {
+      if (Launcher::selectedLaunchKey() == 'v') {
+        MeshUi::openAudio();
+        return;
+      }
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
       // Modo instalador: a malha nao arrancou; a app Apps explica e
       // BACKSPACE la reinicia com Meshtastic.
       if (AppStore::installerMode()) {
-        AppStore::open();
+        if (!AppStore::meshEnabled()) {
+          setScreen(Screen::Settings);
+          Settings::openMeshSetting();
+        } else {
+          AppStore::open();
+        }
         return;
       }
 #endif
-      if (Launcher::selectedLaunchKey() == 'v') MeshUi::openAudio();
-      else MeshUi::open();
+      MeshUi::open();
 #endif
     } else if (screen == Screen::Explorer) {
       Storage::openExplorer();
@@ -233,12 +261,19 @@ void handleBack() {
     MeshUi::close();
     showMenu();
 #endif
+  } else if (screen == Screen::Settings) {
+    if (!Settings::handleBack()) showMenu();
   } else if (screen == Screen::Library || screen == Screen::Reader ||
              screen == Screen::Explorer) {
     if (!Storage::handleBack()) showMenu();
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   } else if (screen == Screen::WifiCsi) {
     WifiCsi::close();
+#if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+    if (AppStore::installerMode() && AppStore::bootTarget() == Screen::WifiCsi) {
+      AppStore::leaveInstallerMode();
+    }
+#endif
     showMenu();
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
@@ -414,6 +449,7 @@ void setup() {
   M5Cardputer.Display.setBrightness(255);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
+  CardputerOS::drawBoot();
 #ifdef CARDPUTER_DEBUG_MIRROR
   CPOS_STAGE(3);
   CardputerOS::DebugMirror::begin();
@@ -437,11 +473,21 @@ void setup() {
 #endif
   (void)installerBoot;
 #ifndef CARDPUTER_OS_NO_MESH
-  if (!installerBoot) MeshtasticApp::begin();
-  else CPOS_LOGI("arranque", "modo instalador, Meshtastic parado");
+#ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
+  if (!CardputerOS::AppStore::installerMode()) MeshtasticApp::begin();
+  else CPOS_LOGI("arranque", "Meshtastic parado");
+#else
+  MeshtasticApp::begin();
+#endif
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   if (installerBoot) {
+#if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) && defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
+    if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::WifiCsi) {
+      CardputerOS::setScreen(CardputerOS::Screen::WifiCsi);
+      CardputerOS::WifiCsi::openWifiSetup();
+    } else
+#endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
     if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::Tempo) {
       CardputerOS::setScreen(CardputerOS::Screen::Tempo);
@@ -455,7 +501,16 @@ void setup() {
     CardputerOS::AppStore::open();
   } else
 #endif
-  CardputerOS::Launcher::drawMenu();
+  {
+#if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+    if (!CardputerOS::AppStore::meshPreferenceAvailable()) {
+      CardputerOS::setScreen(CardputerOS::Screen::Settings);
+      CardputerOS::Settings::showMeshPreferenceError();
+      CardputerOS::Settings::drawSettings();
+    } else
+#endif
+    CardputerOS::Launcher::drawMenu();
+  }
   CPOS_STAGE(6);
 #ifdef CARDPUTER_DEBUG_MIRROR
   Serial.println("[I] arranque: menu desenhado");

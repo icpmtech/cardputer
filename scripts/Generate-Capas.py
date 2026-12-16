@@ -17,8 +17,8 @@ IMAGES = ROOT / "docs" / "imagens"
 SCREENS = IMAGES / "ecras"
 W, H = 1600, 2400
 FONT = "Arial, Helvetica, sans-serif"
-EDITION = "2.a edicao"
-CHAPTERS = 22
+EDITION = "2.ª edição"
+CHAPTERS = 24
 
 
 def screen(name):
@@ -105,7 +105,7 @@ def device(x, y, width, screen_name, clip_id):
 
 
 def cover():
-    chips = ["Wi-Fi CSI", "Mercado", "Sabemos", "microSD", "Emulador"]
+    chips = ["C++", "microSD", "Wi-Fi", "Meshtastic", "Sub-GHz"]
     chip_svg, cx = [], 120
     for chip in chips:
         width = 34 + len(chip) * 19
@@ -113,16 +113,18 @@ def cover():
         chip_svg.append(text(cx + width // 2, 873, chip, 26, "#bff3e6", "bold", "middle"))
         cx += width + 18
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">
-  <title id="t">Aprender Cardputer: do primeiro programa ao nosso OS</title>
+  <title id="t">Cardputer ADV: do Zero ao Seu Próprio Sistema</title>
   <desc id="d">Capa do livro de Dr. Pedro Martins, com um Cardputer a mostrar o radar Wi-Fi CSI.</desc>
   {background()}
   <circle cx="800" cy="1300" r="720" fill="url(#brilho)"/>
   <g font-family="{FONT}">
     <path d="M120 200h120" stroke="#67e4c4" stroke-width="10" stroke-linecap="round"/>
-    {text(120, 290, "UM GUIA PRATICO PARA INICIANTES", 34, "#8debd3", "bold", spacing=6)}
-    {text(110, 470, "Aprender", 170, weight="bold")}
-    {text(110, 650, "Cardputer", 170, weight="bold")}
-    {text(120, 760, "do primeiro programa ao nosso OS", 56, "#cfe7ef")}
+    {text(120, 290, "UM GUIA PRÁTICO PARA INICIANTES", 34, "#8debd3", "bold", spacing=6)}
+    {text(110, 430, "Cardputer ADV:", 142, weight="bold")}
+    {text(110, 560, "do Zero ao", 112, weight="bold")}
+    {text(110, 680, "Seu Próprio Sistema", 112, weight="bold")}
+    {text(120, 760, "Um guia prático de programação,", 47, "#cfe7ef")}
+    {text(120, 815, "aplicações, sensores e conectividade.", 47, "#cfe7ef")}
     {''.join(chip_svg)}
     {device(200, 960, 1200, "csi-radar-linha", "capaEcra")}
     <rect x="120" y="2040" width="1360" height="2" fill="#5be0c1" fill-opacity=".35"/>
@@ -147,17 +149,16 @@ def thumbnail(x, y, width, name, caption):
 
 
 def back_cover():
-    blurb = ("Um curso pratico que comeca no primeiro programa no ecra e termina num sistema "
-             "operativo de bolso com apps reais: leitor de livros, noticias por Wi-Fi, cotacoes "
-             "com alertas, detecao de movimento por Wi-Fi CSI e um espelho de depuracao que "
-             "mostra no computador o que o aparelho esta a fazer.")
+    blurb = ("Descubra o Cardputer ADV e aprenda a transformá-lo num laboratório de bolso. "
+             "Dos primeiros passos em C++ à exploração do Cardputer OS, este guia junta "
+             "explicações, exercícios e exemplos para aprender fazendo.")
     blurb_svg, after = paragraph(120, 520, blurb, 40, 62)
     bullets = [
-        "Programar o ESP32-S3 em C++ com testes no computador",
-        "Ler o teclado, desenhar no ecra e guardar dados no microSD",
-        "Ligar ao Wi-Fi com HTTPS e guardar redes cifradas (AES-256-GCM)",
-        "Detetar pessoas com Wi-Fi CSI e estimar a zona em relacao ao router",
-        "Depurar o aparelho real com espelho do ecra e registos ao vivo",
+        "Programar em C++ e conhecer o firmware",
+        "Usar o ecrã, o teclado, os sensores e o microSD",
+        "Explorar Wi-Fi, Meshtastic e Sub-GHz",
+        "Conhecer apps, emulador e ferramentas de diagnóstico",
+        "Testar com cuidado e evoluir os seus projetos",
     ]
     bullet_svg = []
     y = after + 90
@@ -168,27 +169,28 @@ def back_cover():
         bullet_svg.append(text(170, y, item, 34, "#e7f3f7"))
     grid_y = y + 90
     thumbs = [
-        (150, grid_y, "menu-1", "Launcher com 2 paginas"),
-        (850, grid_y, "mercado-cotacao-alerta", "Mercado com alerta"),
-        (150, grid_y + 440, "csi-3d", "CSI em 3D"),
-        (850, grid_y + 440, "sabemos-noticias", "Noticias do Sabemos"),
+        (150, grid_y, "menu-1", "Menu de aplicações"),
+        (595, grid_y, "mercado-cotacao-alerta", "Mercado com alerta"),
+        (1040, grid_y, "mesh-mapa", "Meshtastic: mapa"),
+        (375, grid_y + 330, "csi-3d", "CSI em 3D"),
+        (815, grid_y + 330, "sabemos-noticias", "Notícias do Sabemos"),
     ]
-    thumb_svg = "".join(thumbnail(x, ty, 600, name, caption) for x, ty, name, caption in thumbs)
+    thumb_svg = "".join(thumbnail(x, ty, 410, name, caption) for x, ty, name, caption in thumbs)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">
-  <title id="t">Contracapa de Aprender Cardputer</title>
-  <desc id="d">Resumo do livro, o que vai aprender e quatro capturas das aplicacoes.</desc>
+  <title id="t">Contracapa de Cardputer ADV: do Zero ao Seu Próprio Sistema</title>
+  <desc id="d">Resumo do livro, o que vai aprender e cinco capturas das aplicacoes, incluindo o mapa Meshtastic.</desc>
   {background()}
   <g font-family="{FONT}">
     <path d="M120 200h120" stroke="#67e4c4" stroke-width="10" stroke-linecap="round"/>
-    {text(120, 300, "Do primeiro programa", 84, weight="bold")}
-    {text(120, 400, "ao nosso OS", 84, weight="bold")}
+    {text(120, 300, "Aprenda, experimente", 84, weight="bold")}
+    {text(120, 400, "e crie com o Cardputer", 84, weight="bold")}
     {blurb_svg}
     {''.join(bullet_svg)}
     {thumb_svg}
     <rect x="120" y="2200" width="1360" height="2" fill="#5be0c1" fill-opacity=".35"/>
     {text(120, 2270, "Dr. Pedro Martins  |  Solution Arquitecto", 36, "#e7f3f7", "bold")}
     {text(120, 2330, "Leitura web e EPUB: livro.sabemos.app", 30, "#9fc7d6")}
-    {text(1480, 2330, f"{EDITION} | {CHAPTERS} capitulos", 30, "#9fc7d6", anchor="end")}
+    {text(1480, 2330, f"{EDITION} | {CHAPTERS} capítulos", 30, "#9fc7d6", anchor="end")}
   </g>
 </svg>
 """

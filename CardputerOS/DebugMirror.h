@@ -38,6 +38,7 @@ extern volatile uint32_t cpos_mirror_stage;
 namespace CardputerOS {
 namespace DebugMirror {
 void begin();
+void pauseForWifi();
 void update();
 void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed);
 }

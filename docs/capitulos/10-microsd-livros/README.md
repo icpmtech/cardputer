@@ -64,6 +64,9 @@ O livro deste repositorio e escrito em Markdown para leitura no computador. Copi
 
 A lista tem ate 40 livros, na ordem devolvida pelo cartao. Cada abertura permite ate 2048 paginas. O nome pode ser abreviado visualmente; o ficheiro completo continua a ser a referencia usada para abrir.
 
+Ao fechar o livro, o indice de paginas e libertado da RAM; o ficheiro no
+cartao nao e alterado.
+
 ## 5. O que cabe numa pagina
 
 O leitor usa ate 39 caracteres por linha e 11 linhas. A largura e fixa e palavras longas podem ser partidas.

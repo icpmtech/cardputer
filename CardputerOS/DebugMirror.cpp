@@ -575,10 +575,13 @@ void handleCommand(const char* command) {
   ++cpos_commands;
   lastHostMs = millis();
   const bool wasActive = hostActive;
+  const bool enableMirror = std::strcmp(command, "@@MIRROR 1") == 0;
+  const bool disableMirror = std::strcmp(command, "@@MIRROR 0") == 0;
+  const bool closeSession = std::strcmp(command, "@@BYE") == 0;
   hostActive = true;
-  if (!wasActive || std::strcmp(command, "@@MIRROR 1") == 0) {
-    if (mirrorEnabled) installMirror();
-  }
+  if (enableMirror) mirrorEnabled = true;
+  else if (disableMirror) mirrorEnabled = false;
+  if ((!wasActive || enableMirror) && mirrorEnabled && !closeSession) installMirror();
   if (std::strcmp(command, "@@HELLO") == 0) {
     sendBoot();
     sendInfo();
@@ -593,12 +596,13 @@ void handleCommand(const char* command) {
     }
   } else if (std::strcmp(command, "@@BYE") == 0) {
     hostActive = false;
+    removeMirror();
   } else if (std::strcmp(command, "@@MIRROR 1") == 0) {
-    mirrorEnabled = true;
     forceFullFrame = true;
     sendInfo();
   } else if (std::strcmp(command, "@@MIRROR 0") == 0) {
     mirrorEnabled = false;
+    removeMirror();
     sendInfo();
   } else if (std::strcmp(command, "@@FRAME") == 0) {
     forceFullFrame = true;
@@ -695,6 +699,13 @@ void begin() {
   installMirror();
 }
 
+void pauseForWifi() {
+  mirrorEnabled = false;
+  removeMirror();
+  Serial.println("[I] espelho: pausado para Wi-Fi CSI");
+  if (hostActive) sendInfo();
+}
+
 void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   if (!pressed) return;
   char text[sizeof(bootRecord.lastKey)];
@@ -735,8 +746,10 @@ void update() {
   }
   readCommands();
   cpos_mirror_stage = 11;
-  if (hostActive && now - lastHostMs > SESSION_TIMEOUT_MS) {
+  // Os comandos podem atualizar lastHostMs depois da amostra inicial de now.
+  if (hostActive && millis() - lastHostMs > SESSION_TIMEOUT_MS) {
     hostActive = false;
+    removeMirror();
   }
 
   const Screen screen = currentScreen();

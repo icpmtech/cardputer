@@ -20,14 +20,17 @@ bool busy();
 
 // Firmware com Meshtastic: o catalogo e as descargas (Wi-Fi + HTTPS) nao
 // cabem na memoria com a malha a correr. "Modo instalador" e um arranque
-// sem Meshtastic, pedido daqui; o arranque seguinte volta ao normal.
+// sem Meshtastic, pedido daqui; o arranque seguinte volta a preferencia.
 bool takeInstallerBoot();  // chamar uma vez no arranque
 bool installerMode();
+bool meshEnabled();
+bool meshPreferenceAvailable();
+bool setMeshEnabledAndRestart(bool enabled);
 // App a abrir no arranque em modo instalador (Apps ou Tempo).
 Screen bootTarget();
 // Reinicia sem Meshtastic e abre "target" (tambem usado pela app Tempo).
 void restartWithoutMesh(Screen target);
-// Sai do modo instalador: reinicia com Meshtastic.
+// Sai do modo instalador temporario: reinicia com a preferencia guardada.
 void leaveInstallerMode();
 }
 }

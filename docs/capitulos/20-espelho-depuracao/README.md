@@ -83,6 +83,11 @@ Os eventos de tecla nunca mostram letras nem digitos: enviam apenas `*`,
 porque podem fazer parte de um nome de rede, de uma palavra-passe ou de uma
 pesquisa. Enter, Backspace e as teclas de navegacao continuam visiveis.
 
+O espelho reserva cerca de 65 KB de RAM para a imagem. `@@MIRROR 0` e
+**Desativar debug** libertam essa reserva; `@@MIRROR 1` volta a cria-la.
+Uma sessao USB que desapareca sem desligar tambem a liberta ao fim de cinco
+segundos.
+
 So as linhas do ecra que mudaram sao enviadas, para caber na velocidade da
 porta serie. Os registos usam niveis `[I]`, `[W]` e `[E]`; o painel do
 browser filtra-os e destaca os erros.

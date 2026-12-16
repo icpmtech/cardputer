@@ -2,6 +2,22 @@
 
 Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu de aplicacoes, leitor de livros offline, monitor de sensores e uma app Meshtastic para o CAP LoRa-1262. Usa Arduino/FreeRTOS no ESP32-S3; nao e um kernel proprio nem tem processos isolados ou instalacao de apps externas.
 
+Durante a inicializacao, o ecra apresenta o simbolo **Sabemos OS** e
+"A iniciar..." ate o menu ou a aplicacao de arranque estar pronta, sem
+adicionar uma espera nem carregar uma imagem do microSD.
+
+No firmware completo, **Definicoes > Meshtastic** permite desligar ou ligar
+a malha. Confirme com `Y` para guardar a escolha na NVS e reiniciar, ou
+cancele com `N` ou Backspace. Quando desligada, a malha nao e inicializada:
+as suas alocacoes dinamicas ficam disponiveis para outras apps, mas a memoria
+estatica do firmware continua reservada. LoRa Meshtastic, BLE de configuracao da malha e GPS da malha
+ficam indisponiveis. A escolha persiste ate voltar a liga-la; antes de ligar
+um CAP, instale a antena e confirme a configuracao de regiao e TX.
+
+Na app Wi-Fi CSI, `W` abre a configuracao de rede. Na variante com Meshtastic
+e pedida confirmacao para reiniciar sem a malha se estiver ativa; no firmware de depuracao o
+espelho e pausado para libertar memoria.
+
 ## Aplicacoes do OS
 
 **Audio Lab (em desenvolvimento):** no codigo do firmware completo, abra
@@ -32,7 +48,10 @@ LoRa de audio pelo CAP SX1262.
 - **microSD:** explora pastas e abre ficheiros TXT em qualquer pasta.
 - **Definicoes:** ajusta o brilho do ecra durante a sessao.
 
-O launcher usa um visual desktop compacto: oito cartoes com icones originais em duas paginas, selecao azul e barra inferior, desenhados para o ecra horizontal 240 x 135. A navegacao continua disponivel pelo teclado integrado.
+O launcher usa um visual desktop compacto: cartoes com icones originais, uma cor por app e barra inferior, desenhados para o ecra horizontal 240 x 135. A selecao usa a cor da app e um marcador claro; a navegacao continua disponivel pelo teclado integrado.
+
+Ao fechar um livro, o leitor liberta os indices de paginas da RAM; o ficheiro
+no microSD nao e alterado.
 
 Use **;** (cima), **.** (baixo), **,** (esquerda) e **/** (direita),
 sem Fn, nos menus, listas, leitor e brilho. Enter abre ou confirma;
@@ -154,7 +173,7 @@ O nivel da bateria e uma estimativa da biblioteca baseada na tensao, nao uma med
 
 ## Livro: aprender Cardputer
 
-Curso para iniciantes, do hardware ao desenvolvimento de apps para o nosso OS. Cada capitulo tem a sua pasta com um **README**, objetivos, explicacoes, exercicios, um diagrama Mermaid e uma ilustracao SVG original guardada no projeto. Os capitulos mais recentes incluem capturas reais das apps, com figuras numeradas (Figura capitulo.numero).
+**Cardputer ADV: do Zero ao Seu Próprio Sistema** e um curso para iniciantes, do hardware ao desenvolvimento de apps para o nosso OS. Cada capitulo tem a sua pasta com um **README**, objetivos, explicacoes, exercicios, um diagrama Mermaid e uma ilustracao SVG original guardada no projeto. Os capitulos mais recentes incluem capturas reais das apps, com figuras numeradas (Figura capitulo.numero).
 
 O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos de codigo. E um teto, nao um objetivo de preenchimento: cada texto tem o tamanho necessario para a sua licao. As imagens locais podem ser abertas pelo respetivo link; os diagramas Mermaid requerem um visualizador compativel, como o GitHub.
 
@@ -204,6 +223,14 @@ platformio run -e cardputer-os
 ```
 
 O ambiente `cardputer-os` usa apenas M5Cardputer e as bibliotecas Arduino necessarias. Os seus binarios ficam em `.pio\build\cardputer-os`; a primeira compilacao instala as dependencias em falta.
+
+Para recompilar incrementalmente o firmware completo de diagnostico no Windows,
+execute `.\scripts\Build-CardputerAdvDebug.ps1`. O script reutiliza
+`.pio\build-audio-check\cardputer-adv-debug` e nao grava o dispositivo. Nao
+execute duas compilacoes nessa pasta ao mesmo tempo nem apague a pasta entre
+builds. Mudancas de configuracao, dependencias ou flags podem exigir uma
+recompilacao maior. No Windows, os caminhos de inclusao comprimidos sao
+reutilizados durante cada build para evitar recalculos repetidos.
 
 ### Compilar com PlatformIO no VS Code
 
@@ -262,7 +289,7 @@ Na app **microSD**, `[D]` identifica pastas e `[F]` ficheiros; Enter abre pastas
 
 ## Projeto
 
-- [Aprender Cardputer: do primeiro programa ao nosso OS](docs/LIVRO.md): curso para iniciantes, com eletronica basica, C++, ecra, teclado e um exemplo completo de OS com app Contador.
+- [Cardputer ADV: do Zero ao Seu Próprio Sistema](docs/LIVRO.md): curso pratico de programacao, aplicacoes, sensores e conectividade.
 - [Skill para assistentes de IA](.github/skills/cardputer-adv/SKILL.md).
 - [Exemplo de livro](exemplos/boas-vindas.txt).
 - [Controlador do OS](CardputerOS/CardputerOS.cpp): ciclo principal e encaminhamento de eventos.
@@ -280,7 +307,7 @@ Para testar e validar o OS inteiro de forma interativa, sem hardware, execute `.
 
 ### Espelho e depuracao do aparelho real
 
-A variante `cardputer-os-debug` mantem uma copia do ecra em RAM (cerca de 64 KB) e envia-a pela USB, com batimentos de memoria e ciclo, eventos de ecra e tecla, o motivo do ultimo reinicio e os registos `[E]`/`[W]` das apps. Grave com `pio run -e cardputer-os-debug -t upload --upload-port COM7`, corra `node tools\emulador\server.js` e, na seccao **Dispositivo real** da pagina, escolha a porta e prima **Ligar**. A imagem do aparelho aparece ao vivo, e **Fonte do ecra: Dispositivo real** mostra-a dentro da imagem do emulador e envia-lhe as teclas. O painel **Erros detetados** junta panicos (com backtrace descodificado pelo `firmware.elf`), watchdog, falta de memoria, interface bloqueada, reinicios anormais e erros do ESP-IDF e do Arduino. Cada sessao fica gravada em `.pio\device-logs\`.
+A variante `cardputer-os-debug` mantem uma copia do ecra em RAM (cerca de 65 KB) e envia-a pela USB, com batimentos de memoria e ciclo, eventos de ecra e tecla, o motivo do ultimo reinicio e os registos `[E]`/`[W]` das apps. **Desativar debug** ou desligar o espelho liberta essa memoria; ao voltar a ligar, a copia e criada novamente. Grave com `pio run -e cardputer-os-debug -t upload --upload-port COM7`, corra `node tools\emulador\server.js` e, na seccao **Dispositivo real** da pagina, escolha a porta e prima **Ligar**. A imagem do aparelho aparece ao vivo, e **Fonte do ecra: Dispositivo real** mostra-a dentro da imagem do emulador e envia-lhe as teclas. O painel **Erros detetados** junta panicos (com backtrace descodificado pelo `firmware.elf`), watchdog, falta de memoria, interface bloqueada, reinicios anormais e erros do ESP-IDF e do Arduino. Cada sessao fica gravada em `.pio\device-logs\`.
 
 No Windows, reabrir a porta USB do ESP32-S3 deixa-o no modo de gravacao. Por isso, **Ligar** reinicia primeiro a aplicacao pelo esptool (bootloader e reinicio por watchdog) e mantem depois a porta aberta. Se o ecra parar e deixarem de chegar registos, use **Recuperar**. Pela mesma razao, esta variante termina a gravacao com reinicio por watchdog em vez de RTS.
 

@@ -3,6 +3,10 @@
 #include "Sound.h"
 #include "WifiVault.h"
 #include "MemoryManager.h"
+#if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
+#include "AppStore.h"
+#define CPOS_MESH_SETTING
+#endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 #include "Sabemos.h"
 #include "Navigation.h"
@@ -16,9 +20,29 @@ using namespace Ui;
 namespace {
 int brightnessPercent = 100;
 // Opcoes da lista: cima/baixo escolhe, esquerda/direita (ou ENTER) altera.
-enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory, ITEM_COUNT };
+enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory,
+#ifdef CPOS_MESH_SETTING
+  Mesh,
+#endif
+  ITEM_COUNT };
 int selectedItem = Brightness;
 [[maybe_unused]] char settingsMessage[40] = {};
+#ifdef CPOS_MESH_SETTING
+bool confirmMesh = false;
+
+void drawMeshConfirm() {
+  frame("MESHTASTIC", "Y confirmar   N cancelar");
+  auto& display = M5Cardputer.Display;
+  display.setCursor(3, 30);
+  display.print(AppStore::meshEnabled() ? "Desligar Meshtastic?" : "Ligar Meshtastic?");
+  display.setCursor(3, 48);
+  display.print("O dispositivo vai reiniciar.");
+  display.setCursor(3, 64);
+  display.print("LoRa e GPS da malha param");
+  display.setCursor(3, 76);
+  display.print("enquanto estiver desligado.");
+}
+#endif
 
 void drawItem(int item, int y, const char* label, const char* value) {
   const bool selected = item == selectedItem;
@@ -40,6 +64,10 @@ void changeSelected(bool increase) {
     Sound::setNavigationEnabled(!Sound::navigationEnabled());
   } else if (selectedItem == QuoteSound) {
     Sound::setQuotesEnabled(!Sound::quotesEnabled());
+#ifdef CPOS_MESH_SETTING
+  } else if (selectedItem == Mesh) {
+    confirmMesh = true;
+#endif
   }
 }
 
@@ -53,8 +81,14 @@ void freeMemoryNow() {
 }
 
 void drawSettings() {
+#ifdef CPOS_MESH_SETTING
+  if (confirmMesh) {
+    drawMeshConfirm();
+    return;
+  }
+#endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
-  frame("DEFINICOES", "setas mudar W Wi-Fi BACK menu");
+  frame("DEFINICOES", "setas mudar L memoria BACK");
 #else
   frame("DEFINICOES", "setas mudar  BACKSPACE menu");
 #endif
@@ -69,9 +103,14 @@ void drawSettings() {
   std::snprintf(freeText, sizeof(freeText), "%u KB%s",
                 static_cast<unsigned>(memory.freeHeap / 1024), memory.wifiOn ? " +Wi-Fi" : "");
   drawItem(FreeMemory, 68, "Memoria livre", freeText);
+#ifdef CPOS_MESH_SETTING
+  drawItem(Mesh, 82, "Meshtastic",
+           !AppStore::meshEnabled() ? "NAO" : AppStore::installerMode() ? "TEMP" : "SIM");
+#else
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(3, 84);
   display.print("ENTER/L libertar memoria e Wi-Fi.");
+#endif
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   if (settingsMessage[0]) {
     display.setTextColor(UI_ACCENT, UI_BACKGROUND);
@@ -87,6 +126,9 @@ void drawSettings() {
 }
 
 void handleDirection(Direction direction) {
+#ifdef CPOS_MESH_SETTING
+  if (confirmMesh) return;
+#endif
   if (direction == Direction::Up) {
     if (selectedItem == 0) return;
     --selectedItem;
@@ -100,6 +142,9 @@ void handleDirection(Direction direction) {
 }
 
 void handleEnter() {
+#ifdef CPOS_MESH_SETTING
+  if (confirmMesh) return;
+#endif
   if (selectedItem == Brightness) return;
   if (selectedItem == FreeMemory) {
     freeMemoryNow();
@@ -111,6 +156,21 @@ void handleEnter() {
 }
 
 void handleKey(char key) {
+#ifdef CPOS_MESH_SETTING
+  if (confirmMesh) {
+    if (key == 'n') {
+      confirmMesh = false;
+      drawSettings();
+    } else if (key == 'y') {
+      confirmMesh = false;
+      if (!AppStore::setMeshEnabledAndRestart(!AppStore::meshEnabled())) {
+        std::snprintf(settingsMessage, sizeof(settingsMessage), "Erro ao guardar. Tente de novo.");
+      }
+      drawSettings();
+    }
+    return;
+  }
+#endif
   if (key == 'l') {
     freeMemoryNow();
     drawSettings();
@@ -136,6 +196,29 @@ void handleKey(char key) {
   }
 #else
   (void)key;
+#endif
+}
+
+bool handleBack() {
+#ifdef CPOS_MESH_SETTING
+  if (confirmMesh) {
+    confirmMesh = false;
+    drawSettings();
+    return true;
+  }
+#endif
+  return false;
+}
+
+void showMeshPreferenceError() {
+  std::snprintf(settingsMessage, sizeof(settingsMessage), "Erro NVS: malha nao iniciada.");
+}
+
+void openMeshSetting() {
+#ifdef CPOS_MESH_SETTING
+  selectedItem = Mesh;
+  std::snprintf(settingsMessage, sizeof(settingsMessage), "Ative Meshtastic aqui.");
+  drawSettings();
 #endif
 }
 

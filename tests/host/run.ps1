@@ -11,6 +11,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes host.' }
 & $executable
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes host.' }
 
+$launcherColorsTest = Join-Path $build 'launcher_colors_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_MARKET_EXPERIMENTAL=1 `
+    -DCARDPUTER_TEMPO_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 `
+    -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_SUBGHZ_EXPERIMENTAL=1 `
+    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'launcher_colors_test.cpp') -o $launcherColorsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar cores do launcher.' }
+& $launcherColorsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha nas cores do launcher.' }
+
 $audioLabTest = Join-Path $build 'audio_lab_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -DAUDIO_LAB_TEST=1 `
     -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'audio_lab_test.cpp') `
@@ -113,6 +123,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste de memoria.' }
 & $memoryTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste de memoria.' }
 
+$meshSettingsTest = Join-Path $build 'mesh_settings_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'mesh_settings_test.cpp') -o $meshSettingsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar as definicoes Meshtastic.' }
+& $meshSettingsTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha nas definicoes Meshtastic.' }
+
 $feedsTest = Join-Path $build 'feeds_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'feeds_test.cpp') -o $feedsTest
@@ -144,11 +161,20 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha no teste dos lugares CSI.' }
 
 $csiNavTest = Join-Path $build 'csi_navigation_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 `
-    -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_WIFI_SETUP_EXPERIMENTAL=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'csi_navigation_test.cpp') -o $csiNavTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar navegacao CSI.' }
 & $csiNavTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha na navegacao CSI.' }
+
+$csiWifiFlowTest = Join-Path $build 'csi_wifi_flow_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 `
+    -DCARDPUTER_WIFI_SETUP_EXPERIMENTAL=1 -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'csi_wifi_flow_test.cpp') -o $csiWifiFlowTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar fluxo Wi-Fi do CSI.' }
+& $csiWifiFlowTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no fluxo Wi-Fi do CSI.' }
 
 $csiDeviceTest = Join-Path $build 'wifi_csi_device_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DARDUINO=10800 `

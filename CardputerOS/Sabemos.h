@@ -22,6 +22,9 @@ void openSabemos();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings();
 void openWifiSettingsFromSearch();
+#ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
+void openWifiSettingsFromCsi();
+#endif
 #endif
 // Liga, em segundo plano, a ultima rede guardada (cifrada) no microSD.
 void autoConnectSaved();

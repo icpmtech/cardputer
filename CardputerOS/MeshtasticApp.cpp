@@ -453,6 +453,7 @@ bool sendBroadcast(const char* text, char* error, size_t errorCapacity) {
 }
 
 bool prepareForWifi(char* error, size_t errorCapacity) {
+  if (!started) return true;
   if (config.network.wifi_enabled) {
     setError(error, errorCapacity,
              "Desative o Wi-Fi Meshtastic antes de usar Sabemos.");
@@ -470,7 +471,7 @@ bool prepareForWifi(char* error, size_t errorCapacity) {
   return true;
 }
 
-bool wifiOwnedByMesh() { return config.network.wifi_enabled; }
+bool wifiOwnedByMesh() { return started && config.network.wifi_enabled; }
 
 // --- Definicoes -----------------------------------------------------------
 
@@ -1048,6 +1049,7 @@ bool gpsPaused = false;
 }  // namespace
 
 bool beginExternalRadio(char* error, size_t errorCapacity) {
+  if (!started) return true;
   if (RadioLibInterface::instance != nullptr) {
     setError(error, errorCapacity, "Cap LoRa ligado: troque pelo CC1101.");
     return false;

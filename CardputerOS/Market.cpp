@@ -41,7 +41,12 @@ bool lastFailureWasDetail = false;
 bool showNews = false;
 bool liveMode = false;
 uint32_t lastLiveFetch = 0;
-Sabemos::SabemosItem news[Sabemos::MAX_SABEMOS_ITEMS] = {};
+struct MarketNewsItem {
+  char title[Sabemos::SABEMOS_TITLE_CAPACITY];
+  char description[Sabemos::SABEMOS_DESCRIPTION_CAPACITY];
+  char author[Sabemos::SABEMOS_AUTHOR_CAPACITY];
+};
+MarketNewsItem news[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t newsCount = 0;
 // Noticias como lista navegavel: setas escolhem, ENTER abre o artigo
 // (titulo completo, fonte e resumo com rolagem), BACKSPACE volta atras.
@@ -72,7 +77,7 @@ char taskQuery[QUERY_CAPACITY + 1] = {};
 SearchResult pendingResults[MAX_SEARCH_RESULTS] = {};
 size_t pendingResultCount = 0;
 Quote pendingQuote;
-Sabemos::SabemosItem pendingNews[Sabemos::MAX_SABEMOS_ITEMS] = {};
+MarketNewsItem pendingNews[Sabemos::MAX_SABEMOS_ITEMS] = {};
 size_t pendingNewsCount = 0;
 bool pendingNewsFailed = false;
 
@@ -89,6 +94,14 @@ Quote pendingLiveQuote;
 
 void draw();
 void onQuoteReceived(const char* previousSymbol, double previousPrice);
+
+MarketNewsItem marketNewsItem(const Sabemos::SabemosItem& item) {
+  MarketNewsItem result{};
+  std::memcpy(result.title, item.title, sizeof(result.title));
+  std::memcpy(result.description, item.description, sizeof(result.description));
+  std::memcpy(result.author, item.author, sizeof(result.author));
+  return result;
+}
 
 // Converte um volume de titulos para um texto compacto (ex: "41.3M").
 // Pura: nao depende do Arduino, para poder ser testada sem hardware.
@@ -176,7 +189,7 @@ void marketDetailTask(void*) {
   portENTER_CRITICAL(&marketFetchMux);
   if (succeeded) {
     pendingQuote = localQuote;
-    std::memcpy(pendingNews, localNews, newsBytes);
+    for (size_t i = 0; i < localNewsCount; ++i) pendingNews[i] = marketNewsItem(localNews[i]);
     pendingNewsCount = localNewsCount;
     pendingNewsFailed = localNewsFailed;
   }
@@ -471,7 +484,7 @@ void drawNewsArticle() {
   frame("MERCADO | NOTICIA", "setas rolar  BACK lista");
   if (selectedNews >= newsCount) return;
   auto& display = M5Cardputer.Display;
-  const Sabemos::SabemosItem& item = news[selectedNews];
+  const MarketNewsItem& item = news[selectedNews];
   char titleLines[3][40] = {};
   const int titleCount = Sabemos::wrapSabemosText(item.title, titleLines, 3);
   int y = 21;
@@ -725,7 +738,7 @@ void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testN
   quote = testQuote;
   quoteFromCache = false;
   newsCount = std::min(testNewsCount, Sabemos::MAX_SABEMOS_ITEMS);
-  for (size_t i = 0; i < newsCount; ++i) news[i] = testNews[i];
+  for (size_t i = 0; i < newsCount; ++i) news[i] = marketNewsItem(testNews[i]);
   newsFailed = false;
   resetNewsNavigation();
   showNews = false;

@@ -194,9 +194,10 @@ pode ser lido no explorador **microSD**, como qualquer outro TXT.
 - **Pilha da tarefa de cotacao:** a cotacao e ate oito noticias ocupavam
   quase 4 KB na pilha da tarefa que faz os dois pedidos HTTPS (cotacao e
   noticias). Nos primeiros testes, isso esgotava a pilha de 8 KB e
-  reiniciava o aparelho a meio do pedido, deixando o ecra preto. Esses
-  buffers passaram a `static` (memoria fixa, fora da pilha) e a pilha da
-  tarefa de detalhe subiu para 12 KB.
+  reiniciava o aparelho a meio do pedido, deixando o ecra preto. A lista
+  temporaria usa heap durante o pedido e a pilha da tarefa de detalhe
+  subiu para 12 KB. As listas residentes guardam apenas titulo, resumo e
+  autor, poupando 3200 bytes na variante Arduino sem alterar o ecra.
 
 ## 7. Simulador de rede (sem hardware)
 

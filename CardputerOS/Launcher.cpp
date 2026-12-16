@@ -13,58 +13,59 @@ struct AppEntry {
   // Tecla enviada a app depois de abrir (atalhos para uma vista: Ouvir e
   // Raposa abrem a Sub-GHz ja na Sintonia). 0 = nenhuma.
   char launchKey;
+  uint16_t color;
 };
 constexpr AppEntry APPS[] = {
-  {"Biblioteca", Screen::Library, '1', 0},
-  {"Sensores", Screen::Sensors, '2', 0},
-  {"Sobre", Screen::About, '3', 0},
-  {"Teclado", Screen::KeyboardTest, '4', 0},
-  {"Sabemos", Screen::Sabemos, '5', 0},
+  {"Biblioteca", Screen::Library, '1', 0, 0xFACB},
+  {"Sensores", Screen::Sensors, '2', 0, 0x5C5F},
+  {"Sobre", Screen::About, '3', 0, 0xB7EB},
+  {"Teclado", Screen::KeyboardTest, '4', 0, 0xFADC},
+  {"Sabemos", Screen::Sabemos, '5', 0, 0x5FFB},
 #ifndef CARDPUTER_OS_NO_MESH
-  {"Meshtastic", Screen::Meshtastic, '6', 0},
-  {"microSD", Screen::Explorer, '7', 0},
-  {"Definicoes", Screen::Settings, '8', 0},
-  {"Audio Lab", Screen::Meshtastic, 'v', 'v'},
+  {"Meshtastic", Screen::Meshtastic, '6', 0, 0xFD8B},
+  {"microSD", Screen::Explorer, '7', 0, 0xA3FF},
+  {"Definicoes", Screen::Settings, '8', 0, 0x67EB},
+  {"Audio Lab", Screen::Meshtastic, 'v', 'v', 0xFAD1},
 #else
-  {"microSD", Screen::Explorer, '6', 0},
-  {"Definicoes", Screen::Settings, '7', 0},
+  {"microSD", Screen::Explorer, '6', 0, 0xA3FF},
+  {"Definicoes", Screen::Settings, '7', 0, 0x67EB},
 #endif
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
-  {"Mercado", Screen::Market, 'm', 0},
+  {"Mercado", Screen::Market, 'm', 0, 0x5DFF},
 #endif
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
-  {"Tempo", Screen::Tempo, 't', 0},
+  {"Tempo", Screen::Tempo, 't', 0, 0xEFEB},
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
 #ifdef CARDPUTER_OS_NO_MESH
-  {"GPS", Screen::Gps, '9', 0},
+  {"GPS", Screen::Gps, '9', 0, 0xD2DF},
 #else
-  {"GPS", Screen::Gps, 'g', 0},
+  {"GPS", Screen::Gps, 'g', 0, 0xD2DF},
 #endif
 #endif
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 #ifdef CARDPUTER_OS_NO_MESH
-  {"Wi-Fi CSI", Screen::WifiCsi, '8', 0},
+  {"Wi-Fi CSI", Screen::WifiCsi, '8', 0, 0x5FF5},
 #else
-  {"Wi-Fi CSI", Screen::WifiCsi, 'c', 0},
+  {"Wi-Fi CSI", Screen::WifiCsi, 'c', 0, 0x5FF5},
 #endif
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
-  {"Sub-GHz", Screen::SubGhz, 'r', 0},
-  {"Ouvir", Screen::SubGhz, 'o', 'o'},
-  {"Raposa", Screen::SubGhz, 'x', 'c'},
-  {"Radioamador", Screen::SubGhz, 'h', 'l'},
-  {"RF", Screen::Rf, 'd', 0},
+  {"Sub-GHz", Screen::SubGhz, 'r', 0, 0xFBEB},
+  {"Ouvir", Screen::SubGhz, 'o', 'o', 0x7C1F},
+  {"Raposa", Screen::SubGhz, 'x', 'c', 0x97EB},
+  {"Radioamador", Screen::SubGhz, 'h', 'l', 0xFAD8},
+  {"RF", Screen::Rf, 'd', 0, 0x5FBF},
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
-  {"Apps", Screen::Apps, 'a', 0},
+  {"Apps", Screen::Apps, 'a', 0, 0xFE8B},
 #endif
   // Uma app por sensor (a app Sensores fica como vista geral).
-  {"Nivel", Screen::Level, 'n', 0},
-  {"Som", Screen::SoundMeter, 's', 0},
-  {"Bateria", Screen::Battery, 'b', 0},
-  {"Ultrassom", Screen::Ultrasonic, 'u', 0},
-  {"Pesquisa", Screen::Search, 'p', 0},
+  {"Nivel", Screen::Level, 'n', 0, 0xA2DF},
+  {"Som", Screen::SoundMeter, 's', 0, 0x5FEE},
+  {"Bateria", Screen::Battery, 'b', 0, 0xFACD},
+  {"Ultrassom", Screen::Ultrasonic, 'u', 0, 0x5CFF},
+  {"Pesquisa", Screen::Search, 'p', 0, 0xCFEB},
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 constexpr int PAGE_SIZE = 6;
@@ -218,13 +219,13 @@ void drawMenu() {
     const int position = i - first;
     const int x = 4 + (position % 3) * 78;
     const int y = 33 + (position / 3) * 36;
-    const uint16_t background = menuItem == i ? UI_ACCENT : UI_TILE;
+    const uint16_t background = menuItem == i ? APPS[i].color : UI_TILE;
     display.fillRoundRect(x, y, 76, 32, 7, background);
     // Marcador do cartao selecionado: traco claro (antes era da cor do fundo
     // e parecia um defeito de desenho no espelho do aparelho).
     if (menuItem == i) display.fillRoundRect(x + 3, y + 5, 3, 12, 1, UI_TEXT);
     drawAppIcon(i, x + 30, y + 2,
-                menuItem == i ? UI_BACKGROUND : UI_ACCENT, background);
+                menuItem == i ? UI_BACKGROUND : APPS[i].color, background);
     display.setTextColor(menuItem == i ? UI_BACKGROUND : UI_TEXT, background);
     display.setCursor(x + 2, y + 21);
     display.print(APPS[i].shortcut);

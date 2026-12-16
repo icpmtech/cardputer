@@ -87,11 +87,30 @@ void testLandscapeSetup() {
   assert(M5Cardputer.Display.width() == 240);
   assert(M5Cardputer.Display.height() == 135);
   assert(M5Cardputer.Display.rotation == 0);
+  CardputerOS::drawBoot();
+  assert(rowContains(58, "Sabemos OS"));
+  assert(rowContains(88, "A iniciar..."));
+  assert(hasRoundedRect(108, 24, 24, 24));
+  assert(M5Cardputer.Display.textSize == 1);
 }
 
 void testLauncherKeyboardShortcuts() {
   reset();
   drawMenu();
+  for (int i = 0; i < APP_COUNT; ++i) {
+    for (int j = i + 1; j < APP_COUNT; ++j) assert(APPS[i].color != APPS[j].color);
+  }
+  bool selectedColor = false;
+  for (const auto& rect : M5Cardputer.Display.roundedRects) {
+    if (rect.x == 4 && rect.y == 33 && rect.width == 76 && rect.height == 32 &&
+        rect.color == APPS[0].color) selectedColor = true;
+  }
+  assert(selectedColor);
+  bool nextIconColor = false;
+  for (const auto& op : M5Cardputer.Display.ops) {
+    if (op.color == APPS[1].color) nextIconColor = true;
+  }
+  assert(nextIconColor);
   assert(hasRoundedRect(4, 33, 76, 32));
   assert(hasRoundedRect(82, 33, 76, 32));
   assert(hasRoundedRect(160, 33, 76, 32));
@@ -448,6 +467,7 @@ void testReaderRegression() {
   assert(pageOffsets.size() == 2);
   CardputerOS::handleBack();
   assert(screen == Screen::Library && !book);
+  assert(pageOffsets.empty() && pageOffsets.capacity() == 0);
 }
 
 void testExplorerAndSettings() {
@@ -477,7 +497,7 @@ void testExplorerAndSettings() {
   assert(screen == Screen::Menu);
   drawMenu();
   assert(hasRoundedRect(36, 37, 12, 12));
-  assert(hasRect(41, 38, 1, 3, UI_ACCENT));
+  assert(hasRect(41, 38, 1, 3, APPS[menuItem].color));
   assert(rowContains(54, "microSD") && rowContains(54, "Definicoes"));
   CardputerOS::handleDirection(Direction::Right);
   assert(menuItem == 7);

@@ -93,6 +93,18 @@ int main() {
   std::snprintf(testQuote.symbol, sizeof(testQuote.symbol), "AAPL");
   std::snprintf(testQuote.name, sizeof(testQuote.name), "Apple Inc.");
   Sabemos::SabemosItem testNews[9] = {};
+  {
+    Sabemos::SabemosItem source{};
+    std::memset(source.title, 'T', sizeof(source.title) - 1);
+    std::memset(source.description, 'D', sizeof(source.description) - 1);
+    std::memset(source.author, 'A', sizeof(source.author) - 1);
+    std::snprintf(source.category, sizeof(source.category), "Categoria");
+    std::snprintf(source.image, sizeof(source.image), "https://example.invalid/imagem");
+    const auto compact = Market::marketNewsItem(source);
+    assert(std::strcmp(compact.title, source.title) == 0);
+    assert(std::strcmp(compact.description, source.description) == 0);
+    assert(std::strcmp(compact.author, source.author) == 0);
+  }
   for (int i = 0; i < 9; ++i) {
     std::snprintf(testNews[i].title, sizeof(testNews[i].title),
                   "Titulo %d da noticia com um texto longo que nao cabe numa linha", i + 1);

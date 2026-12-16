@@ -507,6 +507,7 @@ bool handleBack() {
   }
   if (currentScreen() == Screen::Reader) {
     book.close();
+    std::vector<uint32_t>().swap(pageOffsets);
     setScreen(readerReturn);
     if (readerReturn == Screen::Explorer) drawExplorer();
     else drawLibrary();
