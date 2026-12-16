@@ -30,7 +30,7 @@ int main() {
   using namespace CardputerOS;
   Settings::drawSettings();
   for (int i = 0; i < 4; ++i) Settings::handleDirection(Direction::Down);
-  assert(M5Cardputer.Display.lines[82].find("Meshtastic") != std::string::npos);
+  assert(M5Cardputer.Display.lines[70].find("Meshtastic") != std::string::npos);
   Settings::handleEnter();
   assert(M5Cardputer.Display.lines[30].find("Desligar") != std::string::npos);
   Settings::handleKey('n');
@@ -55,6 +55,6 @@ int main() {
   assert(AppStore::enabled && AppStore::saves == 3);
   AppStore::temporary = true;
   Settings::drawSettings();
-  assert(M5Cardputer.Display.lines[82].find("TEMP") != std::string::npos);
+  assert(M5Cardputer.Display.lines[70].find("TEMP") != std::string::npos);
   std::puts("PASS: escolha Meshtastic e confirmacao");
 }

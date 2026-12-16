@@ -18,6 +18,10 @@ Comece em `loop()`, onde a biblioteca e atualizada e as teclas sao lidas. Depois
 
 O launcher apresenta cartoes com icones de cores diferentes, ajustados ao ecra horizontal de 240 x 135. A app selecionada usa a sua cor no cartao e tem um marcador claro. Q/E mudam de pagina, e as teclas 1 a 8 abrem diretamente as apps. A Biblioteca usa as setas cima/baixo para mover pela lista e esquerda/direita para paginar. A app Teclado recebe caracteres e trata Tab, Enter e Backspace sem gravar texto. Sabemos usa Wi-Fi para ler um feed RSS e mostra titulos e resumos. A mesma tecla pode ter uma acao diferente conforme o ecra.
 
+Em Definicoes, Idioma permite escolher PT, EN, ES ou FR e guarda a escolha
+na NVS. O launcher e as Definicoes acompanham a escolha; os textos das
+restantes apps ainda nao estao traduzidos.
+
 Na variante `cardputer-os`, o launcher tem sete cartoes: nao existe a app Meshtastic, `6` abre microSD e `7` abre Definicoes. As restantes apps mantem-se.
 
 Este metodo chama-se seguir um percurso de execucao. E mais eficaz do que ler nomes ao acaso.

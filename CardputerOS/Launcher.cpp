@@ -1,5 +1,6 @@
 #include "Launcher.h"
 #include "Ui.h"
+#include "Language.h"
 #include <M5Cardputer.h>
 
 namespace CardputerOS {
@@ -72,6 +73,27 @@ constexpr int PAGE_SIZE = 6;
 constexpr int PAGE_COUNT = (APP_COUNT + PAGE_SIZE - 1) / PAGE_SIZE;
 
 int menuItem = 0;
+
+const char* appName(const AppEntry& app) {
+  if (app.launchKey == 'o') return Language::text("Ouvir", "Listen", "Escuchar", "Ecouter");
+  if (app.launchKey == 'c') return Language::text("Raposa", "Fox hunt", "Zorro", "Renard");
+  if (app.launchKey == 'l') return Language::text("Radioamador", "Ham radio", "Radioaf.", "Radioam.");
+  switch (app.screen) {
+    case Screen::Library: return Language::text("Biblioteca", "Library", "Biblioteca", "Livres");
+    case Screen::Sensors: return Language::text("Sensores", "Sensors", "Sensores", "Capteurs");
+    case Screen::About: return Language::text("Sobre", "About", "Acerca", "A propos");
+    case Screen::KeyboardTest: return Language::text("Teclado", "Keyboard", "Teclado", "Clavier");
+    case Screen::Settings: return Language::text("Definicoes", "Settings", "Ajustes", "Reglages");
+    case Screen::Market: return Language::text("Mercado", "Market", "Mercado", "Marche");
+    case Screen::Tempo: return Language::text("Tempo", "Weather", "Tiempo", "Meteo");
+    case Screen::Level: return Language::text("Nivel", "Level", "Nivel", "Niveau");
+    case Screen::SoundMeter: return Language::text("Som", "Sound", "Sonido", "Son");
+    case Screen::Battery: return Language::text("Bateria", "Battery", "Bateria", "Batterie");
+    case Screen::Ultrasonic: return Language::text("Ultrassom", "Ultrasound", "Ultrason.", "Ultrasons");
+    case Screen::Search: return Language::text("Pesquisa", "Search", "Buscar", "Recherche");
+    default: return app.name;
+  }
+}
 }
 void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background) {
   auto& display = M5Cardputer.Display;
@@ -209,11 +231,14 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
 }
 
 void drawMenu() {
-  frame("CARDPUTER OS", "setas mover  ENTER abrir");
+  frame("CARDPUTER OS", Language::text("setas mover  ENTER abrir", "arrows move  ENTER open",
+                                     "flechas mover ENTER abrir", "fleches bouger ENTER ouvrir"));
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 23);
-  display.printf("Aplicacoes  %d/%d  |  Q/E pagina", menuItem / PAGE_SIZE + 1, PAGE_COUNT);
+  display.printf(Language::text("Aplicacoes %d/%d | Q/E pagina", "Apps %d/%d | Q/E page",
+                                "Apps %d/%d | Q/E pagina", "Apps %d/%d | Q/E page"),
+                 menuItem / PAGE_SIZE + 1, PAGE_COUNT);
   const int first = (menuItem / 6) * 6;
   for (int i = first; i < APP_COUNT && i < first + 6; ++i) {
     const int position = i - first;
@@ -230,11 +255,12 @@ void drawMenu() {
     display.setCursor(x + 2, y + 21);
     display.print(APPS[i].shortcut);
     display.print(' ');
-    display.print(APPS[i].name);
+    display.print(appName(APPS[i]));
   }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   display.setCursor(8, 104);
-  display.print("Numero/letra: acesso rapido");
+  display.print(Language::text("Numero/letra: acesso rapido", "Number/letter: shortcut",
+                               "Numero/letra: acceso rapido", "Chiffre/lettre: raccourci"));
 }
 
 Screen selectedScreen() { return APPS[menuItem].screen; }

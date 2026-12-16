@@ -130,6 +130,14 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar as definicoes Meshtastic.' }
 & $meshSettingsTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha nas definicoes Meshtastic.' }
 
+$languageTest = Join-Path $build 'language_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_LANGUAGE_TEST=1 `
+    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'language_test.cpp') -o $languageTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste de idiomas.' }
+& $languageTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste de idiomas.' }
+
 $feedsTest = Join-Path $build 'feeds_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'feeds_test.cpp') -o $feedsTest

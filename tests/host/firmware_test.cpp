@@ -503,21 +503,21 @@ void testExplorerAndSettings() {
   assert(menuItem == 7);
   assert(hasRect(41, 38, 1, 3, UI_TILE));
   CardputerOS::handleEnter();
-  assert(screen == Screen::Settings && rowContains(26, "Brilho") && rowContains(26, "100%"));
+  assert(screen == Screen::Settings && rowContains(22, "Brilho") && rowContains(22, "100%"));
   for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Left);
   assert(brightnessPercent == 25 && M5Cardputer.Display.brightness == 63);
   for (int i = 0; i < 5; ++i) CardputerOS::handleDirection(Direction::Right);
   assert(brightnessPercent == 100 && M5Cardputer.Display.brightness == 255);
   // Som: baixo escolhe a opcao, direita/ENTER liga e desliga.
-  assert(rowContains(40, "Som ao navegar") && rowContains(40, "SIM"));
+  assert(rowContains(34, "Som ao navegar") && rowContains(34, "SIM"));
   CardputerOS::handleDirection(Direction::Down);
   CardputerOS::handleDirection(Direction::Right);
-  assert(!CardputerOS::Sound::navigationEnabled() && rowContains(40, "NAO"));
+  assert(!CardputerOS::Sound::navigationEnabled() && rowContains(34, "NAO"));
   CardputerOS::handleEnter();
-  assert(CardputerOS::Sound::navigationEnabled() && rowContains(40, "SIM"));
+  assert(CardputerOS::Sound::navigationEnabled() && rowContains(34, "SIM"));
   CardputerOS::handleDirection(Direction::Down);
   CardputerOS::handleEnter();
-  assert(!CardputerOS::Sound::quotesEnabled() && rowContains(54, "NAO"));
+  assert(!CardputerOS::Sound::quotesEnabled() && rowContains(46, "NAO"));
   CardputerOS::handleEnter();
   assert(CardputerOS::Sound::quotesEnabled());
   CardputerOS::handleDirection(Direction::Up);

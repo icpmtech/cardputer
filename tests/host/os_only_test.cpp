@@ -28,7 +28,7 @@ int main() {
     }
     return false;
   };
-  assert(hasSdIcon(Ui::UI_ACCENT));
+  assert(hasSdIcon(Launcher::APPS[5].color));
   assert(Launcher::handleKey('6'));
   Launcher::drawMenu();
   assert(hasSdIcon(Ui::UI_BACKGROUND));

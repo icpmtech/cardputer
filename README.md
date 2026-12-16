@@ -14,6 +14,10 @@ estatica do firmware continua reservada. LoRa Meshtastic, BLE de configuracao da
 ficam indisponiveis. A escolha persiste ate voltar a liga-la; antes de ligar
 um CAP, instale a antena e confirme a configuracao de regiao e TX.
 
+Em **Definicoes > Idioma**, as setas esquerda/direita ou Enter escolhem PT,
+EN, ES ou FR. A escolha e guardada na NVS. Atualmente estao traduzidos o
+launcher e as Definicoes; as restantes apps ainda mantem texto em portugues.
+
 Na app Wi-Fi CSI, `W` abre a configuracao de rede. Na variante com Meshtastic
 e pedida confirmacao para reiniciar sem a malha se estiver ativa; no firmware de depuracao o
 espelho e pausado para libertar memoria.

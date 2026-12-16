@@ -3,6 +3,7 @@
 #include "Sound.h"
 #include "WifiVault.h"
 #include "MemoryManager.h"
+#include "Language.h"
 #if defined(CARDPUTER_INSTALLER_EXPERIMENTAL) && !defined(CARDPUTER_OS_NO_MESH)
 #include "AppStore.h"
 #define CPOS_MESH_SETTING
@@ -24,6 +25,7 @@ enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory,
 #ifdef CPOS_MESH_SETTING
   Mesh,
 #endif
+  LanguageItem,
   ITEM_COUNT };
 int selectedItem = Brightness;
 [[maybe_unused]] char settingsMessage[40] = {};
@@ -31,16 +33,22 @@ int selectedItem = Brightness;
 bool confirmMesh = false;
 
 void drawMeshConfirm() {
-  frame("MESHTASTIC", "Y confirmar   N cancelar");
+  frame("MESHTASTIC", Language::text("Y confirmar   N cancelar", "Y confirm   N cancel",
+                                    "Y confirmar   N cancelar", "Y confirmer   N annuler"));
   auto& display = M5Cardputer.Display;
   display.setCursor(3, 30);
-  display.print(AppStore::meshEnabled() ? "Desligar Meshtastic?" : "Ligar Meshtastic?");
+  display.print(AppStore::meshEnabled()
+      ? Language::text("Desligar Meshtastic?", "Disable Meshtastic?", "Desactivar Meshtastic?", "Desactiver Meshtastic?")
+      : Language::text("Ligar Meshtastic?", "Enable Meshtastic?", "Activar Meshtastic?", "Activer Meshtastic?"));
   display.setCursor(3, 48);
-  display.print("O dispositivo vai reiniciar.");
+  display.print(Language::text("O dispositivo vai reiniciar.", "Device will restart.",
+                               "El dispositivo se reiniciara.", "L'appareil redemarrera."));
   display.setCursor(3, 64);
-  display.print("LoRa e GPS da malha param");
+  display.print(Language::text("LoRa e GPS da malha param", "Mesh LoRa and GPS stop",
+                               "LoRa y GPS de malla pararan", "LoRa et GPS mesh arretes"));
   display.setCursor(3, 76);
-  display.print("enquanto estiver desligado.");
+  display.print(Language::text("enquanto estiver desligado.", "while it is disabled.",
+                               "mientras este desactivado.", "tant qu'il est desactive."));
 }
 #endif
 
@@ -68,6 +76,17 @@ void changeSelected(bool increase) {
   } else if (selectedItem == Mesh) {
     confirmMesh = true;
 #endif
+  } else if (selectedItem == LanguageItem) {
+    const int count = static_cast<int>(Language::Id::Count);
+    const int current = static_cast<int>(Language::current());
+    const Language::Id next = static_cast<Language::Id>((current + (increase ? 1 : count - 1)) % count);
+    if (Language::set(next)) {
+      settingsMessage[0] = '\0';
+    } else {
+      std::snprintf(settingsMessage, sizeof(settingsMessage), "%s",
+                    Language::text("Erro ao guardar idioma.", "Failed to save language.",
+                                   "Error al guardar idioma.", "Echec sauvegarde langue."));
+    }
   }
 }
 
@@ -75,7 +94,9 @@ void changeSelected(bool increase) {
 void freeMemoryNow() {
   const uint32_t gained = MemoryManager::releaseAll();
   const MemoryManager::Stats now = MemoryManager::stats();
-  std::snprintf(settingsMessage, sizeof(settingsMessage), "Libertados %u KB. Livres %u KB.",
+  std::snprintf(settingsMessage, sizeof(settingsMessage),
+                Language::text("Libertados %u KB. Livres %u KB.", "Freed %u KB. Free %u KB.",
+                               "Liberados %u KB. Libres %u KB.", "Libere %u Ko. Libre %u Ko."),
                 static_cast<unsigned>(gained / 1024), static_cast<unsigned>(now.freeHeap / 1024));
 }
 }
@@ -88,40 +109,50 @@ void drawSettings() {
   }
 #endif
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
-  frame("DEFINICOES", "setas mudar L memoria BACK");
+  frame(Language::text("DEFINICOES", "SETTINGS", "AJUSTES", "REGLAGES"),
+        Language::text("setas mudar L memoria BACK", "arrows change L memory BACK",
+                       "flechas cambiar L memoria BACK", "fleches changer L memoire BACK"));
 #else
-  frame("DEFINICOES", "setas mudar  BACKSPACE menu");
+  frame(Language::text("DEFINICOES", "SETTINGS", "AJUSTES", "REGLAGES"),
+        Language::text("setas mudar  BACKSPACE menu", "arrows change BACKSPACE menu",
+                       "flechas cambiar BACKSPACE menu", "fleches changer BACKSPACE menu"));
 #endif
   auto& display = M5Cardputer.Display;
   char brightness[8];
   std::snprintf(brightness, sizeof(brightness), "%d%%", brightnessPercent);
-  drawItem(Brightness, 26, "Brilho", brightness);
-  drawItem(NavigationSound, 40, "Som ao navegar", Sound::navigationEnabled() ? "SIM" : "NAO");
-  drawItem(QuoteSound, 54, "Som cotacoes/alertas", Sound::quotesEnabled() ? "SIM" : "NAO");
+  const char* yes = Language::text("SIM", "YES", "SI", "OUI");
+  const char* no = Language::text("NAO", "NO", "NO", "NON");
+  drawItem(Brightness, 22, Language::text("Brilho", "Brightness", "Brillo", "Luminosite"), brightness);
+  drawItem(NavigationSound, 34, Language::text("Som ao navegar", "Navigation sound", "Sonido navegacion", "Son navigation"),
+           Sound::navigationEnabled() ? yes : no);
+  drawItem(QuoteSound, 46, Language::text("Som cotacoes/alertas", "Quotes/alerts sound", "Sonido cotiz./alertas", "Son cours/alertes"),
+           Sound::quotesEnabled() ? yes : no);
   const MemoryManager::Stats memory = MemoryManager::stats();
   char freeText[24];
   std::snprintf(freeText, sizeof(freeText), "%u KB%s",
                 static_cast<unsigned>(memory.freeHeap / 1024), memory.wifiOn ? " +Wi-Fi" : "");
-  drawItem(FreeMemory, 68, "Memoria livre", freeText);
+  drawItem(FreeMemory, 58, Language::text("Memoria livre", "Free memory", "Memoria libre", "Memoire libre"), freeText);
 #ifdef CPOS_MESH_SETTING
-  drawItem(Mesh, 82, "Meshtastic",
-           !AppStore::meshEnabled() ? "NAO" : AppStore::installerMode() ? "TEMP" : "SIM");
+  drawItem(Mesh, 70, "Meshtastic",
+           !AppStore::meshEnabled() ? no : AppStore::installerMode() ? "TEMP" : yes);
+  drawItem(LanguageItem, 82, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
 #else
-  display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
-  display.setCursor(3, 84);
-  display.print("ENTER/L libertar memoria e Wi-Fi.");
+  drawItem(LanguageItem, 70, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
 #endif
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
-  if (settingsMessage[0]) {
+  if (settingsMessage[0] || Language::hasError()) {
     display.setTextColor(UI_ACCENT, UI_BACKGROUND);
     display.setCursor(3, 96);
-    display.print(settingsMessage);
+    display.print(settingsMessage[0] ? settingsMessage
+        : Language::text("Erro NVS: idioma nao carregado.", "NVS error: language not loaded.",
+                         "Error NVS: idioma no cargado.", "Erreur NVS: langue non chargee."));
     display.setTextColor(UI_TEXT, UI_BACKGROUND);
   }
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   display.setCursor(3, 108);
-  display.print("W: Wi-Fi   E: esquecer redes");
+  display.print(Language::text("W: Wi-Fi   E: esquecer redes", "W: Wi-Fi   E: forget networks",
+                               "W: Wi-Fi   E: borrar redes", "W: Wi-Fi   E: oublier reseaux"));
 #endif
 }
 
@@ -164,7 +195,9 @@ void handleKey(char key) {
     } else if (key == 'y') {
       confirmMesh = false;
       if (!AppStore::setMeshEnabledAndRestart(!AppStore::meshEnabled())) {
-        std::snprintf(settingsMessage, sizeof(settingsMessage), "Erro ao guardar. Tente de novo.");
+        std::snprintf(settingsMessage, sizeof(settingsMessage), "%s",
+                      Language::text("Erro ao guardar. Tente de novo.", "Save failed. Try again.",
+                                     "Error al guardar. Reintente.", "Echec. Reessayez."));
       }
       drawSettings();
     }
@@ -182,9 +215,11 @@ void handleKey(char key) {
     // deixam de existir no aparelho e no cartao.
     const WifiVault::Result result = WifiVault::forgetAll();
     std::snprintf(settingsMessage, sizeof(settingsMessage), "%s",
-                  result == WifiVault::Result::Ok ? "Redes guardadas apagadas."
-                  : result == WifiVault::Result::NoCard ? "Chave apagada (sem microSD)."
-                                                        : "Falha ao apagar no microSD.");
+                  result == WifiVault::Result::Ok
+                    ? Language::text("Redes guardadas apagadas.", "Saved networks deleted.", "Redes guardadas borradas.", "Reseaux enregistres effaces.")
+                  : result == WifiVault::Result::NoCard
+                    ? Language::text("Chave apagada (sem microSD).", "Key deleted (no microSD).", "Clave borrada (sin microSD).", "Cle effacee (sans microSD).")
+                    : Language::text("Falha ao apagar no microSD.", "Failed to delete on microSD.", "Error al borrar en microSD.", "Echec suppression microSD."));
     drawSettings();
     return;
   }
@@ -211,13 +246,17 @@ bool handleBack() {
 }
 
 void showMeshPreferenceError() {
-  std::snprintf(settingsMessage, sizeof(settingsMessage), "Erro NVS: malha nao iniciada.");
+  std::snprintf(settingsMessage, sizeof(settingsMessage), "%s",
+                Language::text("Erro NVS: malha nao iniciada.", "NVS error: mesh not started.",
+                               "Error NVS: malla no iniciada.", "Erreur NVS: mesh non demarre."));
 }
 
 void openMeshSetting() {
 #ifdef CPOS_MESH_SETTING
   selectedItem = Mesh;
-  std::snprintf(settingsMessage, sizeof(settingsMessage), "Ative Meshtastic aqui.");
+  std::snprintf(settingsMessage, sizeof(settingsMessage), "%s",
+                Language::text("Ative Meshtastic aqui.", "Enable Meshtastic here.",
+                               "Active Meshtastic aqui.", "Activez Meshtastic ici."));
   drawSettings();
 #endif
 }
