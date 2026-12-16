@@ -15,6 +15,11 @@ const executable = process.env.EMULATOR_MESH_EXE || path.join(root, '.pio', 'hos
 // Cada passo tem um nome; o estado depois do passo e state(nome).
 const steps = [
   ['abrirAudioLauncher', 'KEY v'],
+  ['audioIp', 'KEY i'], ['audioIp1', 'KEY 1'], ['audioIp2', 'KEY .'],
+  ['audioIp3', 'KEY 2'], ['audioIpGuardado', 'SPECIAL ENTER'],
+  ['audioChave', 'KEY k'], ['audioChave1', 'KEY a'],
+  ['audioChaveInvalida', 'SPECIAL ENTER'], ['audioChaveCancelar', 'SPECIAL FN_DEL'],
+  ['audioEnviar', 'KEY s'],
   ['sairAudioLauncher', 'SPECIAL DEL'],
   ['abrir', 'KEY 6'],
   ['tentar', 'KEY x'], ['tentarEnter', 'SPECIAL ENTER'],    // envio sem regiao
@@ -97,11 +102,19 @@ const check = (name, fragment) => assert(has(name, fragment), `${name}: falta "$
 assert.equal(states[0].variant, 'mesh');
 assert(states[0].ops.some((op) => op.kind === 'text' && op.text === 'Meshtastic'), 'o launcher tem Meshtastic');
 check('abrirAudioLauncher', 'Audio Lab experimental');
+check('audioIp', 'IP do computador');
+check('audioIpGuardado', 'IP: 1.2');
+check('audioChave1', '*');
+assert(!text('audioChave1').includes('a'), 'a chave nao deve aparecer no ecra');
+check('audioChaveInvalida', 'Chave: 32 digitos hex.');
+check('audioChaveCancelar', 'Audio Lab experimental');
+check('audioEnviar', 'Wi-Fi indisponivel no emulador.');
 assert.equal(state('sairAudioLauncher').screen, 'Menu');
 check('sairAudioLauncher', 'Audio Lab');
 check('selecionarAudio', '> Audio Lab <');
 check('audioLab', 'Audio Lab experimental');
-check('audioLab', 'Wi-Fi e BLE: ainda indisponiveis.');
+check('audioLab', 'I IP  K chave  S enviar Wi-Fi');
+check('audioLab', 'LoRa audio e BLE indisponiveis.');
 check('voltarAudio', 'Inicio');
 
 // Estado de fabrica: sem regiao nao se transmite.

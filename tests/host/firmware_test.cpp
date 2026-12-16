@@ -15,6 +15,7 @@
 #include "../../CardputerOS/Storage.cpp"
 #include "../../CardputerOS/Settings.cpp"
 #include "../../CardputerOS/AudioLab.cpp"
+#include "../../CardputerOS/AudioLabWifi.cpp"
 #include "../../CardputerOS/MeshUi.cpp"
 #include "../../CardputerOS/CardputerOS.cpp"
 

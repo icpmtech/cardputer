@@ -15,9 +15,13 @@ reproducao ainda nao foram validadas no dispositivo fisico.
 O recetor experimental para computador inicia-se com
 `node tools\audio-lab\server.js` e apresenta uma chave temporaria. Aceita WAV
 PCM mono de 5 segundos e permite ouvir a ultima gravacao numa pagina da rede
-local. Usa HTTP sem cifra: utilize apenas uma rede de confianca. O envio
-Wi-Fi do firmware e os anuncios BLE ainda nao estao implementados; nao existe
-envio LoRa de audio pelo CAP SX1262.
+local. Ligue o Cardputer a mesma rede atraves de Sabemos, abra Audio Lab e
+use `I` para o IPv4 do computador, `K` para a chave mostrada no servidor e
+`S` para enviar a ultima gravacao da sessao. A porta e 4182. Backspace
+cancela o envio; o servidor confirma a rececao. HTTP nao cifra o audio nem a
+chave: utilize apenas uma rede de confianca. O envio foi testado no computador,
+mas ainda nao no aparelho. BLE ainda nao esta implementado; nao existe envio
+LoRa de audio pelo CAP SX1262.
 
 - **Biblioteca:** lista e le ficheiros TXT do microSD, com navegacao por paginas.
 - **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`), bateria em mV com percentagem estimada e identificacao do microfone MEMS integrado (sem captura de audio).

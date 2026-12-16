@@ -19,9 +19,18 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste Audio Lab.' }
 & $audioLabTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste Audio Lab.' }
 
+$audioWifiTest = Join-Path $build 'audio_lab_wifi_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DNOUSER -DWIN32_LEAN_AND_MEAN `
+    -DCARDPUTER_OS_NO_MESH=1 -DAUDIO_LAB_WIFI_TEST=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    (Join-Path $PSScriptRoot 'audio_lab_wifi_test.cpp') (Join-Path $root 'CardputerOS\AudioLabWifi.cpp') `
+    -lws2_32 -o $audioWifiTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste Wi-Fi do Audio Lab.' }
+node --test (Join-Path $PSScriptRoot 'audio_lab_wifi_test.js')
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste Wi-Fi do Audio Lab.' }
+
 $linkTest = Join-Path $build 'firmware_linkage_test.exe'
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
-             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi', 'AudioLab') |
+             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi', 'AudioLab', 'AudioLabWifi') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'linkage_test.cpp') $modules -o $linkTest

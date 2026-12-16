@@ -43,11 +43,14 @@ cardputer-adv (Meshtastic)**; mudar a simulacao nao altera o firmware do
 aparelho real.
 
 O codigo inclui um **Audio Lab experimental** no launcher (atalho `V`), ou em
-Meshtastic > Inicio > Enter > Audio Lab: Enter grava cinco segundos em WAV no
-microSD, `P` reproduz e
-Backspace cancela ou regressa. Cria `/audio-lab` quando necessario e nao
-substitui gravacoes existentes. Ainda nao foi validado no aparelho; envio de
-audio por Wi-Fi, BLE ou LoRa nao esta disponivel.
+Meshtastic > Inicio > Enter > Audio Lab. Enter grava cinco segundos em WAV no
+microSD, `P` reproduz e Backspace cancela ou regressa. Nao substitui gravacoes.
+Para enviar por Wi-Fi, ligue a rede em Sabemos e inicie no computador
+`node tools\audio-lab\server.js`: no Audio Lab, `I` define o IPv4 do
+computador, `K` a chave mostrada no servidor e `S` envia. A porta e 4182.
+HTTP nao cifra audio nem chave: use apenas uma rede de confianca. A gravacao,
+reproducao e o envio ainda nao foram testados no aparelho. BLE e LoRa audio
+nao estao disponiveis.
 
 Ao voltar a ligar com o LoRa, uma regiao e TX ja configuradas podem permitir
 transmissoes automaticas. Para testar sem emitir, desative TX com o CAP
@@ -82,7 +85,7 @@ Em Linux ou macOS basta `platformio run -e cardputer-adv`. No Windows esse coman
 
 No Windows a ligacao final tambem falhava com `lto-wrapper.exe: fatal error: CreateProcess`: com cerca de 1100 objetos, a otimizacao na ligacao (LTO) cria outra linha de comando demasiado longa. Os ambientes `cardputer-adv` desligam o LTO (`build_unflags = -flto`); o binario fica um pouco maior, cerca de 2,5 MB, e continua a caber na particao.
 
-Confirme que a compilacao terminou com sucesso. **Se falhar, pare:** um binario antigo pode continuar na pasta de build e nao inclui necessariamente as alteracoes atuais.
+Confirme que a compilacao terminou. **Se falhar, pare:** um binario antigo pode nao incluir as alteracoes atuais.
 
 Depois de uma compilacao bem-sucedida, prepare a imagem e inicie o instalador local:
 
@@ -91,11 +94,11 @@ Depois de uma compilacao bem-sucedida, prepare a imagem e inicie o instalador lo
 node .\web\serve.mjs
 ```
 
-O primeiro comando junta os segmentos da ultima compilacao; nao compila nem garante que um ficheiro antigo corresponda ao codigo atual. O segundo serve a pagina em `http://localhost:8090`. No Chrome de computador, abra esse endereco. A pagina usa Web Serial e precisa de Internet para carregar a biblioteca do instalador.
+O primeiro comando junta segmentos existentes; nao compila. O segundo serve `http://localhost:8090`. Abra no Chrome: a pagina usa Web Serial e precisa de Internet para carregar o instalador.
 
-Com o ADV desligado e o CAP retirado, mantenha G0 premido enquanto liga o cabo USB-C de dados e solte-o apos a ligacao. Feche os monitores serie. Na pagina, leia e aceite o aviso, selecione **Conectar por USB**, escolha a porta correta e confirme **Install**. Nao desligue o cabo durante a gravacao.
+Com o ADV desligado e o CAP retirado, mantenha G0 premido enquanto liga o cabo USB-C de dados e solte-o apos a ligacao. Feche os monitores serie. Aceite o aviso, selecione **Conectar por USB**, escolha a porta e confirme **Install**. Nao desligue o cabo durante a gravacao.
 
-O processo substitui o firmware existente; a opcao de apagar o dispositivo tambem remove dados da flash interna. Nao formata o microSD. O manifesto verifica a familia ESP32-S3, mas nao distingue todos os modelos: selecione apenas o Cardputer ADV correto.
+O processo substitui o firmware; apagar o dispositivo tambem remove dados da flash interna, mas nao formata o microSD. O manifesto nao distingue todos os modelos ESP32-S3: selecione apenas o Cardputer ADV correto.
 
 Quando terminar, desligue a alimentacao e o cabo, instale a antena no CAP e monte o CAP. So depois ligue o ADV. O [capitulo 11](../11-flash-testes/README.md) explica os detalhes, os offsets e a recuperacao de erros da gravacao.
 
@@ -299,12 +302,9 @@ O core Meshtastic tem uma consola serie que le a mesma porta USB para receber a 
 
 **Arranque.** O core procurava sensores tambem na porta Grove (G2/G1, `Wire1`). Sem nada ligado, o arranque ficava parado em `Scan for I2C devices on port 2`. Com o OS integrado essa porta deixa de ser iniciada. O expansor do CAP fica no barramento interno (G8/G9), que continua a ser lido.
 
-Num teste sem CAP, o menu surgiu cerca de 23 segundos depois do arranque. Os
-registos mostram duas tentativas de detetar o SX1262, primeiro com TCXO e
-depois com XTAL, cada uma com cerca de 10 segundos; ambas falharam antes de
-desenhar o menu. Isto descreve o teste sem CAP, nao prova uma falha do cartao
-nem estabelece o tempo de arranque com o CAP ligado. As tentativas nao foram
-removidas, para nao assumir que um modulo ausente e igual a um modulo lento.
+Num teste sem CAP, o menu demorou cerca de 23 segundos: duas tentativas de
+detetar o SX1262, com TCXO e com XTAL, duraram cerca de 10 segundos cada.
+Isto nao prova falha do cartao nem determina o tempo com CAP ligado.
 
 Resultado no aparelho real (Cardputer ADV com Cap LoRa-1262 e antena):
 
@@ -316,7 +316,7 @@ Resultado no aparelho real (Cardputer ADV com Cap LoRa-1262 e antena):
 
 *Figura 16.19: no aparelho, depois de `T`, `Oi`, ENTER e `Y`, o envio e recusado como no emulador: sem regiao nao ha transmissao.*
 
-Com as opcoes de memoria da secao 5, o mesmo firmware de depuracao passou de cerca de 36 KB livres (maior bloco 27 KB) para 81 KB livres (maior bloco 71 KB). A RAM estatica desceu de 48,2% para 43,9% e o firmware de 75,2% para 67,3% da particao. Ja ha memoria para mapas e HTTPS mesmo com o espelho:
+Com as opcoes da secao 5, a memoria livre passou de 36 KB (maior bloco 27 KB) para 81 KB (maior bloco 71 KB). A RAM estatica desceu de 48,2% para 43,9% e o firmware de 75,2% para 67,3% da particao:
 
 ![Memoria no aparelho real](../../imagens/ecras/mesh-aparelho-memoria.png)
 
@@ -324,7 +324,7 @@ Com as opcoes de memoria da secao 5, o mesmo firmware de depuracao passou de cer
 
 ## 8. App Sub-GHz com o Cap CC1101
 
-O [Cap CC1101](https://docs.m5stack.com/en/cap/Cap_CC1101) e outro CAP para o Cardputer ADV: um radio de 300 a 928 MHz. A app **Sub-GHz** (tecla `R` no menu) usa-o como analisador de espectro, so em rececao, com as antenas de 868, 433 e 315 MHz. Tambem esta neste firmware Meshtastic, com tres cuidados:
+O [Cap CC1101](https://docs.m5stack.com/en/cap/Cap_CC1101) e um radio de 300 a 928 MHz. A app **Sub-GHz** (`R` no menu) usa-o como analisador de espectro, so em rececao, com antenas de 868, 433 e 315 MHz. Neste firmware Meshtastic:
 
 - O Cap CC1101 e o Cap LoRa-1262 usam o mesmo CS (G5): com o Cap LoRa a responder, a app recusa ("Cap LoRa ligado: troque pelo CC1101.") e nunca fala com o SX1262.
 - A UART do GPS do core usa G15/G13, os pinos GDO0 e RF_SW0 do CC1101: o GPS para enquanto a app esta aberta.

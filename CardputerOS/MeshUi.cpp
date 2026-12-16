@@ -5,6 +5,7 @@
 // escolhe o destino (canal "#nome" ou no "@nome").
 #include "MeshUi.h"
 #include "AudioLab.h"
+#include "AudioLabWifi.h"
 #include "MeshtasticApp.h"
 #include "Navigation.h"
 #include "Sabemos.h"
@@ -57,7 +58,7 @@ enum Action : uint8_t {
   ActResetNodes, ActNodeDetails, ActNearbyWifi, ActAudioLab
 };
 
-enum class Input : uint8_t { Message, LongName, ShortName, ChannelName };
+enum class Input : uint8_t { Message, LongName, ShortName, ChannelName, AudioHost, AudioToken };
 
 struct MenuItem {
   char label[26];
@@ -70,6 +71,9 @@ constexpr size_t MENU_ROWS = 7;
 Page page = Page::Home;
 Mode mode = Mode::Pages;
 bool audioFromLauncher = false;
+bool audioWifiNotice = false;
+char audioHost[16] = {};
+char audioToken[33] = {};
 size_t cursor[PAGE_COUNT] = {};
 
 char menuTitle[24] = {};
@@ -527,18 +531,24 @@ void drawWifiView() {
 
 void drawAudioView() {
   header("Audio Lab experimental");
-  text(2, TOP, WHITE, AudioLab::message());
+  text(2, TOP, WHITE, audioWifiNotice ? AudioLabWifi::message() : AudioLab::message());
   char line[COLUMNS + 8];
-  if (AudioLab::state() == AudioLab::State::Recording ||
+  if (AudioLabWifi::state() == AudioLabWifi::State::Sending) {
+    std::snprintf(line, sizeof(line), "Envio: %u%%", AudioLabWifi::progress());
+    text(2, TOP + LINE, CYAN, line);
+  } else if (AudioLab::state() == AudioLab::State::Recording ||
       AudioLab::state() == AudioLab::State::Playing) {
     std::snprintf(line, sizeof(line), "Progresso: %u%%", AudioLab::progress());
     text(2, TOP + LINE, CYAN, line);
   } else if (AudioLab::filename()[0]) {
     text(2, TOP + LINE, WHITE, AudioLab::filename());
   }
-  text(2, TOP + 3 * LINE, DIM, "5 s WAV local no microSD.");
-  text(2, TOP + 4 * LINE, YELLOW, "LoRa: envio indisponivel.");
-  text(2, TOP + 5 * LINE, DIM, "Wi-Fi e BLE: ainda indisponiveis.");
+  std::snprintf(line, sizeof(line), "IP: %s  chave: %s", audioHost[0] ? audioHost : "-",
+                audioToken[0] ? "sim" : "nao");
+  text(2, TOP + 2 * LINE, DIM, line);
+  text(2, TOP + 3 * LINE, CYAN, "I IP  K chave  S enviar Wi-Fi");
+  text(2, TOP + 4 * LINE, YELLOW, "HTTP sem cifra; use rede segura.");
+  text(2, TOP + 5 * LINE, DIM, "LoRa audio e BLE indisponiveis.");
   footer("ENTER gravar  P ouvir  DEL voltar");
 }
 
@@ -936,6 +946,8 @@ void drawInput() {
   if (inputKind == Input::LongName) { title = "Nome longo"; hint = "ENTER gravar (ate 39)"; }
   else if (inputKind == Input::ShortName) { title = "Nome curto"; hint = "ENTER gravar (ate 4)"; }
   else if (inputKind == Input::ChannelName) { title = "Novo canal"; hint = "ENTER criar (ate 11)"; }
+  else if (inputKind == Input::AudioHost) { title = "IP do computador"; hint = "ENTER guardar  DEL apaga"; }
+  else if (inputKind == Input::AudioToken) { title = "Chave Audio Lab"; hint = "32 hex  ENTER guardar"; }
   header(title);
   char line[COLUMNS + 8];
   if (inputKind == Input::Message) {
@@ -948,7 +960,13 @@ void drawInput() {
   size_t offset = 0;
   int y = TOP + LINE + 4;
   do {
-    std::snprintf(line, sizeof(line), "%.38s", input + offset);
+    if (inputKind == Input::AudioToken) {
+      const size_t count = inputLength - offset < 38 ? inputLength - offset : 38;
+      std::memset(line, '*', count);
+      line[count] = '\0';
+    } else {
+      std::snprintf(line, sizeof(line), "%.38s", input + offset);
+    }
     text(2, y, WHITE, line);
     offset += 38;
     y += LINE;
@@ -1446,6 +1464,31 @@ void openPageMenu() {
 void submitInput() {
   char result[48] = {};
   bool ok = false;
+  if (inputKind == Input::AudioHost || inputKind == Input::AudioToken) {
+    if (inputKind == Input::AudioHost) {
+      if (inputLength < sizeof(audioHost)) {
+        std::memcpy(audioHost, input, inputLength + 1);
+        ok = true;
+      }
+    } else if (inputLength == 32) {
+      ok = true;
+      for (size_t i = 0; i < inputLength; ++i) {
+        if (input[i] >= 'A' && input[i] <= 'F') input[i] += 'a' - 'A';
+        if (!((input[i] >= '0' && input[i] <= '9') ||
+              (input[i] >= 'a' && input[i] <= 'f'))) ok = false;
+      }
+      if (ok) std::memcpy(audioToken, input, sizeof(audioToken));
+    }
+    if (!ok) {
+      setNotice(inputKind == Input::AudioHost ? "IP demasiado longo." : "Chave: 32 digitos hex.");
+      return;
+    }
+    std::memset(input, 0, sizeof(input));
+    inputLength = 0;
+    audioWifiNotice = false;
+    mode = Mode::AudioView;
+    return;
+  }
   switch (inputKind) {
     case Input::Message:
       ok = MeshtasticApp::sendText(input, destChannel, destNode, result, sizeof(result));
@@ -1468,6 +1511,8 @@ void submitInput() {
       ok = MeshtasticApp::addChannel(input, result, sizeof(result));
       if (ok) page = Page::Channels;
       break;
+    case Input::AudioHost:
+    case Input::AudioToken: break;
   }
   setNotice(result);
   // Num erro de envio o texto fica guardado: TAB/ENTER voltam a tentar.
@@ -1589,11 +1634,22 @@ void handleDirection(Direction direction) {
 
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
   if (keys.fn && keys.del) {
+    if (mode == Mode::Input &&
+        (inputKind == Input::AudioHost || inputKind == Input::AudioToken)) {
+      std::memset(input, 0, sizeof(input));
+      inputLength = 0;
+      mode = Mode::AudioView;
+      draw();
+      return;
+    }
     if (mode == Mode::AudioView && audioFromLauncher) {
       exitApp();
       return;
     }
-    if (mode == Mode::AudioView) AudioLab::stop();
+    if (mode == Mode::AudioView) {
+      AudioLabWifi::stop();
+      AudioLab::stop();
+    }
     if (mode == Mode::Pages) {
       exitApp();
     } else {
@@ -1604,17 +1660,37 @@ void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
   }
   if (mode == Mode::AudioView) {
     if (keys.del) {
+      if (AudioLabWifi::state() == AudioLabWifi::State::Sending) {
+        AudioLabWifi::stop();
+        audioWifiNotice = true;
+        draw();
+        return;
+      }
       if (audioFromLauncher) {
         exitApp();
         return;
       }
       AudioLab::stop();
       mode = Mode::Pages;
-    } else if (keys.enter) {
+    } else if (keys.enter && AudioLabWifi::state() != AudioLabWifi::State::Sending) {
+      audioWifiNotice = false;
       AudioLab::record();
     } else {
       for (char key : keys.word) {
-        if (key == 'p' || key == 'P') AudioLab::play();
+        if (AudioLabWifi::state() == AudioLabWifi::State::Sending) break;
+        if (key == 'p' || key == 'P') {
+          audioWifiNotice = false;
+          AudioLab::play();
+        } else if (AudioLab::state() != AudioLab::State::Recording &&
+                   AudioLab::state() != AudioLab::State::Playing) {
+          if (key == 'i' || key == 'I') startInput(Input::AudioHost, audioHost);
+          else if (key == 'k' || key == 'K') startInput(Input::AudioToken);
+          else if (key == 's' || key == 'S') {
+            AudioLabWifi::start(AudioLab::state() == AudioLab::State::Ready ?
+                                AudioLab::filename() : "", audioHost, audioToken);
+            audioWifiNotice = true;
+          }
+        }
       }
     }
     draw();
@@ -1652,7 +1728,8 @@ void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
   if (mode == Mode::Input) {
     if (keys.del) {
       if (inputLength) input[--inputLength] = '\0';
-      else mode = Mode::Pages;
+      else mode = (inputKind == Input::AudioHost || inputKind == Input::AudioToken) ?
+                  Mode::AudioView : Mode::Pages;
       draw();
     } else if (keys.enter) {
       submitInput();
@@ -1720,20 +1797,25 @@ void openAudio() {
 }
 
 void close() {
+  AudioLabWifi::stop();
   AudioLab::stop();
+  std::memset(audioToken, 0, sizeof(audioToken));
   audioFromLauncher = false;
   mode = Mode::Pages;
   downloading = false;
   inputLength = 0;
-  input[0] = '\0';
+  std::memset(input, 0, sizeof(input));
 }
 
 void update() {
   if (currentScreen() != Screen::Meshtastic) return;
   if (mode == Mode::AudioView) {
     const AudioLab::State previous = AudioLab::state();
+    const AudioLabWifi::State previousWifi = AudioLabWifi::state();
     AudioLab::update();
+    AudioLabWifi::update();
     if (previous != AudioLab::state() ||
+        previousWifi != AudioLabWifi::state() ||
         static_cast<uint32_t>(millis() - lastDraw) >= 500) draw();
   }
   MeshtasticApp::Status status = {};

@@ -8,13 +8,13 @@
 
 [Instalador USB do Cardputer OS](https://livro.sabemos.app/flash/) — consulte a disponibilidade da imagem; a gravacao substitui o firmware existente.
 
-**2.a edicao.** Acrescenta os capitulos 19 a 22 (Wi-Fi CSI, espelho de depuracao, som, alertas e redes cifradas, galeria), atualiza os capitulos 14, 15 e 18 e inclui capturas reais das apps tiradas no emulador com o firmware do aparelho.
+**2.a edicao.** Inclui os capitulos 19 a 24: Wi-Fi CSI, espelho de depuracao, som e redes, galeria, Sub-GHz e catalogo de apps. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
 
-Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A edicao por capitulos substitui o texto unico anterior: cada capitulo tem uma pasta com o seu README, navegacao, exercicios, um diagrama Mermaid e uma ilustracao SVG original.
+Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. 
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
-## Indice dos 22 capitulos
+## Indice dos 24 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -45,7 +45,7 @@ Este livro e um curso pratico para iniciantes no **M5Stack Cardputer ADV**. A ed
 
 ## Numeracao
 
-- **Capitulos** numerados de 01 a 22, pela ordem de estudo.
+- **Capitulos** numerados de 01 a 24, pela ordem de estudo.
 - **Figuras** numeradas por capitulo: "Figura 19.4" e a quarta figura do capitulo 19. As figuras dos capitulos 1 a 13 mantem a numeracao original.
 - **Paginas:** no **Modo livro** o rodape mostra o capitulo e a pagina (por exemplo "Cap. 19 | Pagina 3 de 12"). No EPUB, a numeracao de paginas e a do leitor.
 
@@ -62,7 +62,7 @@ No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as set
 
 Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alteracoes ao sketch do capitulo 7. O capitulo 9 estuda o firmware principal, que continua separado desses exemplos.
 
-**Gravar substitui o firmware existente.** Guarde uma copia de seguranca antes de experimentar. O livro nao afirma que os sketches foram testados no seu dispositivo.
+**Gravar substitui o firmware existente.** Guarde uma copia de seguranca antes de experimentar. O autor nao garante que os sketches foram testados no seu dispositivo.
 
 ## Formato e limites
 
