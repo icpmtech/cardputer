@@ -30,6 +30,7 @@ struct Status {
 struct Node {
   uint32_t number;
   float snr;
+  bool hasSignal;
   uint32_t lastHeard;  // segundos desde que foi ouvido (0 = desconhecido)
   uint8_t hopsAway;    // 0xFF = desconhecido
   bool self;
@@ -37,6 +38,10 @@ struct Node {
   double latitude;   // graus
   double longitude;  // graus
   int32_t altitude;  // metros
+  bool hasBattery;
+  uint32_t batteryLevel;  // 0-100%, >100 = alimentacao externa
+  bool hasVoltage;
+  float voltage;
   char shortName[6];
   char longName[24];
 };

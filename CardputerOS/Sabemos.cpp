@@ -74,10 +74,11 @@ uint32_t sabemosPhaseStarted = 0;
 char sabemosError[72] = {};
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 constexpr size_t MAX_WIFI_NETWORKS = 10;
-struct WifiNetwork { char ssid[WIFI_SSID_CAPACITY + 1]; int rssi; bool open; };
-WifiNetwork wifiNetworks[MAX_WIFI_NETWORKS] = {};
+NearbyWifi wifiNetworks[MAX_WIFI_NETWORKS] = {};
 size_t wifiNetworkCount = 0;
 size_t selectedWifiNetwork = 0;
+NearbyScan nearbyState = NearbyScan::Idle;
+char nearbyError[72] = {};
 bool wifiSettingsOnly = false;
 bool wifiReturnToSearch = false;  // aberto pela app Pesquisa: volta a Pesquisa
 bool showWifiPassword = false;
@@ -86,11 +87,15 @@ char wifiLogMessage[48] = {};
 char wifiStatusMessage[48] = {};
 #ifdef ARDUINO
 bool wifiScanPending = false;
+bool nearbyScanOwner = false;
 std::atomic<int> wifiDisconnectReason{-1};
 std::atomic<bool> wifiCaptureReason{false};
 bool wifiEventRegistered = false;
 int wifiBeginStatus = -1;
 #endif
+#endif
+#if defined(EMULATOR_MESH) && !defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
+bool simulatedNearbyScan = false;
 #endif
 #ifdef ARDUINO
 portMUX_TYPE sabemosFetchMux = portMUX_INITIALIZER_UNLOCKED;
@@ -1142,6 +1147,7 @@ void startWifiScan() {
     std::snprintf(sabemosError, sizeof(sabemosError), "Falha ao procurar redes.");
   } else {
     wifiScanPending = true;
+    nearbyState = NearbyScan::Idle;
     wifiNetworkCount = selectedWifiNetwork = 0;
     sabemosError[0] = '\0';
     sabemosPhase = SabemosPhase::Scanning;
@@ -1318,6 +1324,73 @@ void openWifiSettingsFromSearch() {
 }
 #endif
 
+bool startNearbyScan(char* error, size_t capacity) {
+#if defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL) && defined(ARDUINO)
+  if (wifiScanPending || autoConnecting || busy()) {
+    std::snprintf(error, capacity, "Wi-Fi ocupado; tente mais tarde.");
+    return false;
+  }
+  if (!prepareSabemosWifi()) {
+    std::snprintf(error, capacity, "%s", sabemosError);
+    return false;
+  }
+  if (WiFi.scanNetworks(true, false) != WIFI_SCAN_RUNNING) {
+    std::snprintf(error, capacity, "Falha ao procurar redes Wi-Fi.");
+    return false;
+  }
+  wifiScanPending = true;
+  nearbyScanOwner = true;
+  nearbyState = NearbyScan::Scanning;
+  nearbyError[0] = '\0';
+  wifiNetworkCount = selectedWifiNetwork = 0;
+  return true;
+#elif defined(EMULATOR_MESH)
+  (void)error;
+  (void)capacity;
+  simulatedNearbyScan = true;
+  return true;
+#else
+  std::snprintf(error, capacity, "Pesquisa Wi-Fi indisponivel.");
+  return false;
+#endif
+}
+
+NearbyScan nearbyScanState() {
+#if defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
+  return nearbyState;
+#elif defined(EMULATOR_MESH)
+  return simulatedNearbyScan ? NearbyScan::Ready : NearbyScan::Idle;
+#else
+  return NearbyScan::Idle;
+#endif
+}
+
+bool getNearbyWifi(size_t index, NearbyWifi& network) {
+#if defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
+  if (nearbyState != NearbyScan::Ready || index >= wifiNetworkCount) return false;
+  network = wifiNetworks[index];
+  return true;
+#elif defined(EMULATOR_MESH)
+  static const NearbyWifi examples[] = {{"Rede exemplo", -53, 6, false},
+                                        {"Visitantes", -78, 11, true}};
+  if (!simulatedNearbyScan || index >= sizeof(examples) / sizeof(examples[0])) return false;
+  network = examples[index];
+  return true;
+#else
+  (void)index;
+  (void)network;
+  return false;
+#endif
+}
+
+const char* nearbyScanError() {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  return nearbyError;
+#else
+  return "Pesquisa Wi-Fi indisponivel.";
+#endif
+}
+
 void autoConnectSaved() {
 #ifdef ARDUINO
   // Antes: saia se ja houvesse um SSID em memoria, mesmo com o Wi-Fi desligado
@@ -1360,24 +1433,32 @@ void updateSabemos() {
     const int result = WiFi.scanComplete();
     if (result != WIFI_SCAN_RUNNING) {
       wifiScanPending = false;
-      if (sabemosPhase == SabemosPhase::Scanning) {
+      if (nearbyScanOwner || sabemosPhase == SabemosPhase::Scanning) {
         if (result < 0) {
-          sabemosPhase = SabemosPhase::Error;
-          std::snprintf(sabemosError, sizeof(sabemosError), "Falha na pesquisa de redes.");
+          if (nearbyScanOwner) {
+            nearbyState = NearbyScan::Error;
+            std::snprintf(nearbyError, sizeof(nearbyError), "Falha na pesquisa de redes.");
+          } else {
+            sabemosPhase = SabemosPhase::Error;
+            std::snprintf(sabemosError, sizeof(sabemosError), "Falha na pesquisa de redes.");
+          }
           CPOS_LOGE("wifi", "pesquisa de redes falhou (%d)", result);
         } else {
           for (int i = 0; i < result && i < 256 && wifiNetworkCount < MAX_WIFI_NETWORKS; ++i) {
             const String ssid = WiFi.SSID(i);
             if (!ssid.length() || ssid.length() > WIFI_SSID_CAPACITY) continue;
-            WifiNetwork& network = wifiNetworks[wifiNetworkCount++];
+            NearbyWifi& network = wifiNetworks[wifiNetworkCount++];
             std::snprintf(network.ssid, sizeof(network.ssid), "%s", ssid.c_str());
             network.rssi = WiFi.RSSI(i);
+            network.channel = WiFi.channel(i);
             network.open = WiFi.encryptionType(i) == WIFI_AUTH_OPEN;
           }
-          sabemosPhase = SabemosPhase::Networks;
+          if (nearbyScanOwner) nearbyState = NearbyScan::Ready;
+          else sabemosPhase = SabemosPhase::Networks;
         }
-        if (currentScreen() == Screen::Sabemos) drawSabemos();
+        if (!nearbyScanOwner && currentScreen() == Screen::Sabemos) drawSabemos();
       }
+      nearbyScanOwner = false;
       WiFi.scanDelete();
     }
   }

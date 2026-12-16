@@ -4,6 +4,7 @@
 // menu de acoes ("> Back <"), qualquer tecla comeca uma mensagem e TAB
 // escolhe o destino (canal "#nome" ou no "@nome").
 #include "MeshUi.h"
+#include "AudioLab.h"
 #include "MeshtasticApp.h"
 #include "Navigation.h"
 #include "Sabemos.h"
@@ -43,7 +44,7 @@ const char* const PAGE_NAMES[] = {"Inicio", "Mensagens", "Nos",    "Radar",
                                   "Mapa",   "LoRa",      "Canais", "Memoria"};
 constexpr size_t PAGE_COUNT = static_cast<size_t>(Page::Count);
 
-enum class Mode : uint8_t { Pages, Menu, Input };
+enum class Mode : uint8_t { Pages, Menu, Input, NodeDetails, WifiView, AudioView };
 
 enum class Tag : uint8_t {
   Back, Action, Region, Preset, Hops, DestChannel, DestNode
@@ -53,7 +54,7 @@ enum Action : uint8_t {
   ActNewMessage, ActReply, ActDirect, ActUseChannel, ActNewChannel,
   ActDeleteChannel, ActChannels, ActCenterMe, ActNextNode, ActZoomIn, ActZoomOut,
   ActDownloadTiles, ActRadarAuto, ActOpenMap, ActClearMessages, ActResetNodesAsk,
-  ActResetNodes
+  ActResetNodes, ActNodeDetails, ActNearbyWifi, ActAudioLab
 };
 
 enum class Input : uint8_t { Message, LongName, ShortName, ChannelName };
@@ -68,6 +69,7 @@ constexpr size_t MENU_ROWS = 7;
 
 Page page = Page::Home;
 Mode mode = Mode::Pages;
+bool audioFromLauncher = false;
 size_t cursor[PAGE_COUNT] = {};
 
 char menuTitle[24] = {};
@@ -88,6 +90,9 @@ uint32_t lastDraw = 0;
 uint32_t lastSignature = 0;
 size_t lastUnread = 0;
 uint32_t lastMemoryCheck = 0;
+uint32_t detailNode = 0;
+size_t wifiSelected = 0;
+Sabemos::NearbyScan lastWifiState = Sabemos::NearbyScan::Idle;
 
 // Radar: 0 = alcance automatico; os outros sao metros.
 const double RADAR_RANGES[] = {0, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
@@ -241,6 +246,8 @@ double worldX(double longitude, int zoom) {
 }
 
 double worldY(double latitude, int zoom) {
+  if (latitude > 85.05112878) latitude = 85.05112878;
+  if (latitude < -85.05112878) latitude = -85.05112878;
   const double s = std::sin(toRad(latitude));
   return (0.5 - std::log((1 + s) / (1 - s)) / (4 * PI_D)) * 256.0 *
          static_cast<double>(1L << zoom);
@@ -411,7 +418,128 @@ void drawNodes(const MeshtasticApp::Status& status) {
     text(2, TOP + static_cast<int>(row + 1) * LINE,
          first + row == selected ? YELLOW : WHITE, line);
   }
-  footer("ENTER mensagem direta");
+  footer("ENTER acoes do no");
+}
+
+bool getDetailNode(MeshtasticApp::Node& node) {
+  for (size_t i = 0; MeshtasticApp::getNode(i, node); ++i) {
+    if (node.number == detailNode) return true;
+  }
+  return false;
+}
+
+void drawNodeDetails() {
+  MeshtasticApp::Node node = {};
+  if (!getDetailNode(node)) {
+    header("Detalhes do no");
+    text(2, TOP, YELLOW, "No ja nao disponivel.");
+    footer("DEL voltar");
+    return;
+  }
+  char line[COLUMNS + 8], age[12];
+  std::snprintf(line, sizeof(line), "No %s", node.shortName);
+  header(line);
+  std::snprintf(line, sizeof(line), "%.22s !%08lx", node.longName,
+                static_cast<unsigned long>(node.number));
+  text(2, TOP, WHITE, line);
+  formatAge(node.lastHeard, age, sizeof(age));
+  if (node.self) std::snprintf(line, sizeof(line), "Este aparelho");
+  else if (!node.hasSignal) std::snprintf(line, sizeof(line), "SNR: desconhecido");
+  else if (node.hopsAway == 0xFF)
+    std::snprintf(line, sizeof(line), "SNR: %.1f dB  saltos: ?", node.snr);
+  else
+    std::snprintf(line, sizeof(line), "SNR: %.1f dB  saltos: %u", node.snr,
+                  static_cast<unsigned>(node.hopsAway));
+  text(2, TOP + LINE, WHITE, line);
+  std::snprintf(line, sizeof(line), "Ouvido: %s", node.self ? "proprio" : age);
+  text(2, TOP + 2 * LINE, WHITE, line);
+  if (!node.hasBattery) std::snprintf(line, sizeof(line), "Bateria: desconhecida");
+  else if (node.batteryLevel > 100) std::snprintf(line, sizeof(line), "Bateria: alimentacao externa");
+  else std::snprintf(line, sizeof(line), "Bateria: %lu%%", static_cast<unsigned long>(node.batteryLevel));
+  text(2, TOP + 3 * LINE, WHITE, line);
+  if (node.hasVoltage) std::snprintf(line, sizeof(line), "Tensao: %.2f V", node.voltage);
+  else std::snprintf(line, sizeof(line), "Tensao: desconhecida");
+  text(2, TOP + 4 * LINE, WHITE, line);
+  if (node.hasPosition) {
+    std::snprintf(line, sizeof(line), "%.5f, %.5f", node.latitude, node.longitude);
+    text(2, TOP + 5 * LINE, WHITE, line);
+    MeshtasticApp::Position me = {};
+    if (!node.self && MeshtasticApp::getOwnPosition(me)) {
+      char distance[12];
+      formatDistance(distanceMeters(me.latitude, me.longitude, node.latitude, node.longitude),
+                     distance, sizeof(distance));
+      std::snprintf(line, sizeof(line), "Dist: %s  Rumo: %.0f graus", distance,
+                    bearingDegrees(me.latitude, me.longitude, node.latitude, node.longitude));
+    } else {
+      std::snprintf(line, sizeof(line), "Altitude: %ld m", static_cast<long>(node.altitude));
+    }
+  } else {
+    text(2, TOP + 5 * LINE, DIM, "Posicao nao partilhada.");
+    std::snprintf(line, sizeof(line), "Distancia: desconhecida");
+  }
+  text(2, TOP + 6 * LINE, WHITE, line);
+  bool found = false;
+  MeshtasticApp::Message message = {};
+  for (size_t i = 0; MeshtasticApp::getMessage(i, message); ++i) {
+    if ((!message.outgoing && message.sender == node.number) ||
+        (message.outgoing && message.direct && message.to == node.number)) {
+      std::snprintf(line, sizeof(line), "Canal %u: %.28s",
+                    static_cast<unsigned>(message.channel), message.text);
+      found = true;
+      break;
+    }
+  }
+  if (!found) std::snprintf(line, sizeof(line), "Sem mensagens deste no em RAM.");
+  text(2, TOP + 8 * LINE, found ? CYAN : DIM, line);
+  footer(node.hasPosition ? "ENTER mapa  DEL voltar" : "DEL voltar");
+}
+
+void drawWifiView() {
+  header("Wi-Fi local");
+  text(2, TOP, DIM, "Pontos de acesso, sem localizacao.");
+  const Sabemos::NearbyScan state = Sabemos::nearbyScanState();
+  lastWifiState = state;
+  if (state == Sabemos::NearbyScan::Scanning) {
+    text(2, TOP + 2 * LINE, YELLOW, "A procurar redes...");
+  } else if (state == Sabemos::NearbyScan::Error) {
+    text(2, TOP + 2 * LINE, RED, Sabemos::nearbyScanError());
+  } else if (state == Sabemos::NearbyScan::Ready) {
+    Sabemos::NearbyWifi network = {};
+    size_t count = 0;
+    while (Sabemos::getNearbyWifi(count, network)) ++count;
+    if (!count) text(2, TOP + 2 * LINE, DIM, "Nenhuma rede visivel.");
+    if (count && wifiSelected >= count) wifiSelected = count - 1;
+    const size_t first = wifiSelected >= 7 ? wifiSelected - 6 : 0;
+    for (size_t row = 0; row < 7 && Sabemos::getNearbyWifi(first + row, network); ++row) {
+      char line[COLUMNS + 8];
+      std::snprintf(line, sizeof(line), "%c %.19s %d dBm C%d %s",
+                    first + row == wifiSelected ? '>' : ' ', network.ssid, network.rssi,
+                    network.channel, network.open ? "aberta" : "prot");
+      text(2, TOP + static_cast<int>(row + 2) * LINE,
+           first + row == wifiSelected ? YELLOW : WHITE, line);
+    }
+  } else {
+    text(2, TOP + 2 * LINE, WHITE, "ENTER procura redes locais.");
+    text(2, TOP + 3 * LINE, YELLOW, "Pode desligar BLE ate reiniciar.");
+  }
+  footer("ENTER procurar  DEL voltar");
+}
+
+void drawAudioView() {
+  header("Audio Lab experimental");
+  text(2, TOP, WHITE, AudioLab::message());
+  char line[COLUMNS + 8];
+  if (AudioLab::state() == AudioLab::State::Recording ||
+      AudioLab::state() == AudioLab::State::Playing) {
+    std::snprintf(line, sizeof(line), "Progresso: %u%%", AudioLab::progress());
+    text(2, TOP + LINE, CYAN, line);
+  } else if (AudioLab::filename()[0]) {
+    text(2, TOP + LINE, WHITE, AudioLab::filename());
+  }
+  text(2, TOP + 3 * LINE, DIM, "5 s WAV local no microSD.");
+  text(2, TOP + 4 * LINE, YELLOW, "LoRa: envio indisponivel.");
+  text(2, TOP + 5 * LINE, DIM, "Wi-Fi e BLE: ainda indisponiveis.");
+  footer("ENTER gravar  P ouvir  DEL voltar");
 }
 
 void drawLora(const MeshtasticApp::Status& status) {
@@ -845,7 +973,7 @@ uint32_t contentSignature() {
   // Um aviso que expirou tem de sair do rodape.
   const bool noticeShown = notice[0] && static_cast<int32_t>(millis() - noticeUntil) < 0;
   hash = mix(hash, noticeShown ? 1 + static_cast<uint32_t>(std::strlen(notice)) : 0);
-  hash = mix(hash, millis() / 60000);  // relogio do cabecalho e idades
+  if (page != Page::Map) hash = mix(hash, millis() / 60000);
   hash = mix(hash, static_cast<uint32_t>(M5.Power.getBatteryLevel()));
   MeshtasticApp::Status status = {};
   const bool up = MeshtasticApp::getStatus(status);
@@ -858,7 +986,7 @@ uint32_t contentSignature() {
                        status.rebootPending << 3 | status.bluetoothEnabled << 4);
   hash = mix(hash, static_cast<uint32_t>(status.channelUtil));
   hash = mix(hash, static_cast<uint32_t>(status.airUtilTx * 10));
-  if (page == Page::Radar || page == Page::Nodes) {
+  if (page == Page::Radar || page == Page::Nodes || page == Page::Map) {
     MeshtasticApp::Position me = {};
     hash = mix(hash, MeshtasticApp::getOwnPosition(me));
     hash = mix(hash, me.satellites);
@@ -882,6 +1010,18 @@ uint32_t contentSignature() {
 void draw() {
   lastDraw = millis();
   lastSignature = contentSignature();
+  if (mode == Mode::NodeDetails) {
+    drawNodeDetails();
+    return;
+  }
+  if (mode == Mode::WifiView) {
+    drawWifiView();
+    return;
+  }
+  if (mode == Mode::AudioView) {
+    drawAudioView();
+    return;
+  }
   // O menu Destino abre-se por cima do ecra de escrita.
   if (mode == Mode::Input || (mode == Mode::Menu && menuReturn == Mode::Input)) {
     drawInput();
@@ -955,6 +1095,7 @@ void openSettingsMenu() {
   addItem("Nome curto", Tag::Action, ActShortName);
   addItem("Canais", Tag::Action, ActChannels);
   addItem("Nova mensagem", Tag::Action, ActNewMessage);
+  addItem("Audio Lab", Tag::Action, ActAudioLab);
 }
 
 void openRegionMenu() {
@@ -1168,6 +1309,23 @@ void runAction(uint32_t action) {
       break;
     }
     case ActNextNode: centerOnNextNode(); break;
+    case ActNodeDetails: {
+      MeshtasticApp::Node node = {};
+      if (MeshtasticApp::getNode(cursor[static_cast<size_t>(Page::Nodes)], node)) {
+        detailNode = node.number;
+        mode = Mode::NodeDetails;
+        return;
+      }
+      std::snprintf(result, sizeof(result), "No indisponivel.");
+      break;
+    }
+    case ActNearbyWifi:
+      wifiSelected = 0;
+      mode = Mode::WifiView;
+      return;
+    case ActAudioLab:
+      mode = Mode::AudioView;
+      return;
     case ActZoomIn: if (mapZoom < MAP_MAX_ZOOM) ++mapZoom; break;
     case ActZoomOut: if (mapZoom > MAP_MIN_ZOOM) --mapZoom; break;
     case ActDownloadTiles: startDownload(); break;
@@ -1242,6 +1400,8 @@ void openPageMenu() {
       beginMenu(title);
       addItem("Back", Tag::Back);
       if (!node.self) addItem("Mensagem direta", Tag::Action, ActDirect);
+      addItem("Detalhes do no", Tag::Action, ActNodeDetails);
+      addItem("Wi-Fi local", Tag::Action, ActNearbyWifi);
       break;
     }
     case Page::Channels: {
@@ -1368,6 +1528,15 @@ void handleMeshtasticKey(char key) {
 }
 
 void handleDirection(Direction direction) {
+  if (mode == Mode::WifiView) {
+    if (direction == Direction::Up && wifiSelected) --wifiSelected;
+    if (direction == Direction::Down) {
+      Sabemos::NearbyWifi network = {};
+      if (Sabemos::getNearbyWifi(wifiSelected + 1, network)) ++wifiSelected;
+    }
+    draw();
+    return;
+  }
   if (mode == Mode::Menu) {
     if (!menuCount) return;
     if (direction == Direction::Up) menuCursor = menuCursor ? menuCursor - 1 : menuCount - 1;
@@ -1420,12 +1589,64 @@ void handleDirection(Direction direction) {
 
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
   if (keys.fn && keys.del) {
+    if (mode == Mode::AudioView && audioFromLauncher) {
+      exitApp();
+      return;
+    }
+    if (mode == Mode::AudioView) AudioLab::stop();
     if (mode == Mode::Pages) {
       exitApp();
     } else {
       mode = Mode::Pages;
       draw();
     }
+    return;
+  }
+  if (mode == Mode::AudioView) {
+    if (keys.del) {
+      if (audioFromLauncher) {
+        exitApp();
+        return;
+      }
+      AudioLab::stop();
+      mode = Mode::Pages;
+    } else if (keys.enter) {
+      AudioLab::record();
+    } else {
+      for (char key : keys.word) {
+        if (key == 'p' || key == 'P') AudioLab::play();
+      }
+    }
+    draw();
+    return;
+  }
+  if (mode == Mode::NodeDetails) {
+    if (keys.del) {
+      mode = Mode::Pages;
+    } else if (keys.enter) {
+      MeshtasticApp::Node node = {};
+      if (getDetailNode(node) && node.hasPosition) {
+        mapLat = node.latitude;
+        mapLon = node.longitude;
+        mapCentered = true;
+        page = Page::Map;
+        mode = Mode::Pages;
+      } else {
+        setNotice("No sem posicao.");
+      }
+    }
+    draw();
+    return;
+  }
+  if (mode == Mode::WifiView) {
+    if (keys.del) {
+      mode = Mode::Pages;
+    } else if (keys.enter) {
+      char error[72] = {};
+      if (!Sabemos::startNearbyScan(error, sizeof(error))) setNotice(error, 5000);
+      else wifiSelected = 0;
+    }
+    draw();
     return;
   }
   if (mode == Mode::Input) {
@@ -1481,6 +1702,7 @@ void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
 }
 
 void open() {
+  audioFromLauncher = false;
   mode = Mode::Pages;
   page = Page::Home;
   MeshtasticApp::Status status = {};
@@ -1488,7 +1710,18 @@ void open() {
   draw();
 }
 
+void openAudio() {
+  audioFromLauncher = true;
+  mode = Mode::AudioView;
+  page = Page::Home;
+  MeshtasticApp::Status status = {};
+  if (MeshtasticApp::getStatus(status)) lastUnread = status.unread;
+  draw();
+}
+
 void close() {
+  AudioLab::stop();
+  audioFromLauncher = false;
   mode = Mode::Pages;
   downloading = false;
   inputLength = 0;
@@ -1497,6 +1730,12 @@ void close() {
 
 void update() {
   if (currentScreen() != Screen::Meshtastic) return;
+  if (mode == Mode::AudioView) {
+    const AudioLab::State previous = AudioLab::state();
+    AudioLab::update();
+    if (previous != AudioLab::state() ||
+        static_cast<uint32_t>(millis() - lastDraw) >= 500) draw();
+  }
   MeshtasticApp::Status status = {};
   if (MeshtasticApp::getStatus(status) && status.unread > lastUnread) {
     MeshtasticApp::Message message = {};
@@ -1512,6 +1751,8 @@ void update() {
     lastUnread = status.unread;
   }
   stepDownload();
+  if (mode == Mode::WifiView && Sabemos::nearbyScanState() != lastWifiState) draw();
+  if (mode == Mode::NodeDetails && static_cast<uint32_t>(millis() - lastDraw) >= 10000) draw();
   // Aviso de memoria baixa, no maximo uma vez por minuto.
   if (static_cast<uint32_t>(millis() - lastMemoryCheck) >= 60000 || !lastMemoryCheck) {
     lastMemoryCheck = millis() | 1;
@@ -1525,7 +1766,7 @@ void update() {
     }
   }
   // O mapa le os mosaicos do microSD: so se redesenha quando algo muda.
-  if (mode == Mode::Pages && page != Page::Map &&
+  if (mode == Mode::Pages &&
       static_cast<uint32_t>(millis() - lastDraw) >= 1000) {
     lastDraw = millis();
     if (contentSignature() != lastSignature) draw();

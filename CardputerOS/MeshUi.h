@@ -6,6 +6,7 @@
 namespace CardputerOS {
 namespace MeshUi {
 void open();
+void openAudio();
 void handleMeshtasticKey(char key);
 void handleDirection(Direction direction);
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys);

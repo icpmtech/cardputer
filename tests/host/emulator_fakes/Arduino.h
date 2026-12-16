@@ -3,6 +3,7 @@
 // Arduino do emulador: o subconjunto de testes mais Serial e ESP. O Serial
 // vai para stderr porque stdout e o protocolo JSON lido por server.js.
 #include "../fakes/Arduino.h"
+#include "freertos/task.h"
 
 #include <cstdio>
 

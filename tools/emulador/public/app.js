@@ -435,7 +435,13 @@
   // estiver aberto), para uma leitura clara em qualquer ecra.
   function openBigScreen() {
     bigScreenOverlay.hidden = false;
-    if (lastState) paint(bigCtx, bigCanvas.width / 240, lastState);
+    if (source === 'device') {
+      bigCtx.fillStyle = '#000';
+      bigCtx.fillRect(0, 0, bigCanvas.width, bigCanvas.height);
+      paintDevice();
+    } else if (lastState) {
+      paint(bigCtx, bigCanvas.width / 240, lastState);
+    }
     bigScreenOverlay.focus();
   }
   function closeBigScreen() {

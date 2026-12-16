@@ -7,6 +7,17 @@
 
 namespace CardputerOS {
 namespace Sabemos {
+struct NearbyWifi {
+  char ssid[33];
+  int rssi;
+  int channel;
+  bool open;
+};
+enum class NearbyScan : uint8_t { Idle, Scanning, Ready, Error };
+bool startNearbyScan(char* error, size_t capacity);
+NearbyScan nearbyScanState();
+bool getNearbyWifi(size_t index, NearbyWifi& network);
+const char* nearbyScanError();
 void openSabemos();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings();

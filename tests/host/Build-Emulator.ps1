@@ -30,7 +30,7 @@ $gpsLibrary = Join-Path $root '.pio\libdeps\cardputer-os-experimental\TinyGPSPlu
 if ($Variant -eq 'mesh') {
     $executable = if ($Output) { $Output } else { Join-Path $build 'emulator_mesh.exe' }
     $meshModules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
-                     'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi',
+                     'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi', 'AudioLab',
                      'WifiDiagnostics', 'Market', 'Cc1101', 'OokCapture', 'SubGhz', 'RadioChannels',
                      'FirmwareInstall', 'FirmwareImage', 'AppCatalog', 'AppStore',
                      'CsiSignal', 'CsiPlaces', 'WifiCsi', 'Gps', 'TempoIpma', 'Tempo') |

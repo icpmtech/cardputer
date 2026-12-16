@@ -243,9 +243,16 @@ bool getNode(size_t index, Node& node) {
   node = {};
   node.number = source.number;
   node.snr = source.snr;
+  node.hasSignal = index != 0;
   node.lastHeard = source.lastHeard;
   node.hopsAway = source.hops;
   node.self = index == 0;
+  if (index == 1) {
+    node.hasBattery = true;
+    node.batteryLevel = 73;
+    node.hasVoltage = true;
+    node.voltage = 3.9f;
+  }
   std::snprintf(node.shortName, sizeof(node.shortName), "%.5s",
                 index == 0 ? state.shortName : source.shortName);
   std::snprintf(node.longName, sizeof(node.longName), "%s",

@@ -210,9 +210,16 @@ struct TestSpeaker {
   uint8_t volume = 0;
   bool begin() { return beginResult; }
   bool isEnabled() const { return enabled; }
-  void end() {}
+  void end() { pending = 0; }
   void stop(uint8_t) {}
   void setVolume(uint8_t value) { volume = value; }
+  size_t isPlaying(uint8_t) const { return pending; }
+  bool playRaw(const int16_t*, size_t, uint32_t, bool, uint32_t, int) {
+    if (pending >= 2) return false;
+    ++pending;
+    return true;
+  }
+  void testComplete() { if (pending) --pending; }
   bool tone(float frequency, uint32_t, int = -1, bool = true) {
     if (!toneResult) return false;
     lastFrequency = frequency;
@@ -221,17 +228,33 @@ struct TestSpeaker {
   }
   float lastFrequency = 0;
   int tones = 0;
+  size_t pending = 0;
 };
 // Microfone do core M5Unified: no host nao ha audio, por isso record() devolve
 // blocos de silencio e a app Som fica sem sinal (so o caminho de codigo corre).
 struct TestMic {
-  bool begin() { return true; }
-  void end() {}
-  size_t isRecording() const { return 0; }
+  bool begin() { return beginResult; }
+  void end() { pending = 0; }
+  size_t isRecording() const {
+#ifdef AUDIO_LAB_TEST
+    return pending;
+#else
+    return 0;
+#endif
+  }
   bool record(int16_t* buffer, size_t length, uint32_t) {
+#ifdef AUDIO_LAB_TEST
+    if (pending >= 2) return false;
+#endif
     for (size_t i = 0; i < length; ++i) buffer[i] = 0;
+#ifdef AUDIO_LAB_TEST
+    ++pending;
+#endif
     return true;
   }
+  void testComplete() { if (pending) --pending; }
+  bool beginResult = true;
+  size_t pending = 0;
 };
 struct TestCardputer {
   TestDisplay Display;

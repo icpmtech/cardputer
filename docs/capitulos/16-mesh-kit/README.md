@@ -42,6 +42,13 @@ adequada montada e volte a ligar. No emulador, escolha **Completo
 cardputer-adv (Meshtastic)**; mudar a simulacao nao altera o firmware do
 aparelho real.
 
+O codigo inclui um **Audio Lab experimental** no launcher (atalho `V`), ou em
+Meshtastic > Inicio > Enter > Audio Lab: Enter grava cinco segundos em WAV no
+microSD, `P` reproduz e
+Backspace cancela ou regressa. Cria `/audio-lab` quando necessario e nao
+substitui gravacoes existentes. Ainda nao foi validado no aparelho; envio de
+audio por Wi-Fi, BLE ou LoRa nao esta disponivel.
+
 Ao voltar a ligar com o LoRa, uma regiao e TX ja configuradas podem permitir
 transmissoes automaticas. Para testar sem emitir, desative TX com o CAP
 removido e confirme o estado antes de o montar. Nao altere a regiao apenas
@@ -291,6 +298,13 @@ O core Meshtastic tem uma consola serie que le a mesma porta USB para receber a 
 **Memoria.** O espelho guarda uma copia do ecra com cerca de 64 KB. Com o core Meshtastic sobram cerca de 52 KB, e o arranque do Bluetooth (NimBLE) bloqueava. Por isso esta variante arranca com o BLE desligado (aparece `BLE desligado nesta variante de depuracao` nos registos) e o estado mostra **BLE: inativo**. Para configurar a regiao pela app mobile, grave o `cardputer-adv` normal, sem espelho.
 
 **Arranque.** O core procurava sensores tambem na porta Grove (G2/G1, `Wire1`). Sem nada ligado, o arranque ficava parado em `Scan for I2C devices on port 2`. Com o OS integrado essa porta deixa de ser iniciada. O expansor do CAP fica no barramento interno (G8/G9), que continua a ser lido.
+
+Num teste sem CAP, o menu surgiu cerca de 23 segundos depois do arranque. Os
+registos mostram duas tentativas de detetar o SX1262, primeiro com TCXO e
+depois com XTAL, cada uma com cerca de 10 segundos; ambas falharam antes de
+desenhar o menu. Isto descreve o teste sem CAP, nao prova uma falha do cartao
+nem estabelece o tempo de arranque com o CAP ligado. As tentativas nao foram
+removidas, para nao assumir que um modulo ausente e igual a um modulo lento.
 
 Resultado no aparelho real (Cardputer ADV com Cap LoRa-1262 e antena):
 

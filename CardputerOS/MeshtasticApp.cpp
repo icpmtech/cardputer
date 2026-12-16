@@ -5,6 +5,7 @@
 #include <SD.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -321,9 +322,19 @@ bool getNode(size_t index, Node& result) {
   result = {};
   result.number = node->num;
   result.snr = node->snr;
+  result.hasSignal = node->last_heard != 0 && std::isfinite(node->snr);
   result.self = node->num == nodeDB->getNodeNum();
   result.hopsAway = node->has_hops_away ? node->hops_away : 0xFF;
+  if (node->has_device_metrics) {
+    const auto& metrics = node->device_metrics;
+    result.hasBattery = metrics.has_battery_level;
+    result.batteryLevel = metrics.battery_level;
+    result.hasVoltage = metrics.has_voltage && std::isfinite(metrics.voltage);
+    result.voltage = metrics.voltage;
+  }
   if (node->has_position &&
+      node->position.latitude_i >= -900000000 && node->position.latitude_i <= 900000000 &&
+      node->position.longitude_i >= -1800000000 && node->position.longitude_i <= 1800000000 &&
       (node->position.latitude_i != 0 || node->position.longitude_i != 0)) {
     result.hasPosition = true;
     result.latitude = node->position.latitude_i * 1e-7;

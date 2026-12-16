@@ -9,6 +9,7 @@ namespace CardputerOS {
 namespace Sound {
 
 void begin();
+void suspend(bool suspended);
 
 bool navigationEnabled();
 void setNavigationEnabled(bool enabled);

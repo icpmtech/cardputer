@@ -21,14 +21,17 @@ enum wifi_mode_t { WIFI_OFF = 0, WIFI_STA = 1, WIFI_AP = 2, WIFI_AP_STA = 3 };
 inline wl_status_t wifiStatus = WL_DISCONNECTED;
 
 struct FakeWiFi {
+  String connectedSsid;
   bool persistent(bool) { return true; }
   bool mode(wifi_mode_t) { return true; }
   wifi_mode_t getMode() { return WIFI_OFF; }
-  wl_status_t begin(const char*, const char* = nullptr) {
+  wl_status_t begin(const char* ssid, const char* = nullptr) {
+    connectedSsid = String(ssid);
     wifiStatus = WL_CONNECTED;
     return wifiStatus;
   }
   wl_status_t status() const { return wifiStatus; }
+  String SSID() const { return wifiStatus == WL_CONNECTED ? connectedSsid : String(); }
   // Endereco fixo do emulador (sem rede real): so para mostrar no ecra.
   struct Address {
     String toString() const { return String("192.168.4.2"); }

@@ -14,6 +14,8 @@ const executable = process.env.EMULATOR_MESH_EXE || path.join(root, '.pio', 'hos
 
 // Cada passo tem um nome; o estado depois do passo e state(nome).
 const steps = [
+  ['abrirAudioLauncher', 'KEY v'],
+  ['sairAudioLauncher', 'SPECIAL DEL'],
   ['abrir', 'KEY 6'],
   ['tentar', 'KEY x'], ['tentarEnter', 'SPECIAL ENTER'],    // envio sem regiao
   ['menu', 'SPECIAL ENTER'],                                  // menu Definicoes
@@ -27,6 +29,13 @@ const steps = [
   ['tab', 'SPECIAL TAB'], ['destinoAna', 'SPECIAL DOWN'], ['escolhido', 'SPECIAL ENTER'],
   ['dm1', 'KEY o'], ['dm2', 'KEY k'], ['dmEnviada', 'SPECIAL ENTER'],
   ['paginaNos', 'SPECIAL RIGHT'],
+  ['selecionarAna', 'SPECIAL DOWN'], ['acoesAna', 'SPECIAL ENTER'],
+  ['menuDiretaAna', 'SPECIAL DOWN'], ['menuDetalhesAna', 'SPECIAL DOWN'],
+  ['detalhesAna', 'SPECIAL ENTER'], ['voltarNos', 'SPECIAL DEL'],
+  ['acoesWifi', 'SPECIAL ENTER'], ['wifiItem1', 'SPECIAL DOWN'],
+  ['wifiItem2', 'SPECIAL DOWN'], ['wifiItem3', 'SPECIAL DOWN'],
+  ['paginaWifi', 'SPECIAL ENTER'], ['pesquisarWifi', 'SPECIAL ENTER'],
+  ['selecionarWifi', 'SPECIAL DOWN'], ['voltarWifi', 'SPECIAL DEL'],
   ['radar', 'SPECIAL RIGHT'], ['radarPerto', 'SPECIAL UP'],
   ['mapa', 'SPECIAL RIGHT'], ['mapaZoom', 'SPECIAL UP'], ['mapaMover', 'KEY d'],
   ['menuMapa', 'SPECIAL ENTER'], ['mapa1', 'SPECIAL DOWN'], ['mapaProximo', 'SPECIAL DOWN'],
@@ -52,6 +61,8 @@ const steps = [
   ['menuMemoria2', 'SPECIAL ENTER'], ['m1', 'SPECIAL DOWN'], ['apagarNos', 'SPECIAL DOWN'],
   ['confirmar', 'SPECIAL ENTER'], ['sim', 'SPECIAL DOWN'], ['nosApagados', 'SPECIAL ENTER'],
   ['voltaInicio', 'SPECIAL RIGHT'],
+  ['menuAudio', 'SPECIAL ENTER'], ['selecionarAudio', 'SPECIAL UP'],
+  ['audioLab', 'SPECIAL ENTER'], ['voltarAudio', 'SPECIAL DEL'],
   ['semCap', 'MESH nocap'],
   ['tentarSemCap', 'KEY a'], ['recusaSemCap', 'SPECIAL ENTER'],
   ['semGps', 'MESH nogps'], ['g1', 'SPECIAL RIGHT'], ['g2', 'SPECIAL RIGHT'],
@@ -85,6 +96,13 @@ const check = (name, fragment) => assert(has(name, fragment), `${name}: falta "$
 
 assert.equal(states[0].variant, 'mesh');
 assert(states[0].ops.some((op) => op.kind === 'text' && op.text === 'Meshtastic'), 'o launcher tem Meshtastic');
+check('abrirAudioLauncher', 'Audio Lab experimental');
+assert.equal(state('sairAudioLauncher').screen, 'Menu');
+check('sairAudioLauncher', 'Audio Lab');
+check('selecionarAudio', '> Audio Lab <');
+check('audioLab', 'Audio Lab experimental');
+check('audioLab', 'Wi-Fi e BLE: ainda indisponiveis.');
+check('voltarAudio', 'Inicio');
 
 // Estado de fabrica: sem regiao nao se transmite.
 assert.equal(state('abrir').screen, 'Meshtastic');
@@ -134,6 +152,16 @@ check('dmEnviada', 'eu > @ANA1');
 check('paginaNos', 'Nos');
 check('paginaNos', 'Rui Base Mov');
 check('paginaNos', '(eu)');
+check('menuDetalhesAna', '> Detalhes do no <');
+check('detalhesAna', 'No ANA1');
+check('detalhesAna', 'SNR: 6.5 dB  saltos: 0');
+check('detalhesAna', 'Bateria: 73%');
+check('detalhesAna', 'Tensao: 3.90 V');
+check('detalhesAna', 'Canal 0: ok');
+check('paginaWifi', 'Pontos de acesso, sem localizacao.');
+check('paginaWifi', 'Pode desligar BLE ate reiniciar.');
+check('pesquisarWifi', 'Rede exemplo -53 dBm C6 prot');
+check('selecionarWifi', '> Visitantes -78 dBm C11 aberta');
 // Radar: distancia e rumo a partir da minha posicao; rede pelos saltos.
 check('radar', 'Radar');
 check('radar', 'No   Dist Rumo');

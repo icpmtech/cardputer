@@ -11,6 +11,7 @@ namespace {
 bool navigationOn = true;
 bool quotesOn = true;
 bool speakerReady = false;
+bool suspended = false;
 constexpr uint8_t VOLUME = 72;
 constexpr int CHANNEL = 0;
 
@@ -21,6 +22,7 @@ size_t toneCount = 0;
 
 // Toca uma nota; queue=true junta-a a seguir a anterior (melodias curtas).
 void play(uint32_t frequency, uint32_t durationMs, bool queue = false) {
+  if (suspended) return;
 #ifdef ARDUINO
   if (!speakerReady) return;
   M5Cardputer.Speaker.tone(static_cast<float>(frequency), durationMs, CHANNEL, !queue);
@@ -63,6 +65,8 @@ void begin() {
   speakerReady = true;
 #endif
 }
+
+void suspend(bool value) { suspended = value; }
 
 bool navigationEnabled() { return navigationOn; }
 bool quotesEnabled() { return quotesOn; }

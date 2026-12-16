@@ -4,6 +4,21 @@ Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu 
 
 ## Aplicacoes do OS
 
+**Audio Lab (em desenvolvimento):** no codigo do firmware completo, abra
+Audio Lab no launcher (atalho `V`), ou Meshtastic > Inicio > Enter > Audio Lab.
+Enter inicia uma gravacao de cinco
+segundos, `P` reproduz e Backspace cancela ou regressa. O WAV PCM mono
+de 8 kHz e 16 bits e guardado em `/audio-lab` no microSD; a pasta e criada se
+necessario e os ficheiros existentes nao sao substituidos. A gravacao e a
+reproducao ainda nao foram validadas no dispositivo fisico.
+
+O recetor experimental para computador inicia-se com
+`node tools\audio-lab\server.js` e apresenta uma chave temporaria. Aceita WAV
+PCM mono de 5 segundos e permite ouvir a ultima gravacao numa pagina da rede
+local. Usa HTTP sem cifra: utilize apenas uma rede de confianca. O envio
+Wi-Fi do firmware e os anuncios BLE ainda nao estao implementados; nao existe
+envio LoRa de audio pelo CAP SX1262.
+
 - **Biblioteca:** lista e le ficheiros TXT do microSD, com navegacao por paginas.
 - **Sensores:** aceleracao X/Y/Z em `g`, velocidade angular X/Y/Z em graus por segundo (`dps`), bateria em mV com percentagem estimada e identificacao do microfone MEMS integrado (sem captura de audio).
 - **Sobre:** identifica o firmware e a versao 0.3.

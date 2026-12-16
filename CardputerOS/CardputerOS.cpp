@@ -121,7 +121,8 @@ void handleEnter() {
         return;
       }
 #endif
-      MeshUi::open();
+      if (Launcher::selectedLaunchKey() == 'v') MeshUi::openAudio();
+      else MeshUi::open();
 #endif
     } else if (screen == Screen::Explorer) {
       Storage::openExplorer();

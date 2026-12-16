@@ -11,9 +11,17 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes host.' }
 & $executable
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes host.' }
 
+$audioLabTest = Join-Path $build 'audio_lab_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -DAUDIO_LAB_TEST=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'audio_lab_test.cpp') `
+    (Join-Path $root 'CardputerOS\AudioLab.cpp') (Join-Path $root 'CardputerOS\Sound.cpp') -o $audioLabTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste Audio Lab.' }
+& $audioLabTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste Audio Lab.' }
+
 $linkTest = Join-Path $build 'firmware_linkage_test.exe'
 $modules = @('CardputerOS', 'Ui', 'Launcher', 'SabemosFeed', 'Sabemos', 'Pesquisa',
-             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi') |
+             'KeyboardTest', 'Sensors', 'SensorApps', 'Storage', 'Settings', 'MemoryManager', 'Sound', 'WifiVault', 'MeshUi', 'AudioLab') |
     ForEach-Object { Join-Path $root "CardputerOS\$_.cpp" }
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'linkage_test.cpp') $modules -o $linkTest

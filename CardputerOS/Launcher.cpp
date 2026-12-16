@@ -24,6 +24,7 @@ constexpr AppEntry APPS[] = {
   {"Meshtastic", Screen::Meshtastic, '6', 0},
   {"microSD", Screen::Explorer, '7', 0},
   {"Definicoes", Screen::Settings, '8', 0},
+  {"Audio Lab", Screen::Meshtastic, 'v', 'v'},
 #else
   {"microSD", Screen::Explorer, '6', 0},
   {"Definicoes", Screen::Settings, '7', 0},
@@ -102,6 +103,13 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.fillRect(x + 4, y + 4, 8, 1, background);
     display.fillRect(x + 4, y + 7, 5, 1, background);
     display.fillRect(x + 4, y + 10, 7, 1, background);
+  } else if (APPS[appIndex].launchKey == 'v') {
+    display.fillRoundRect(x + 5, y + 1, 6, 9, 3, color);
+    display.drawLine(x + 3, y + 7, x + 3, y + 10, color);
+    display.drawLine(x + 13, y + 7, x + 13, y + 10, color);
+    display.drawLine(x + 3, y + 10, x + 8, y + 13, color);
+    display.drawLine(x + 13, y + 10, x + 8, y + 13, color);
+    display.fillRect(x + 7, y + 12, 2, 3, color);
   } else if (APPS[appIndex].screen == Screen::Meshtastic) {
     display.fillRoundRect(x + 7, y + 2, 3, 3, 1, color);
     display.fillRoundRect(x + 7, y + 7, 3, 7, 1, color);
