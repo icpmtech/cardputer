@@ -23,6 +23,26 @@ nao escrevem pontuacao, exceto na app Teclado, que testa as teclas.
 
 A variante **OS sem Meshtastic** mantem as restantes sete apps, incluindo Sabemos por Wi-Fi, mas nao inclui o core Meshtastic, BLE de configuracao ou suporte de malha LoRa. No launcher desta variante, `6` abre microSD e `7` abre Definicoes. A versao completa continua disponivel sem alteracao dos seus atalhos.
 
+### Trocar entre os CAPs LoRa-1262 e CC1101
+
+Instale uma vez o firmware completo `cardputer-adv` (ou `cardputer-adv-debug`
+para usar o espelho). Ele inclui **Meshtastic** e **Sub-GHz/RF**: nao e
+necessario compilar nem gravar de novo ao trocar entre estes dois CAPs. O
+Lite `cardputer-os` nao inclui Meshtastic; no emulador, escolha o firmware
+simulado **Completo cardputer-adv (Meshtastic)** para ver a app.
+
+1. Desligue completamente o aparelho e retire o cabo USB.
+2. Retire o CAP e monte o outro, com a antena adequada ja instalada.
+3. Ligue o aparelho: escolha Meshtastic para o LoRa-1262 ou Sub-GHz/RF para
+   o CC1101. So cabe um CAP de cada vez; nao os troque com alimentacao ligada.
+
+O LoRa pode transmitir automaticamente se tiver uma regiao e TX previamente
+configuradas. Confirme a configuracao e as regras locais antes de o alimentar;
+para testes sem emissao, desative TX com o CAP removido e confirme que ficou
+inativa. Nao e necessario alterar a regiao para trocar de CAP. A variante debug
+nao disponibiliza BLE. Veja os capitulos [Mesh Kit](docs/capitulos/16-mesh-kit/README.md)
+e [CC1101](docs/capitulos/23-sub-ghz-cc1101/README.md).
+
 No Lite, o microSD usa um controlador SPI separado do ecra e o CAP fica
 desselecionado no barramento partilhado. Se aparecer "Falha no microSD", prima
 `R` para tentar novamente, confirme a insercao e teste um cartao FAT32; o

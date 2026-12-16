@@ -31,19 +31,31 @@ A variante do ADV procura o expansor no arranque e, se o encontrar, liga P0 com 
 
 ## 2. Que firmware estamos a instalar?
 
-O **Cardputer OS deste projeto** inclui a sua propria app Meshtastic no launcher, ao lado de Biblioteca, Sensores, Sabemos, microSD, Definicoes e Mercado. Instala-se o firmware completo, nao um pacote de app independente. O projeto nao implementa um instalador de apps externas.
+O **Cardputer OS deste projeto** inclui a sua propria app Meshtastic no launcher, ao lado de Biblioteca, Sensores, Sabemos, microSD, Definicoes e Mercado. Instala-se o firmware completo, nao um pacote de app independente.
 
 A variante `cardputer-os` nao inclui Meshtastic nem suporte de malha LoRa. Para este capitulo, escolha a versao completa `cardputer-adv`.
 
-A versao completa tem menos apps experimentais do que `cardputer-os-experimental`, por razoes de hardware e memoria:
+O mesmo `cardputer-adv` tambem inclui Sub-GHz/RF para o CAP CC1101. Depois de
+instalado, pode alternar entre esse CAP e o LoRa-1262 sem nova compilacao nem
+gravacao: desligue toda a alimentacao e o cabo USB, troque o CAP com a antena
+adequada montada e volte a ligar. No emulador, escolha **Completo
+cardputer-adv (Meshtastic)**; mudar a simulacao nao altera o firmware do
+aparelho real.
+
+Ao voltar a ligar com o LoRa, uma regiao e TX ja configuradas podem permitir
+transmissoes automaticas. Para testar sem emitir, desative TX com o CAP
+removido e confirme o estado antes de o montar. Nao altere a regiao apenas
+para trocar o CAP.
+
+O firmware completo tambem inclui estas apps experimentais, com cuidados de hardware e memoria:
 
 | App | No `cardputer-adv` | Porque |
 | --- | --- | --- |
 | Mercado | Sim (tecla `M`) | Usa Wi-Fi como Sabemos: ao abrir liga a rede guardada e desliga o BLE ate reiniciar |
 | Escolher rede Wi-Fi | Sim (Sabemos e Definicoes) | Para o Mercado e Sabemos terem rede sem a app mobile |
-| GPS | Nao | O core Meshtastic ja usa o GNSS do CAP (UART G15/G13); duas apps nao podem ler a mesma porta |
-| Wi-Fi CSI | Nao | Capturar CSI ocupa o radio Wi-Fi e muita memoria, que o core Meshtastic precisa |
-| Instalador | Nao | Gravar outro firmware pelo Cardputer substituiria o proprio Meshtastic; use o instalador web |
+| GPS | Sim (tecla `G`) | Apresenta a posicao obtida pelo core Meshtastic, sem abrir outra UART |
+| Wi-Fi CSI | Sim (tecla `C`) | Experimental; partilha recursos com o resto do firmware |
+| Instalador | Sim (tecla `A`) | Experimental; requer o bootloader de recuperacao para instalar apps externas |
 
 O Mesh Kit pode ser fornecido com firmware Meshtastic. Instalar o nosso OS **substitui o firmware existente**; nao instala o launcher por cima dele. Faca uma copia de seguranca do que for importante e confirme que sabe como recuperar o firmware anterior. O firmware oficial e o nosso OS tem interfaces e funcionalidades diferentes.
 

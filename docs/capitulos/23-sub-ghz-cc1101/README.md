@@ -298,6 +298,13 @@ pinos, e nao demonstra rececao de voz AM.
 
 A app tambem esta no ambiente `cardputer-adv`. Ha tres cuidados:
 
+O mesmo firmware completo inclui Meshtastic para o LoRa-1262: instale-o uma
+vez e troque de CAP com o aparelho e o cabo USB desligados, sem recompilar
+nem voltar a gravar. Instale a antena adequada antes de ligar. A regiao e TX
+do Meshtastic permanecem configuradas; com o CAP LoRa podem ocorrer emissoes
+automaticas se TX estiver ativa. Para um teste sem emissao, desative TX com
+o CAP removido e confirme o estado antes de o montar.
+
 1. **O mesmo CS.** O Cap CC1101 e o Cap LoRa-1262 usam G5. Se o radio LoRa
    do Meshtastic estiver a responder, a app recusa ("Cap LoRa ligado: troque
    pelo CC1101.") e nunca fala com o SX1262.

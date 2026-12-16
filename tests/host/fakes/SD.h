@@ -79,11 +79,16 @@ struct TestSD {
   bool failRootOpen = false;
   int beginCalls = 0;
   int endCalls = 0;
+  int failBegins = 0;
   size_t writeLimit = static_cast<size_t>(-1);
   std::map<std::string, std::shared_ptr<TestFileNode>> files;
   void end() { ++endCalls; }
   template <class SPIType>
-  bool begin(int, SPIType&, int, const char* = "/sd", uint8_t = 5) { ++beginCalls; return present; }
+  bool begin(int, SPIType&, int, const char* = "/sd", uint8_t = 5) {
+    ++beginCalls;
+    if (failBegins > 0) { --failBegins; return false; }
+    return present;
+  }
   int cardType() const { return present ? 1 : CARD_NONE; }
   bool exists(const char* path) const { return present && files.count(path) > 0; }
   bool remove(const char* path) {

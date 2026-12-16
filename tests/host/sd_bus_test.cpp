@@ -25,6 +25,11 @@ int main() {
   assert(SD.beginCalls == initialBegins + 1);
   assert(SdBus::mount(true));
   assert(SD.endCalls == initialEnds + 1);
+  SdBus::markRadioUsed();
+  SD.failBegins = 1;
+  const int beforeRetry = SD.beginCalls;
+  assert(SdBus::mount(false));
+  assert(SD.beginCalls == beforeRetry + 2);
   SD.present = false;
   SdBus::markRadioUsed();
   assert(!SdBus::mount(true));

@@ -86,7 +86,7 @@ inline bool mount(bool userRequested = false) {
   // cada um reserva ~4,6 KB no mesmo bloco; com os 5 por omissao eram ~23 KB.
   bool mounted = SD.begin(BoardPins::SD_CS, bus(), SD_FAST_HZ, "/sd", SD_MAX_FILES) &&
                  SD.cardType() != CARD_NONE;
-  if (!mounted && userRequested) {
+  if (!mounted && (userRequested || radioUsed)) {
     SD.end();
     mounted = SD.begin(BoardPins::SD_CS, bus(), SD_SAFE_HZ, "/sd", SD_MAX_FILES) &&
               SD.cardType() != CARD_NONE;
