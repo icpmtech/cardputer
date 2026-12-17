@@ -25,6 +25,7 @@ State state = State::Confirm;
 const char* error = nullptr;
 uint32_t started = 0;
 uint32_t lastDraw = 0;
+uint32_t lastStatus = 0;
 size_t page = 0;
 bool ownsStack = false;
 std::atomic<bool> initialized{false};
@@ -51,8 +52,16 @@ class Callbacks : public NimBLEAdvertisedDeviceCallbacks {
 Callbacks callbacks;
 
 void draw() {
-  Ui::frame("BLE SCANNER", t("ENTER iniciar  DEL voltar", "ENTER start  DEL back",
-                            "ENTER iniciar  DEL volver", "ENTER lancer  DEL retour"));
+  const char* footer = state == State::Confirm
+    ? t("ENTER iniciar  DEL voltar", "ENTER start  DEL back",
+        "ENTER iniciar  DEL volver", "ENTER lancer  DEL retour")
+    : state == State::Initializing
+      ? t("Aguarde", "Please wait", "Espere", "Patientez")
+      : state == State::Scanning
+        ? t("setas paginas  DEL voltar", "arrows pages  DEL back",
+            "flechas paginas  DEL volver", "fleches pages  DEL retour")
+        : t("DEL voltar", "DEL back", "DEL volver", "DEL retour");
+  Ui::frame(t("PROCURA BLE", "BLE SCANNER", "BUSQUEDA BLE", "RECHERCHE BLE"), footer);
   auto& display = M5Cardputer.Display;
   display.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
   if (state == State::Confirm) {
@@ -161,6 +170,7 @@ void start() {
            "No se pudo apagar Wi-Fi.", "Echec de l'arret du Wi-Fi."));
     return;
   }
+  Sabemos::cancelAutoConnect();
   if (NimBLEDevice::getInitialized()) {
     fail(t("Bluetooth ocupado. Reinicie.",
            "Bluetooth busy. Restart.",
@@ -187,6 +197,7 @@ void start() {
   initialized.store(false);
   state = State::Initializing;
   started = millis();
+  lastStatus = started;
   draw();
   if (xTaskCreate(initializeTask, "ble-init", 4096, nullptr, 1, nullptr) != pdPASS)
     fail(t("Falha ao iniciar Bluetooth.", "Could not start Bluetooth.",
@@ -234,6 +245,18 @@ void update() {
       static_cast<uint32_t>(millis() - lastDraw) >= 500) {
     lastDraw = millis();
     draw();
+  }
+  if (state == State::Scanning &&
+      static_cast<uint32_t>(millis() - lastStatus) >= 10000) {
+    lastStatus = millis();
+    portENTER_CRITICAL(&observationsLock);
+    observations.expire(lastStatus);
+    const unsigned count = static_cast<unsigned>(observations.count());
+    const bool overflow = observations.overflow();
+    portEXIT_CRITICAL(&observationsLock);
+    CPOS_LOGI("ble", "observados nos ultimos 30s: %u%s", count, overflow ? "+" : "");
+    (void)count;
+    (void)overflow;
   }
 }
 

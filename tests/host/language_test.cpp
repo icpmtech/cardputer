@@ -51,6 +51,20 @@ int main() {
   Language::load();
   assert(Language::current() == Language::Id::FR);
 
+#ifdef CARDPUTER_BLE_SCANNER
+  const char* bleNames[] = {"BLE Busca", "BLE Scan", "BLE Busca", "BLE Rech."};
+  for (int i = 0; i < 4; ++i) {
+    assert(Language::set(static_cast<Language::Id>(i)));
+    assert(Launcher::handleKey('j'));
+    assert(Launcher::selectedScreen() == Screen::BleScanner);
+    Launcher::drawMenu();
+    bool found = false;
+    for (const auto& op : M5Cardputer.Display.ops) {
+      if (op.kind == TestDisplay::DrawOp::Text && op.text == bleNames[i]) found = true;
+    }
+    assert(found && std::strlen(bleNames[i]) <= 10);
+  }
+#endif
   assert(!Language::set(static_cast<Language::Id>(255)));
   assert(Language::current() == Language::Id::FR);
   Preferences preferences;

@@ -108,6 +108,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da app Tempo.' }
 & $tempoTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da app Tempo.' }
 
+$tempoClockTest = Join-Path $build 'tempo_clock_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes_tempo') `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'tempo_clock_test.cpp') -o $tempoClockTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar sincronizacao de hora do Tempo.' }
+& $tempoClockTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha na sincronizacao de hora do Tempo.' }
+
 $sensorAppsTest = Join-Path $build 'sensor_apps_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'sensor_apps_test.cpp') -o $sensorAppsTest
@@ -147,7 +154,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha nas definicoes Meshtastic.' }
 
 $languageTest = Join-Path $build 'language_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_LANGUAGE_TEST=1 `
-    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -DCARDPUTER_BLE_SCANNER=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'language_test.cpp') -o $languageTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste de idiomas.' }
 & $languageTest

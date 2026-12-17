@@ -52,7 +52,7 @@ constexpr AppEntry APPS[] = {
 #endif
 #endif
 #ifdef CARDPUTER_BLE_SCANNER
-  {"BLE Scanner", Screen::BleScanner, 'j', 0, 0xD5FF},
+  {"BLE Busca", Screen::BleScanner, 'j', 0, 0xD5FF},
 #endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   {"Sub-GHz", Screen::SubGhz, 'r', 0, 0xFBEB},
@@ -94,6 +94,7 @@ const char* appName(const AppEntry& app) {
     case Screen::Battery: return Language::text("Bateria", "Battery", "Bateria", "Batterie");
     case Screen::Ultrasonic: return Language::text("Ultrassom", "Ultrasound", "Ultrason.", "Ultrasons");
     case Screen::Search: return Language::text("Pesquisa", "Search", "Buscar", "Recherche");
+    case Screen::BleScanner: return Language::text("BLE Busca", "BLE Scan", "BLE Busca", "BLE Rech.");
     default: return app.name;
   }
 }

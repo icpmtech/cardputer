@@ -722,6 +722,13 @@ void pauseForBle() {
   if (hostActive) sendInfo();
 }
 
+void pauseForTempo() {
+  mirrorEnabled = false;
+  removeMirror();
+  Serial.println("[I] espelho: pausado para Tempo");
+  if (hostActive) sendInfo();
+}
+
 void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   if (!pressed) return;
   char text[sizeof(bootRecord.lastKey)];

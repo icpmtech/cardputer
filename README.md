@@ -16,7 +16,8 @@ um CAP, instale a antena e confirme a configuracao de regiao e TX.
 
 Em **Definicoes > Idioma**, as setas esquerda/direita ou Enter escolhem PT,
 EN, ES ou FR. A escolha e guardada na NVS. Atualmente estao traduzidos o
-launcher e as Definicoes; as restantes apps ainda mantem texto em portugues.
+launcher, as Definicoes e o BLE Scanner; as restantes apps ainda mantem texto
+em portugues.
 
 Na app Wi-Fi CSI, `W` abre a configuracao de rede. Na variante com Meshtastic
 e pedida confirmacao para reiniciar sem a malha se estiver ativa; no firmware de depuracao o
@@ -30,6 +31,11 @@ ao sair. Se estiver desligada nas Definicoes, continua desligada. O Wi-Fi fica
 desligado ate uma app voltar a pedi-lo; as redes guardadas nao sao apagadas.
 No firmware de depuracao o espelho e pausado para libertar RAM.
 
+Na app **Tempo**, a hora e sincronizada pela rede antes do acesso HTTPS ao
+IPMA, quando ainda nao estiver valida. Se a sincronizacao falhar, verifique a
+rede e tente novamente com `R`; o certificado HTTPS continua a ser validado.
+No firmware de depuracao, o espelho pode ser pausado quando faltar memoria.
+
 O ecra mostra ate 24 enderecos observados nos ultimos 30 segundos, nome
 quando anunciado, RSSI e distancia `~m` **nao calibrada**; as setas mudam de
 pagina. `+` indica que o limite foi excedido. Enderecos aleatorios e anuncios
@@ -37,6 +43,8 @@ intermitentes podem distorcer a contagem; alguns dispositivos nao aparecem.
 As distancias assumem -59 dBm a um metro e propagacao ideal, podendo estar muito
 erradas. Nao e CSI Bluetooth, nao conta pessoas e nao serve para seguranca.
 Os resultados ficam apenas em RAM ate sair; nao sao guardados nem enviados.
+Para diagnostico, a consola serie recebe apenas a contagem agregada, sem nomes
+ou enderecos.
 
 ## Aplicacoes do OS
 

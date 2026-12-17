@@ -1422,6 +1422,8 @@ const char* nearbyScanError() {
 #endif
 }
 
+void cancelAutoConnect() { autoConnecting = false; }
+
 void autoConnectSaved() {
 #ifdef ARDUINO
   // Antes: saia se ja houvesse um SSID em memoria, mesmo com o Wi-Fi desligado

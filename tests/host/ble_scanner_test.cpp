@@ -23,6 +23,7 @@ void leaveInstallerMode() { installerLeft = true; }
 }
 namespace Sabemos {
 bool busy() { return transfer; }
+void cancelAutoConnect() {}
 }
 namespace MemoryManager {
 Stats stats() { return {200000, 100000, wifi}; }
@@ -33,6 +34,16 @@ uint32_t releaseWifi() { wifi = false; return 0; }
 int main() {
   using namespace CardputerOS;
   using namespace CardputerOS::BleScanner;
+  const char* titles[] = {"PROCURA BLE", "BLE SCANNER", "BUSQUEDA BLE", "RECHERCHE BLE"};
+  const char* warnings[] = {"Wi-Fi sera desligado.", "Wi-Fi will be turned off.",
+                            "Se apagara el Wi-Fi.", "Wi-Fi sera desactive."};
+  for (int i = 0; i < 4; ++i) {
+    assert(Language::set(static_cast<Language::Id>(i)));
+    open();
+    assert(M5Cardputer.Display.lines[3] == titles[i]);
+    assert(M5Cardputer.Display.lines[29] == warnings[i]);
+  }
+  assert(Language::set(Language::Id::PT));
   open();
   assert(wifi && !restartRequested && !testInitTask);
   assert(M5Cardputer.Display.lines[29].find("Wi-Fi") != std::string::npos);
@@ -66,5 +77,33 @@ int main() {
   assert(!testInitTask);
   assert(M5Cardputer.Display.lines[35].find("NVS") != std::string::npos);
   assert(close());
+
+  testNvsResult = ESP_OK;
+  target = Screen::Apps;
+  installerLeft = false;
+  transfer = true;
+  wifi = true;
+  open();
+  handleEnter();
+  assert(wifi && M5Cardputer.Display.lines[35].find("Transferencia") != std::string::npos);
+  assert(close() && !installerLeft);
+  transfer = false;
+
+  NimBLEDevice::scan = NimBLEScan{};
+  NimBLEDevice::scan.startOk = false;
+  open(true);
+  testInitTask(nullptr);
+  update();
+  assert(M5Cardputer.Display.lines[35].find("Falha") != std::string::npos);
+  assert(close() && !NimBLEDevice::initialized);
+
+  NimBLEDevice::scan = NimBLEScan{};
+  open(true);
+  testInitTask(nullptr);
+  update();
+  NimBLEDevice::scan.stopOk = false;
+  assert(!close() && NimBLEDevice::initialized);
+  NimBLEDevice::scan.stopOk = true;
+  assert(close() && !NimBLEDevice::initialized);
   std::puts("PASS: BLE confirmation, restart, passive scan, pages and cleanup");
 }

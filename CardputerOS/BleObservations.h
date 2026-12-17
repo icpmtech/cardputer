@@ -20,14 +20,21 @@ struct Device {
 
 class Table {
  public:
-  void clear() { count_ = 0; overflow_ = false; }
+  void clear() {
+    for (Device& device : devices_) device = {};
+    count_ = 0;
+    overflow_ = false;
+  }
 
   void expire(uint32_t now) {
     for (size_t i = 0; i < count_;) {
-      if (static_cast<uint32_t>(now - devices_[i].seenAt) >= WINDOW_MS)
-        devices_[i] = devices_[--count_];
-      else
+      if (static_cast<uint32_t>(now - devices_[i].seenAt) >= WINDOW_MS) {
+        const size_t last = --count_;
+        if (i != last) devices_[i] = devices_[last];
+        devices_[last] = {};
+      } else {
         ++i;
+      }
     }
     if (overflow_ && static_cast<uint32_t>(now - overflowAt_) >= WINDOW_MS)
       overflow_ = false;

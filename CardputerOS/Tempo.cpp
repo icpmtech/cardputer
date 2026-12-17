@@ -9,6 +9,10 @@
 #include "Sabemos.h"
 #include "TempoIpma.h"
 #include "Ui.h"
+#ifdef CARDPUTER_DEBUG_MIRROR
+#include "DebugMirror.h"
+#include "MemoryManager.h"
+#endif
 #include <M5Cardputer.h>
 #include <HTTPClient.h>
 #include <Preferences.h>
@@ -19,6 +23,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#include <time.h>
 
 namespace CardputerOS {
 namespace Tempo {
@@ -63,13 +68,15 @@ xw/ogM4cKGR0GQjTQuPOAF1/sdwTsOEFy9EgqoZ0njnnkf3/W9b3raYvAwtt41dU
 
 constexpr const char* USER_AGENT = "CardputerOS/0.3";
 constexpr uint32_t WIFI_TIMEOUT_MS = 20000;
+constexpr uint32_t CLOCK_TIMEOUT_MS = 20000;
+constexpr time_t MIN_VALID_TIME = 1700000000;
 constexpr uint32_t MIN_FREE = 40 * 1024;
 constexpr uint32_t MIN_BLOCK = 20 * 1024;
 constexpr size_t FORECAST_CAPACITY = 4096;
 constexpr int ROWS_LOCAIS = 9;
 
 enum class View : uint8_t { Previsao, Locais, Avisos, Confirmar };
-enum class Phase : uint8_t { Idle, WaitWifi, Fetch, Error };
+enum class Phase : uint8_t { Idle, WaitWifi, WaitClock, Fetch, Error };
 
 View view = View::Previsao;
 Phase phase = Phase::Idle;
@@ -184,6 +191,10 @@ void drawPrevisao() {
   auto& d = M5Cardputer.Display;
   if (phase == Phase::WaitWifi) {
     drawStatus("A ligar ao Wi-Fi...", "Rede guardada em Definicoes (W).");
+    return;
+  }
+  if (phase == Phase::WaitClock) {
+    drawStatus("A sincronizar a hora...", "Necessaria para HTTPS.");
     return;
   }
   if (phase == Phase::Fetch) {
@@ -327,6 +338,10 @@ void startFetch() {
   view = View::Previsao;
   phase = Phase::WaitWifi;
   phaseStarted = millis();
+#ifdef CARDPUTER_DEBUG_MIRROR
+  if (MemoryManager::stats().freeHeap < 90u * 1024u)
+    DebugMirror::pauseForTempo();
+#endif
   if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
   draw();
 }
@@ -347,6 +362,13 @@ int httpsGet(const char* url, Sink&& sink) {
     http->setTimeout(15000);
     if (http->begin(*tls, url)) {
       code = http->GET();
+      if (code < 0) {
+        char tlsError[128] = {};
+        const int tlsCode = tls->lastError(tlsError, sizeof(tlsError));
+        CPOS_LOGW("tempo", "HTTPS %d, TLS %d: %s", code, tlsCode,
+                  tlsCode ? tlsError : "sem detalhe TLS");
+        (void)tlsCode;
+      }
       if (code == 200) {
         WiFiClient* stream = http->getStreamPtr();
         const int size = http->getSize();
@@ -460,12 +482,30 @@ void close() {
 void update() {
   if (phase == Phase::WaitWifi) {
     if (WiFi.status() == WL_CONNECTED) {
-      phase = Phase::Fetch;
-      draw();  // mostra "A descarregar" antes do pedido (bloqueia ~1-3 s)
+      if (time(nullptr) < MIN_VALID_TIME) {
+        configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
+        phase = Phase::WaitClock;
+        phaseStarted = millis();
+      } else {
+        phase = Phase::Fetch;
+        CPOS_LOGI("tempo", "hora UTC: %lu", static_cast<unsigned long>(time(nullptr)));
+      }
+      draw();
       return;
     }
     if (static_cast<uint32_t>(millis() - phaseStarted) >= WIFI_TIMEOUT_MS) {
       fail("Sem Wi-Fi. Guarde uma rede (W).");
+    }
+  } else if (phase == Phase::WaitClock) {
+    if (WiFi.status() != WL_CONNECTED) {
+      fail("Wi-Fi desligado. Tente de novo.");
+    } else if (time(nullptr) >= MIN_VALID_TIME) {
+      phase = Phase::Fetch;
+      CPOS_LOGI("tempo", "hora sincronizada UTC: %lu",
+                static_cast<unsigned long>(time(nullptr)));
+      draw();
+    } else if (static_cast<uint32_t>(millis() - phaseStarted) >= CLOCK_TIMEOUT_MS) {
+      fail("Falha ao sincronizar hora.");
     }
   } else if (phase == Phase::Fetch) {
     fetchNow();
@@ -488,7 +528,7 @@ void handleKey(char key) {
     }
     return;
   }
-  if (phase == Phase::WaitWifi || phase == Phase::Fetch) return;
+  if (phase == Phase::WaitWifi || phase == Phase::WaitClock || phase == Phase::Fetch) return;
   if (key == 'r') {
     startFetch();
   } else if (key == 'l') {

@@ -123,6 +123,7 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::Rf: return "Rf";
     case Screen::Apps: return "Apps";
     case Screen::Tempo: return "Tempo";
+    case Screen::BleScanner: return "BleScanner";
     case Screen::Level: return "Level";
     case Screen::SoundMeter: return "SoundMeter";
     case Screen::Battery: return "Battery";
