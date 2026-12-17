@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 360" font-family="sans-serif">
+  <rect width="760" height="360" fill="#0d1117"/>
+  <text x="20" y="30" fill="#e6edf3" font-size="16">Micro-kernel (fase 1): quem usa a RAM</text>
+  <rect x="40" y="50" width="680" height="60" rx="8" fill="#2d2333" stroke="#bc8cff"/>
+  <text x="60" y="86" fill="#e6edf3" font-size="14">Apps: Sabemos (alloc com dono e orcamento 40 KB), Tempo, Mercado, Processos (planeada)</text>
+  <rect x="40" y="130" width="680" height="60" rx="8" fill="#23281f" stroke="#56d364"/>
+  <text x="60" y="166" fill="#e6edf3" font-size="14">MicroKernel: cabecalho de 8 bytes (dono, tamanho); contagem, pico e orcamento; @@PROC</text>
+  <rect x="40" y="210" width="680" height="60" rx="8" fill="#23281f" stroke="#56d364"/>
+  <text x="60" y="246" fill="#e6edf3" font-size="14">MemoryManager: reserva 36 KB contiguos, liberta o Wi-Fi ~3 s apos a app</text>
+  <rect x="40" y="290" width="680" height="50" rx="8" fill="#161b22" stroke="#8b949e"/>
+  <text x="60" y="320" fill="#8b949e" font-size="14">Heap do ESP32-S3: ~177 KB de SRAM, sem PSRAM (Meshtastic desligado por defeito)</text>
+</svg>

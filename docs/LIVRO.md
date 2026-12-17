@@ -58,6 +58,7 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 | 22 | [Galeria de ecras das aplicacoes](capitulos/22-galeria-ecras/README.md) | Reconhecer cada app pelas capturas numeradas |
 | 23 | [Sub-GHz com o Cap CC1101](capitulos/23-sub-ghz-cc1101/README.md) | Analisador de espectro so de rececao, antenas 868/433/315 e os dois CAPs no emulador |
 | 24 | [Apps: catalogo online e instalador](capitulos/24-apps-catalogo/README.md) | Catalogo M5Burner em fluxo, imagens .bin, ota_1, modo instalador e o bootloader de recuperacao |
+| 25 | [Micro-kernel e gestao de memoria](capitulos/25-microkernel-memoria/README.md) | Porque falta RAM, o que a fase 1 do micro-kernel faz e ler @@PROC e @@MEM |
 
 ## Numeracao
 

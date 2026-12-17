@@ -69,12 +69,13 @@ Voltar ao <a href="/">simulador</a>.</p>
   <text class="small" x="512" y="124">Backspace volta ao menu</text>
 
   <!-- Gestor de memoria -->
-  <rect class="box os" x="740" y="30" width="300" height="110" rx="8"/>
+  <rect class="box os" x="740" y="30" width="300" height="130" rx="8"/>
   <text class="title" x="752" y="52">Gestao de memoria</text>
   <text x="752" y="72">MemoryManager: reserva 36 KB, liberta</text>
   <text x="752" y="88">o Wi‑Fi ~3 s depois de sair da app</text>
   <text x="752" y="104">MicroKernel: bytes por processo</text>
   <text class="small" x="752" y="124">orcamento da Sabemos: 40 KB</text>
+  <text class="small" x="752" y="140">app Processos: ver e libertar (planeada)</text>
 
   <!-- Apps -->
   <rect class="box app" x="260" y="200" width="200" height="120" rx="8"/>
@@ -125,7 +126,6 @@ Voltar ao <a href="/">simulador</a>.</p>
   <path class="arrow" d="M220,85 L260,85"/>
   <path class="arrow" d="M460,85 L500,85"/>
   <path class="arrow" d="M700,85 L740,85"/>
-  <path class="arrow" d="M500,130 L500,200" transform="translate(-240,0)"/>
   <path class="arrowb" d="M360,140 L360,200"/>
   <path class="arrow" d="M600,140 L600,200"/>
   <path class="arrowb" d="M360,320 L360,400"/>
@@ -186,9 +186,22 @@ O <code>serial_bridge.py</code> lê a COM7 e o <code>server.js</code> expõe-na 
 envia teclas. Comandos de diagnostico: <code>@@MEM</code> (memoria), <code>@@PROC</code> (memoria por processo, micro‑kernel), <code>@@SDDIAG</code> (microSD).
 Os registos ficam em <code>.pio\device-logs\</code>.</p>
 
-<h2>7. Estado</h2>
+<h2>7. Micro‑kernel e memoria: o que resolve e o que nao</h2>
+<table>
+  <tr><th>Item</th><th>Estado</th><th>O que faz</th><th>O que nao faz</th></tr>
+  <tr><td>Micro‑kernel, fase 1 (<code>MicroKernel</code>)</td><td>em validacao</td><td>Conta a RAM por processo (cabecalho de 8 bytes com o dono), pico e orcamento. Hoje so o corpo do feed da Sabemos usa o kernel; <code>@@PROC</code> mostra os valores.</td><td>Nao liberta RAM automaticamente; nao resolve a fragmentacao; o resto do sistema ainda usa <code>malloc</code> direto.</td></tr>
+  <tr><td>Meshtastic desligado por defeito</td><td>feito (build em compilacao)</td><td>Liberta a maior parte da RAM em uso e permite a reserva de 36 KB para o Wi‑Fi (maior bloco ~45 KB).</td><td>Quem ativou o Meshtastic em Definicoes mantem essa escolha (NVS).</td></tr>
+  <tr><td>Reserva de 36 KB (<code>MemoryManager</code>)</td><td>funciona sem Meshtastic</td><td>Guarda um bloco contiguo no arranque e liberta-o para o Wi‑Fi/TLS.</td><td>Com Meshtastic ativo so ha ~18 KB de bloco: a reserva falha.</td></tr>
+  <tr><td>Proxy com feed limitado</td><td>feito</td><td>Limita o RSS a ~16 KB (corte em <code>&lt;item&gt;</code>), o que cabe no bloco disponivel.</td><td>Nao reduz o heap; apenas pede menos.</td></tr>
+  <tr><td>App Processos</td><td>planeada</td><td>Mostra a RAM por processo e permite libertar o Wi‑Fi, caches e parar a Sabemos, sem reiniciar.</td><td>So liberta o que o kernel regista ou as apps expoem para libertar.</td></tr>
+  <tr><td>Fase 2 do micro‑kernel</td><td>por fazer</td><td>Libertacao automatica dos blocos de um processo quando termina.</td><td>—</td></tr>
+  <tr><td>Medicao da build de producao</td><td>por fazer</td><td>Mede a RAM sem o espelho de depuracao (~65 KB).</td><td>—</td></tr>
+</table>
+
+<h2>8. Estado</h2>
 <ul>
-  <li>Micro‑kernel, fase 1: contabilidade de heap por processo e orcamento (Sabemos). Sem libertacao automatica de blocos ainda (fase 2).</li>
+  <li>Micro‑kernel, fase 1: contabilidade de heap por processo e orcamento (Sabemos), em validacao no aparelho.</li>
+  <li>App Processos: planeada (ver, libertar Wi‑Fi/caches e parar processos).</li>
   <li>Chave do cofre Wi‑Fi: passou a ser guardada como texto hexadecimal (NVS) para sobreviver a reinicios; validacao em curso.</li>
   <li>Apps como modulos independentes (OTA_1): planeado, depende da decisao sobre particoes.</li>
 </ul>
