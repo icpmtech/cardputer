@@ -6,6 +6,10 @@
 #include "WifiVault.h"
 #include "FeedList.h"
 #include "Pesquisa.h"
+#include "MemoryManager.h"
+#ifdef CARDPUTER_DEBUG_MIRROR
+#include "DebugMirror.h"
+#endif
 #ifdef ARDUINO
 #include <SD.h>
 #include "SdBus.h"
@@ -26,6 +30,7 @@
 #include "AppStore.h"
 #define CPOS_SABEMOS_NEEDS_RESTART 1
 #endif
+#include <cctype>
 #include <cstdio>
 #include <cstring>
 #include <algorithm>
@@ -870,6 +875,31 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
   return body;
 }
 
+// Proxy do PC (tools/emulador/server.js, rota /sabemos/feed): o HTTPS do feed
+// e feito pelo PC e o aparelho recebe o XML por HTTP na rede local, porque o
+// TLS com verificacao nao cabe na RAM livre do ESP32-S3 (ver Tempo.cpp).
+// Pode ser desligado com -DSABEMOS_PROXY_BASE="".
+#ifndef SABEMOS_PROXY_BASE
+#define SABEMOS_PROXY_BASE "http://192.168.1.107:4181"
+#endif
+constexpr const char* SABEMOS_PROXY = SABEMOS_PROXY_BASE;
+
+// Escreve "<proxy>/sabemos/feed?u=<url codificado>" se houver proxy.
+bool sabemosProxyUrl(const char* feedUrl, char* out, size_t size) {
+  if (SABEMOS_PROXY[0] == '\0') return false;
+  size_t used = std::snprintf(out, size, "%s/sabemos/feed?u=", SABEMOS_PROXY);
+  for (const char* c = feedUrl; *c && used + 4 < size; ++c) {
+    const unsigned char ch = static_cast<unsigned char>(*c);
+    if (std::isalnum(ch) || ch == '-' || ch == '.' || ch == '_' || ch == '~') {
+      out[used++] = static_cast<char>(ch);
+    } else {
+      used += std::snprintf(out + used, size - used, "%%%02X", ch);
+    }
+  }
+  out[used] = '\0';
+  return used + 1 < size && *feedUrl;
+}
+
 void sabemosFetchTask(void*) {
   // Os itens ficam na heap: 8 x ~440 B na stack, junto com o handshake TLS,
   // rebentava a stack da tarefa (Stack canary watchpoint triggered).
@@ -877,19 +907,25 @@ void sabemosFetchTask(void*) {
   size_t count = 0;
   bool succeeded = false;
   char error[72] = {};
+  // Feeds https:// passam pelo proxy do PC; a verificacao TLS fica do lado do PC.
+  char proxied[320] = {};
+  const char* requestUrl = FeedList::active().url;
+  if (FeedList::isSecure(requestUrl) && sabemosProxyUrl(requestUrl, proxied, sizeof(proxied))) {
+    requestUrl = proxied;
+  }
   if (!parsed) {
     std::snprintf(error, sizeof(error), "Sem memoria para os itens do feed.");
-  } else if (FeedList::isSecure(FeedList::active().url) &&
-             !rootPem(FeedList::rootFor(FeedList::active().url))) {
+  } else if (FeedList::isSecure(requestUrl) &&
+             !rootPem(FeedList::rootFor(requestUrl))) {
     std::snprintf(error, sizeof(error), "Sem certificado para este site.");
-  } else if (FeedList::isSecure(FeedList::active().url) &&
+  } else if (FeedList::isSecure(requestUrl) &&
              ESP.getMaxAllocHeap() < SABEMOS_TLS_HEAP_NEEDED) {
     std::snprintf(error, sizeof(error), "Pouca memoria livre para HTTPS (%u B).",
                   static_cast<unsigned>(ESP.getMaxAllocHeap()));
   } else {
     WiFiClientSecure secureClient;
     WiFiClient plainClient;
-    const char* feedUrl = FeedList::active().url;
+    const char* feedUrl = requestUrl;
     const bool secure = FeedList::isSecure(feedUrl);
     if (secure) {
       secureClient.setCACert(rootPem(FeedList::rootFor(feedUrl)));
@@ -1100,6 +1136,12 @@ constexpr uint32_t WIFI_START_MIN_FREE = 56 * 1024;
 constexpr uint32_t WIFI_START_MIN_BLOCK = 28 * 1024;
 
 bool prepareSabemosWifi() {
+#ifdef CARDPUTER_DEBUG_MIRROR
+  // Como no Tempo: com o espelho residente a heap fica abaixo do bloco que o
+  // Wi-Fi precisa. Pausar o espelho liberta essa memoria antes de arrancar.
+  if (MemoryManager::stats().freeHeap < 90u * 1024u)
+    DebugMirror::pauseForWifi();
+#endif
 #ifndef CARDPUTER_OS_NO_MESH
   char connectivityError[72] = {};
   if (!MeshtasticApp::prepareForWifi(connectivityError,
@@ -1448,6 +1490,20 @@ void autoConnectSaved() {
 #endif
 }
 
+void updateAutoConnect() {
+#ifdef ARDUINO
+  if (autoConnecting) {
+    if (WiFi.status() == WL_CONNECTED) {
+      autoConnecting = false;
+      CPOS_LOGI("wifi", "ligado automaticamente a rede guardada");
+    } else if (static_cast<uint32_t>(millis() - autoConnectStarted) >= WIFI_CONNECT_TIMEOUT_MS) {
+      autoConnecting = false;
+      CPOS_LOGW("wifi", "rede guardada nao ligou (estado %d)", static_cast<int>(WiFi.status()));
+    }
+  }
+#endif
+}
+
 void updateSabemos() {
 #ifdef ARDUINO
   // A imagem chega numa tarefa: quando termina, o ecra Imagem redesenha-se.
@@ -1496,15 +1552,7 @@ void updateSabemos() {
     }
   }
 #endif
-  if (autoConnecting) {
-    if (WiFi.status() == WL_CONNECTED) {
-      autoConnecting = false;
-      CPOS_LOGI("wifi", "ligado automaticamente a rede guardada");
-    } else if (static_cast<uint32_t>(millis() - autoConnectStarted) >= WIFI_CONNECT_TIMEOUT_MS) {
-      autoConnecting = false;
-      CPOS_LOGW("wifi", "rede guardada nao ligou (estado %d)", static_cast<int>(WiFi.status()));
-    }
-  }
+  updateAutoConnect();
   if (sabemosPhase == SabemosPhase::Connecting) {
     if (WiFi.status() == WL_CONNECTED) {
       rememberCurrentNetwork();

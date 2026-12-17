@@ -499,9 +499,22 @@ function createDevice(broadcast) {
       // O firmware Mesh Kit ("debug mesh") pode bloquear varios segundos
       // depois do arranque (deteccao do GPS, inicio do BLE NimBLE).
       const meshFirmware = Boolean(state.info && /mesh/.test(state.info.fw || ''));
-      const silenceLimit = !state.mirrorSeen ? 45000 : meshFirmware ? 30000 : 7000;
-      if (now - lastData > silenceLimit) {
-        scheduleRecovery('sem dados ha ' + Math.round((now - lastData) / 1000) + ' s');
+      // Com o espelho pausado (Tempo, Wi-Fi CSI, BLE) a app pode bloquear o
+      // loop durante um HTTPS: no teste fisico o TLS ficou ~32 s sem saida,
+      // acima do limite de 30 s do firmware mesh, e a ponte reiniciou o
+      // aparelho. Nesse estado o limite sobe e a recuperacao so dispara
+      // depois de um bloqueio claramente anormal.
+      const mirrorPaused = Boolean(state.info && state.info.mirror === false);
+      const silenceLimit = !state.mirrorSeen ? 45000 : mirrorPaused ? 75000 : meshFirmware ? 30000 : 7000;
+      const silentFor = now - lastData;
+      if (mirrorPaused && silentFor > 20000 && !state.pausedWarned) {
+        state.pausedWarned = true;
+        addIssue('warn', 'pausa', 'Sem dados ha mais de 20 s com o espelho pausado (a app pode estar a aguardar a rede)');
+      }
+      if (!mirrorPaused) state.pausedWarned = false;
+      if (silentFor > silenceLimit) {
+        scheduleRecovery('sem dados ha ' + Math.round(silentFor / 1000) + ' s' +
+          (mirrorPaused ? ' com o espelho pausado' : ''));
         return;
       }
       const silentHb = state.lastHeartbeatAt && now - state.lastHeartbeatAt > 5000;

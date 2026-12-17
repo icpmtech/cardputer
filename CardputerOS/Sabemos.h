@@ -28,6 +28,7 @@ void openWifiSettingsFromCsi();
 #endif
 // Liga, em segundo plano, a ultima rede guardada (cifrada) no microSD.
 void autoConnectSaved();
+void updateAutoConnect();
 // Uma app desligou o Wi-Fi durante uma ligacao automatica.
 void cancelAutoConnect();
 // Pesquisa (Pesquisa.cpp): raiz TLS que valida um feed e carga da lista de

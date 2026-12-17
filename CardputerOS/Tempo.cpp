@@ -13,6 +13,13 @@
 #include "DebugMirror.h"
 #include "MemoryManager.h"
 #endif
+#ifdef ARDUINO
+#include "SdBus.h"
+#include <SD.h>
+#include <esp_log.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+#endif
 #include <M5Cardputer.h>
 #include <HTTPClient.h>
 #include <Preferences.h>
@@ -22,6 +29,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <atomic>
 #include <new>
 #include <time.h>
 
@@ -30,42 +38,6 @@ namespace Tempo {
 namespace {
 using namespace TempoIpma;
 
-// Raiz de api.ipma.pt (cadeia *.ipma.pt -> GEANT TLS RSA 1 -> HARICA 2021).
-const char HARICA_TLS_RSA_ROOT_2021[] = R"PEM(-----BEGIN CERTIFICATE-----
-MIIFpDCCA4ygAwIBAgIQOcqTHO9D88aOk8f0ZIk4fjANBgkqhkiG9w0BAQsFADBs
-MQswCQYDVQQGEwJHUjE3MDUGA1UECgwuSGVsbGVuaWMgQWNhZGVtaWMgYW5kIFJl
-c2VhcmNoIEluc3RpdHV0aW9ucyBDQTEkMCIGA1UEAwwbSEFSSUNBIFRMUyBSU0Eg
-Um9vdCBDQSAyMDIxMB4XDTIxMDIxOTEwNTUzOFoXDTQ1MDIxMzEwNTUzN1owbDEL
-MAkGA1UEBhMCR1IxNzA1BgNVBAoMLkhlbGxlbmljIEFjYWRlbWljIGFuZCBSZXNl
-YXJjaCBJbnN0aXR1dGlvbnMgQ0ExJDAiBgNVBAMMG0hBUklDQSBUTFMgUlNBIFJv
-b3QgQ0EgMjAyMTCCAiIwDQYJKoZIhvcNAQEBBQADggIPADCCAgoCggIBAIvC569l
-mwVnlskNJLnQDmT8zuIkGCyEf3dRywQRNrhe7Wlxp57kJQmXZ8FHws+RFjZiPTgE
-4VGC/6zStGndLuwRo0Xua2s7TL+MjaQenRG56Tj5eg4MmOIjHdFOY9TnuEFE+2uv
-a9of08WRiFukiZLRgeaMOVig1mlDqa2YUlhu2wr7a89o+uOkXjpFc5gH6l8Cct4M
-pbOfrqkdtx2z/IpZ525yZa31MJQjB/OCFks1mJxTuy/K5FrZx40d/JiZ+yykgmvw
-Kh+OC19xXFyuQnspiYHLA6OZyoieC0AJQTPb5lh6/a6ZcMBaD9YThnEvdmn8kN3b
-LW7R8pv1GmuebxWMevBLKKAiOIAkbDakO/IwkfN4E8/BPzWr8R0RI7VDIp4BkrcY
-AuUR0YLbFQDMYTfBKnya4dC6s1BG7oKsnTH4+yPiAwBIcKMJJnkVU2DzOFytOOqB
-AGMUuTNe3QvboEUHGjMJ+E20pwKmafTCWQWIZYVWrkvL4N48fS0ayOn7H6NhStYq
-E613TBoYm5EPWNgGVMWX+Ko/IIqmhaZ39qb8HOLubpQzKoNQhArlT4b4UEV4AIHr
-W2jjJo3Me1xR9BQsQL4aYB16cmEdH2MtiKrOokWQCPxrvrNQKlr9qEgYRtaQQJKQ
-CoReaDH46+0N0x3GfZkYVVYnZS6NRcUk7M7jAgMBAAGjQjBAMA8GA1UdEwEB/wQF
-MAMBAf8wHQYDVR0OBBYEFApII6ZgpJIKM+qTW8VX6iVNvRLuMA4GA1UdDwEB/wQE
-AwIBhjANBgkqhkiG9w0BAQsFAAOCAgEAPpBIqm5iFSVmewzVjIuJndftTgfvnNAU
-X15QvWiWkKQUEapobQk1OUAJ2vQJLDSle1mESSmXdMgHHkdt8s4cUCbjnj1AUz/3
-f5Z2EMVGpdAgS1D0NTsY9FVqQRtHBmg8uwkIYtlfVUKqrFOFrJVWNlar5AWMxaja
-H6NpvVMPxP/cyuN+8kyIhkdGGvMA9YCRotxDQpSbIPDRzbLrLFPCU3hKTwSUQZqP
-JzLB5UkZv/HywouoCjkxKLR9YjYsTewfM7Z+d21+UPCfDtcRj88YxeMn/ibvBZ3P
-zzfF0HvaO7AWhAw6k9a+F9sPPg4ZeAnHqQJyIkv3N3a6dcSFA1pj1bF1BcK5vZSt
-jBWZp5N99sXzqnTPBIWUmAD04vnKJGW/4GKvyMX6ssmeVkjaef2WdhW+o45WxLM0
-/L5H9MG0qPzVMIho7suuyWPEdr6sOBjhXlzPrjoiUevRi7PzKzMHVIf6tLITe7pT
-BGIBnfHAT+7hOtSLIBD6Alfm78ELt5BGnBkpjNxvoEppaZS3JGWg/6w/zgH7IS79
-aPib8qXPMThcFarmlwDB31qlpzmq6YR/PFGoOtmUW4y/Twhx5duoXNTSpv4Ao8YW
-xw/ogM4cKGR0GQjTQuPOAF1/sdwTsOEFy9EgqoZ0njnnkf3/W9b3raYvAwtt41dU
-63ZTGI0RmLo=
------END CERTIFICATE-----
-)PEM";
-
 constexpr const char* USER_AGENT = "CardputerOS/0.3";
 constexpr uint32_t WIFI_TIMEOUT_MS = 20000;
 constexpr uint32_t CLOCK_TIMEOUT_MS = 20000;
@@ -73,6 +45,13 @@ constexpr time_t MIN_VALID_TIME = 1700000000;
 constexpr uint32_t MIN_FREE = 40 * 1024;
 constexpr uint32_t MIN_BLOCK = 20 * 1024;
 constexpr size_t FORECAST_CAPACITY = 4096;
+// Fonte dos dados: o proxy do PC (tools/emulador/server.js, rota /tempo/...)
+// faz o HTTPS ao IPMA; o aparelho recebe os mesmos dados por HTTP na rede local,
+// sem o TLS que nao cabe na RAM do ESP32-S3. Pode ser mudado na compilacao.
+#ifndef TEMPO_PROXY_BASE
+#define TEMPO_PROXY_BASE "http://192.168.1.107:4181"
+#endif
+constexpr const char* PROXY_BASE = TEMPO_PROXY_BASE;
 constexpr int ROWS_LOCAIS = 9;
 
 enum class View : uint8_t { Previsao, Locais, Avisos, Confirmar };
@@ -91,6 +70,7 @@ size_t diaCount = 0;
 Aviso avisos[MAX_AVISOS] = {};
 size_t avisoCount = 0;
 bool loaded = false;  // ha previsao para "local"
+bool fromCache = false;  // previsao lida do microSD (sem rede)
 
 void loadLocal() {
   Preferences preferences;
@@ -194,7 +174,7 @@ void drawPrevisao() {
     return;
   }
   if (phase == Phase::WaitClock) {
-    drawStatus("A sincronizar a hora...", "Necessaria para HTTPS.");
+    drawStatus("A sincronizar a hora...", "Aguarde a hora da rede.");
     return;
   }
   if (phase == Phase::Fetch) {
@@ -238,7 +218,8 @@ void drawPrevisao() {
   // "AAAA-MM-DDTHH:MM:SS" -> "IPMA DD/MM HH:MM"
   if (std::strlen(atualizado) >= 16) {
     d.setCursor(138, 110);
-    d.printf("IPMA %.2s/%.2s %.5s", atualizado + 8, atualizado + 5, atualizado + 11);
+    d.printf("%s %.2s/%.2s %.5s", fromCache ? "CACHE" : "IPMA", atualizado + 8, atualizado + 5,
+             atualizado + 11);
   }
   d.setTextColor(Ui::UI_TEXT, Ui::UI_BACKGROUND);
 }
@@ -346,6 +327,13 @@ void startFetch() {
   draw();
 }
 
+// Regista a memoria livre e o maior bloco contiguo em cada passo da ligacao.
+void logMemory(const char* step) {
+  CPOS_LOGI("tempo", "%s: heap livre %u, maior bloco %u", step,
+            static_cast<unsigned>(ESP.getFreeHeap()),
+            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)));
+}
+
 // GET por HTTPS; entrega o corpo aos bocados a "sink". Devolve o codigo
 // HTTP (negativo em falha de ligacao) ou 0 se faltou memoria.
 template <typename Sink>
@@ -355,13 +343,19 @@ int httpsGet(const char* url, Sink&& sink) {
   char* chunk = static_cast<char*>(std::malloc(512));
   int code = 0;
   if (tls && http && chunk) {
-    tls->setCACert(HARICA_TLS_RSA_ROOT_2021);
+    // O IPMA e consultado sem autenticar o servidor, a pedido do utilizador.
+    tls->setInsecure();
     tls->setTimeout(15);
     http->useHTTP10(true);
     http->setUserAgent(USER_AGENT);
     http->setTimeout(15000);
-    if (http->begin(*tls, url)) {
+    // http:// (proxy na rede local) dispensa o TLS; https:// usa o WiFiClientSecure.
+    const bool plain = std::strncmp(url, "http://", 7) == 0;
+    if (plain ? http->begin(url) : http->begin(*tls, url)) {
+      logMemory("HTTPS: antes do GET");
       code = http->GET();
+      CPOS_LOGI("tempo", "HTTPS: GET devolveu %d", code);
+      logMemory("HTTPS: depois do GET");
       if (code < 0) {
         char tlsError[128] = {};
         const int tlsCode = tls->lastError(tlsError, sizeof(tlsError));
@@ -400,42 +394,181 @@ int httpsGet(const char* url, Sink&& sink) {
   return code;
 }
 
-void fetchNow() {
-  const uint32_t free = ESP.getFreeHeap();
-  const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
-  if (free < MIN_FREE || block < MIN_BLOCK) {
-    char text[64];
-    std::snprintf(text, sizeof(text), "Pouca memoria: %u KB, bloco %u KB.",
-                  static_cast<unsigned>(free / 1024), static_cast<unsigned>(block / 1024));
-    fail(text);
-    return;
-  }
-  char* body = static_cast<char*>(std::malloc(FORECAST_CAPACITY));
-  if (!body) {
-    fail("Sem memoria para a previsao.");
-    return;
-  }
+// Pedido HTTPS numa tarefa propria. O loop principal continua a correr enquanto
+// o TLS espera pelo servidor: o batimento e o espelho nao param, e a ponte nao
+// reinicia o aparelho por silencio. Estado: 0 a correr, 1 terminado (a app
+// consome), 2 abandonado (a tarefa liberta a memoria ao terminar).
+constexpr uint32_t JOB_TIMEOUT_MS = 90000;
+constexpr uint32_t WORKER_STACK = 10240;
+enum class Stage : uint8_t { None, Forecast, Warnings };
+
+struct FetchJob {
+  char url[160] = {};
+  char* body = nullptr;  // previsao: FORECAST_CAPACITY bytes
+  size_t capacity = 0;
   size_t length = 0;
   bool overflow = false;
-  char url[112];
-  std::snprintf(url, sizeof(url),
-                "https://api.ipma.pt/open-data/forecast/meteorology/cities/daily/%lu.json",
-                static_cast<unsigned long>(LOCAIS[local].id));
-  const int code = httpsGet(url, [&](const char* data, size_t size) {
-    if (length + size >= FORECAST_CAPACITY) {
-      overflow = true;
+  LeitorAvisos* leitor = nullptr;  // avisos: alimentado aos bocados
+  int code = 0;
+  std::atomic<int> state{0};
+};
+
+Stage stage = Stage::None;
+FetchJob* job = nullptr;
+uint32_t jobStarted = 0;
+
+void freeJob(FetchJob* j) {
+  std::free(j->body);
+  delete j->leitor;
+  delete j;
+}
+
+void fetchWorker(void* arg) {
+  FetchJob* j = static_cast<FetchJob*>(arg);
+  const bool warnings = j->leitor != nullptr;
+  j->code = httpsGet(j->url, [j, warnings](const char* data, size_t size) {
+    if (warnings) {
+      j->leitor->feed(data, size);
       return;
     }
-    std::memcpy(body + length, data, size);
-    length += size;
+    if (!j->body) return;
+    if (j->length + size >= j->capacity) {
+      j->overflow = true;
+      return;
+    }
+    std::memcpy(j->body + j->length, data, size);
+    j->length += size;
   });
-  body[length] = '\0';
-  size_t count = 0;
-  if (code == 200 && !overflow) {
-    count = parsePrevisao(body, dias, MAX_DIAS, atualizado, sizeof(atualizado));
+  int expected = 0;
+  if (!j->state.compare_exchange_strong(expected, 1)) freeJob(j);  // ja abandonado
+#ifdef ARDUINO
+  vTaskDelete(nullptr);
+#endif
+}
+
+// Cria a tarefa do pedido; devolve false se faltar memoria.
+bool spawnJob(Stage next) {
+  FetchJob* j = new (std::nothrow) FetchJob;
+  if (!j) return false;
+  if (next == Stage::Forecast) {
+    std::snprintf(j->url, sizeof(j->url), "%s/tempo/forecast/%lu.json", PROXY_BASE,
+                  static_cast<unsigned long>(LOCAIS[local].id));
+    j->body = static_cast<char*>(std::malloc(FORECAST_CAPACITY));
+    j->capacity = FORECAST_CAPACITY - 1;  // deixa espaco para o '\0'
+    if (!j->body) {
+      delete j;
+      return false;
+    }
+  } else {
+    std::snprintf(j->url, sizeof(j->url), "%s/tempo/warnings.json", PROXY_BASE);
+    j->leitor = new (std::nothrow) LeitorAvisos(LOCAIS[local].area);
+    if (!j->leitor) {
+      delete j;
+      return false;
+    }
   }
+  job = j;
+  stage = next;
+  jobStarted = millis();
+#ifdef ARDUINO
+  if (xTaskCreate(fetchWorker, "tempo-https", WORKER_STACK, j, 1, nullptr) != pdPASS) {
+    job = nullptr;
+    stage = Stage::None;
+    freeJob(j);
+    return false;
+  }
+#else
+  fetchWorker(j);  // host: sincrono
+#endif
+  logMemory(next == Stage::Forecast ? "tarefa da previsao criada" : "tarefa dos avisos criada");
+  return true;
+}
+
+// Cache no microSD: a ultima previsao recebida com sucesso de cada local,
+// em /tempo/<id>.json (no maximo FORECAST_CAPACITY bytes).
+void cachePath(char* out, size_t size) {
+  std::snprintf(out, size, "/tempo/%lu.json", static_cast<unsigned long>(LOCAIS[local].id));
+}
+
+void saveCache(const char* body, size_t length) {
+#ifdef ARDUINO
+  if (!SdBus::mount(true)) return;
+  if (!SD.exists("/tempo")) SD.mkdir("/tempo");
+  char path[32];
+  cachePath(path, sizeof(path));
+  if (SD.exists(path)) SD.remove(path);
+  File file = SD.open(path, FILE_WRITE);
+  if (!file) return;
+  file.write(reinterpret_cast<const uint8_t*>(body), length);
+  file.close();
+#else
+  (void)body;
+  (void)length;
+#endif
+}
+
+bool loadCache() {
+#ifdef ARDUINO
+  if (!SdBus::mount(true)) return false;
+  char path[32];
+  cachePath(path, sizeof(path));
+  if (!SD.exists(path)) return false;
+  File file = SD.open(path, FILE_READ);
+  if (!file) return false;
+  char* body = static_cast<char*>(std::malloc(FORECAST_CAPACITY));
+  if (!body) {
+    file.close();
+    return false;
+  }
+  const size_t length = file.readBytes(body, FORECAST_CAPACITY - 1);
+  file.close();
+  body[length] = '\0';
+  const size_t count = parsePrevisao(body, dias, MAX_DIAS, atualizado, sizeof(atualizado));
   std::free(body);
+  if (!count) return false;
+  diaCount = count;
+  avisoCount = 0;
+  loaded = true;
+  fromCache = true;
+  CPOS_LOGI("tempo", "previsao lida do microSD (%u dias)", static_cast<unsigned>(count));
+  return true;
+#else
+  return false;
+#endif
+}
+
+void finishWarnings(FetchJob* j) {
+  avisoCount = 0;
+  if (j->code == 200) {
+    avisoCount = j->leitor->count();
+    for (size_t i = 0; i < avisoCount; ++i) avisos[i] = j->leitor->aviso(i);
+  } else {
+    CPOS_LOGW("tempo", "avisos: HTTP %d", j->code);
+  }
+  CPOS_LOGI("tempo", "%s: %u dias, %u avisos", LOCAIS[local].nome,
+            static_cast<unsigned>(diaCount), static_cast<unsigned>(avisoCount));
+  freeJob(j);
+  stage = Stage::None;
+  phase = Phase::Idle;
+  draw();
+}
+
+void finishForecast(FetchJob* j) {
+  size_t count = 0;
+  if (j->body) j->body[j->length] = '\0';
+  if (j->code == 200 && j->body && !j->overflow) {
+    count = parsePrevisao(j->body, dias, MAX_DIAS, atualizado, sizeof(atualizado));
+    if (count) saveCache(j->body, j->length);
+  }
+  const int code = j->code;
+  freeJob(j);
+  stage = Stage::None;
   if (code != 200 || count == 0) {
+    if (loadCache()) {
+      phase = Phase::Idle;
+      draw();
+      return;
+    }
     char text[64];
     if (code == 0) std::snprintf(text, sizeof(text), "Sem memoria para HTTPS.");
     else if (code < 0) std::snprintf(text, sizeof(text), "Falha HTTPS (%d).", code);
@@ -446,25 +579,76 @@ void fetchNow() {
   }
   diaCount = count;
   loaded = true;
-  // Avisos (~40 KB): lidos aos bocados; um erro aqui nao apaga a previsao.
-  avisoCount = 0;
-  LeitorAvisos* leitor = new (std::nothrow) LeitorAvisos(LOCAIS[local].area);
-  if (leitor) {
-    const int avisosCode =
-        httpsGet("https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json",
-                 [&](const char* data, size_t size) { leitor->feed(data, size); });
-    if (avisosCode == 200) {
-      avisoCount = leitor->count();
-      for (size_t i = 0; i < avisoCount; ++i) avisos[i] = leitor->aviso(i);
-    } else {
-      CPOS_LOGW("tempo", "avisos: HTTP %d", avisosCode);
-    }
-    delete leitor;
+  fromCache = false;
+  // Avisos depois da previsao, tambem em tarefa propria.
+  if (!spawnJob(Stage::Warnings)) {
+    avisoCount = 0;
+    phase = Phase::Idle;
+    draw();
   }
-  CPOS_LOGI("tempo", "%s: %u dias, %u avisos", LOCAIS[local].nome,
-            static_cast<unsigned>(diaCount), static_cast<unsigned>(avisoCount));
-  phase = Phase::Idle;
-  draw();
+}
+
+void abandonJob() {
+  FetchJob* j = job;
+  job = nullptr;
+  stage = Stage::None;
+  int expected = 0;
+  // Se a tarefa ainda corre, ela liberta o pedido ao terminar; senao libertamos nos.
+  if (!j->state.compare_exchange_strong(expected, 2)) freeJob(j);
+}
+
+// Chamado em cada volta do loop enquanto a app esta em Fetch.
+void fetchNow() {
+  if (!job && stage == Stage::None) {
+    const uint32_t free = ESP.getFreeHeap();
+    const uint32_t block = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
+    if (free < MIN_FREE || block < MIN_BLOCK) {
+      if (loadCache()) {
+        phase = Phase::Idle;
+        draw();
+        return;
+      }
+      char text[64];
+      std::snprintf(text, sizeof(text), "Pouca memoria: %u KB, bloco %u KB.",
+                    static_cast<unsigned>(free / 1024), static_cast<unsigned>(block / 1024));
+      fail(text);
+      return;
+    }
+#ifdef CARDPUTER_DEBUG_MIRROR
+    // Diagnostico do TLS: o registo do mbedtls/ssl_client mostra as fases do handshake.
+    esp_log_level_set("ssl_client", ESP_LOG_DEBUG);
+    esp_log_level_set("WiFiClientSecure", ESP_LOG_DEBUG);
+    esp_log_level_set("esp-tls", ESP_LOG_DEBUG);
+#endif
+    if (!spawnJob(Stage::Forecast)) {
+      fail("Sem memoria para a previsao.");
+    }
+    return;
+  }
+  if (!job) return;
+  if (job->state.load() == 0) {
+    if (static_cast<uint32_t>(millis() - jobStarted) >= JOB_TIMEOUT_MS) {
+      const Stage current = stage;
+      abandonJob();
+      if (current == Stage::Forecast) {
+        if (loadCache()) {
+          phase = Phase::Idle;
+          draw();
+        } else {
+          fail("O IPMA nao respondeu a tempo.");
+        }
+      } else {
+        avisoCount = 0;
+        phase = Phase::Idle;
+        draw();
+      }
+    }
+    return;
+  }
+  FetchJob* finished = job;
+  job = nullptr;
+  if (stage == Stage::Forecast) finishForecast(finished);
+  else finishWarnings(finished);
 }
 }  // namespace
 

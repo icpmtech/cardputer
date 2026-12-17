@@ -48,6 +48,28 @@ A flash de 8 MB do Cardputer esta dividida em particoes
 O CardputerOS fica sempre em `ota_0`; a app escolhida vai para `ota_1` e
 substitui a anterior.
 
+### Prototipo de modulo do CardputerOS
+
+Os ambientes `cardputer-module-level`, `cardputer-module-battery`,
+`cardputer-module-sound` e `cardputer-module-ultrasonic` compilam as apps
+de sensores como firmwares separados, sem launcher e sem Meshtastic. Reusam
+o codigo comum das quatro apps; nao se deve assumir que todo o codigo das
+outras apps de sensores foi removido de cada imagem. Os prototipos ainda nao
+estao ligados ao menu nem tem instalador seguro validado; nao os grave
+manualmente. Foram preparados para manter o estado OTA pendente e regressar
+por rollback ao sair, mas esse percurso ainda precisa de verificacao no aparelho.
+Tambem existem entradas experimentais para Sensores, Tempo, GPS, Teclado e variantes Sub-GHz
+(`cardputer-module-sensors`, `cardputer-module-tempo`, `cardputer-module-gps`,
+`cardputer-module-keyboard`, `cardputer-module-subghz`,
+`cardputer-module-rf`, `cardputer-module-listen`, `cardputer-module-fox` e
+`cardputer-module-ham`). O GPS independente usa a UART diretamente, sem o
+mapa ou os dados de posicao do Meshtastic. O Tempo independente usa a rede
+previamente guardada no OS e nao permite configura-la no proprio modulo.
+O Tempo usa HTTPS sem verificar o certificado ou a identidade do servidor;
+previsoes e avisos podem ser adulterados na rede.
+Estes prototipos nao comprovam poupanca de RAM nem resolvem, por si so, falhas HTTPS. O bootloader de
+recuperacao experimental descrito abaixo continua inseguro.
+
 ## 2. Dois formatos de `.bin`
 
 O catalogo e as releases do GitHub trazem dois tipos de ficheiro:

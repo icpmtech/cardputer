@@ -96,6 +96,58 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar testes do instalador.' }
 & $installerTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha nos testes do instalador.' }
 
+foreach ($sensorModule in @('Level', 'Battery', 'SoundMeter', 'Ultrasonic')) {
+    $sensorModuleTest = Join-Path $build "sensor_module_$sensorModule.exe"
+    & $Cxx -std=c++17 -Wall -Wextra -Werror "-DCARDPUTER_MODULE_SCREEN=$sensorModule" `
+        -I (Join-Path $PSScriptRoot 'fakes') -I (Join-Path $root 'CardputerOS') `
+        (Join-Path $PSScriptRoot 'sensor_module_test.cpp') -o $sensorModuleTest
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar teste do modulo $sensorModule." }
+    & $sensorModuleTest
+    if ($LASTEXITCODE -ne 0) { throw "Falha no teste do modulo $sensorModule." }
+}
+
+$tempoModuleTest = Join-Path $build 'tempo_module_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    -I (Join-Path $root 'CardputerOS') (Join-Path $PSScriptRoot 'tempo_module_test.cpp') -o $tempoModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do modulo Tempo.' }
+& $tempoModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do modulo Tempo.' }
+
+foreach ($subGhzModule in @(
+    @{Name='SubGhz'; Rf=0; Key=0}, @{Name='Rf'; Rf=1; Key=0},
+    @{Name='Listen'; Rf=0; Key=111}, @{Name='Fox'; Rf=0; Key=99},
+    @{Name='Ham'; Rf=0; Key=108}
+)) {
+    $subGhzModuleTest = Join-Path $build "subghz_module_$($subGhzModule.Name).exe"
+    & $Cxx -std=c++17 -Wall -Wextra -Werror "-DCARDPUTER_MODULE_RF=$($subGhzModule.Rf)" `
+        "-DCARDPUTER_MODULE_LAUNCH_KEY=$($subGhzModule.Key)" -I (Join-Path $PSScriptRoot 'fakes') `
+        -I (Join-Path $root 'CardputerOS') (Join-Path $PSScriptRoot 'subghz_module_test.cpp') -o $subGhzModuleTest
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar teste do modulo $($subGhzModule.Name)." }
+    & $subGhzModuleTest
+    if ($LASTEXITCODE -ne 0) { throw "Falha no teste do modulo $($subGhzModule.Name)." }
+}
+
+$gpsModuleTest = Join-Path $build 'gps_module_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    -I (Join-Path $root 'CardputerOS') (Join-Path $PSScriptRoot 'gps_module_test.cpp') -o $gpsModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do modulo GPS.' }
+& $gpsModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do modulo GPS.' }
+
+$keyboardModuleTest = Join-Path $build 'keyboard_module_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    -I (Join-Path $root 'CardputerOS') (Join-Path $PSScriptRoot 'keyboard_module_test.cpp') -o $keyboardModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do modulo de teclado.' }
+& $keyboardModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do modulo de teclado.' }
+
+$sensorsModuleTest = Join-Path $build 'sensors_module_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes') `
+    -I (Join-Path $root 'CardputerOS') (Join-Path $PSScriptRoot 'sensors_module_test.cpp') -o $sensorsModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste do modulo de sensores.' }
+& $sensorsModuleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste do modulo de sensores.' }
+
 $appStoreTest = Join-Path $build 'appstore_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror (Join-Path $PSScriptRoot 'appstore_test.cpp') -o $appStoreTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o teste da app Apps.' }

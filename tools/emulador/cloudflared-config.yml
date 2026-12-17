@@ -1,0 +1,23 @@
+# Túnel Cloudflare para o proxy do Cardputer (tools/emulador/server.js).
+# Só expõe os caminhos do proxy; /device/*, /events e a página do emulador
+# NÃO ficam acessíveis pelo túnel.
+#
+# Passos (feitos pelo utilizador, na sua conta Cloudflare):
+#   cloudflared tunnel login
+#   cloudflared tunnel create cardputer-proxy
+#   cloudflared tunnel route dns cardputer-proxy calatolo.sabemos.app
+#   cloudflared tunnel --config tools/emulador/cloudflared-config.yml run cardputer-proxy
+#
+# Substitui <TUNNEL_ID> e <CAMINHO_CREDENCIAIS> pelos valores que o
+# "tunnel create" mostra (ficheiro .json em %USERPROFILE%\.cloudflared).
+
+tunnel: <TUNNEL_ID>
+credentials-file: <CAMINHO_CREDENCIAIS>
+
+ingress:
+  - hostname: calatolo.sabemos.app
+    path: ^/(tempo/|sabemos/feed)
+    service: http://localhost:4181
+  - hostname: calatolo.sabemos.app
+    service: http_status:404
+  - service: http_status:404

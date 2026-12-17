@@ -11,6 +11,7 @@ constexpr int ESP_PARTITION_TYPE_APP = 0;
 constexpr int ESP_PARTITION_SUBTYPE_APP_OTA_0 = 0x10;
 constexpr int ESP_PARTITION_SUBTYPE_APP_OTA_1 = 0x11;
 constexpr size_t OTA_WITH_SEQUENTIAL_WRITES = 0;
+enum esp_ota_img_states_t { ESP_OTA_IMG_NEW, ESP_OTA_IMG_PENDING_VERIFY, ESP_OTA_IMG_VALID };
 struct esp_partition_t {
   int subtype;
   size_t address;
@@ -26,8 +27,22 @@ inline int testBeginCalls = 0;
 inline int testAbortCalls = 0;
 inline int testEndCalls = 0;
 inline int testBootCalls = 0;
+inline bool testRollbackPossible = true;
+inline esp_ota_img_states_t testOtaState = ESP_OTA_IMG_PENDING_VERIFY;
+inline esp_err_t testOtaStateResult = ESP_OK;
+inline esp_err_t testRollbackResult = ESP_FAIL;
+inline int testRollbackCalls = 0;
 inline std::vector<uint8_t> testWritten;
 inline const esp_partition_t* esp_ota_get_running_partition() { return &testRunningPartition; }
+inline esp_err_t esp_ota_get_state_partition(const esp_partition_t*, esp_ota_img_states_t* state) {
+  *state = testOtaState;
+  return testOtaStateResult;
+}
+inline bool esp_ota_check_rollback_is_possible() { return testRollbackPossible; }
+inline esp_err_t esp_ota_mark_app_invalid_rollback_and_reboot() {
+  ++testRollbackCalls;
+  return testRollbackResult;
+}
 inline const esp_partition_t* esp_partition_find_first(int, int, const char*) { return &testTargetPartition; }
 inline esp_err_t esp_ota_begin(const esp_partition_t*, size_t, esp_ota_handle_t* handle) {
   ++testBeginCalls;

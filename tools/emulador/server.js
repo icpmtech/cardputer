@@ -6,6 +6,7 @@
 'use strict';
 
 const http = require('http');
+const https = require('https');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
@@ -203,8 +204,132 @@ async function handleDevice(req, res, url) {
   }
 }
 
+// Proxy do IPMA para o Cardputer: o aparelho nao tem memoria para o TLS
+// (ver CardputerOS/Tempo.cpp). Aqui o HTTPS e feito pelo PC e o aparelho
+// recebe os mesmos dados por HTTP simples na rede local. So aceita os
+// endpoints que a app Tempo usa, e guarda a resposta 10 minutos.
+const TEMPO_WARNINGS = 'https://api.ipma.pt/open-data/forecast/warnings/warnings_www.json';
+// Previsao diaria de qualquer local do IPMA (id numerico) e avisos.
+function tempoUpstream(url) {
+  if (url === '/tempo/warnings.json') return TEMPO_WARNINGS;
+  const match = /^\/tempo\/forecast\/(\d{1,9})\.json$/.exec(url);
+  return match ? 'https://api.ipma.pt/open-data/forecast/meteorology/cities/daily/' + match[1] + '.json' : null;
+}
+const tempoCache = new Map();
+const TEMPO_TTL_MS = 10 * 60 * 1000;
+
+function fetchUpstream(url) {
+  return new Promise((resolve) => {
+    const request = https.get(url, { timeout: 20000, headers: { 'User-Agent': 'CardputerOS-proxy/0.1' } }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks) }));
+      response.on('error', () => resolve({ status: 502, body: Buffer.alloc(0) }));
+    });
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => resolve({ status: 502, body: Buffer.alloc(0) }));
+  });
+}
+
+async function handleTempo(req, res, url) {
+  const upstream = tempoUpstream(url);
+  if (req.method !== 'GET' || !upstream) {
+    res.writeHead(404);
+    res.end('Nao encontrado');
+    return;
+  }
+  const cached = tempoCache.get(url);
+  if (cached && Date.now() - cached.at < TEMPO_TTL_MS) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'X-Cache': 'hit' });
+    res.end(cached.body);
+    return;
+  }
+  const result = await fetchUpstream(upstream);
+  if (result.status === 200 && result.body.length) {
+    tempoCache.set(url, { at: Date.now(), body: result.body });
+  }
+  res.writeHead(result.status === 200 ? 200 : 502, { 'Content-Type': 'application/json', 'X-Cache': 'miss' });
+  res.end(result.status === 200 ? result.body : '{"erro":"IPMA indisponivel"}');
+}
+
+// Proxy de feeds RSS da Sabemos. So aceita https:// e hosts da lista
+// permitida (sabemos.app, mais as linhas de proxy-hosts.txt ao lado deste
+// ficheiro), para o PC nao virar um proxy aberto.
+const PROXY_HOSTS_FILE = path.join(__dirname, 'proxy-hosts.txt');
+const FEED_MAX_BYTES = 512 * 1024;
+const feedCache = new Map();
+
+function feedHostAllowed(host) {
+  const extra = fs.existsSync(PROXY_HOSTS_FILE)
+    ? fs.readFileSync(PROXY_HOSTS_FILE, 'utf8').split(/\r?\n/).map((l) => l.trim().toLowerCase()).filter((l) => l && !l.startsWith('#'))
+    : [];
+  const allowed = ['sabemos.app'].concat(extra);
+  return allowed.some((domain) => host === domain || host.endsWith('.' + domain));
+}
+
+function fetchFeed(url) {
+  return new Promise((resolve) => {
+    const request = https.get(url, { timeout: 15000, headers: { 'User-Agent': 'CardputerOS-proxy/0.1' } }, (response) => {
+      if (response.statusCode !== 200) {
+        response.resume();
+        resolve({ status: response.statusCode, body: Buffer.alloc(0) });
+        return;
+      }
+      const chunks = [];
+      let size = 0;
+      response.on('data', (chunk) => {
+        size += chunk.length;
+        if (size > FEED_MAX_BYTES) {
+          request.destroy();
+          resolve({ status: 413, body: Buffer.alloc(0) });
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => resolve({ status: 200, body: Buffer.concat(chunks) }));
+      response.on('error', () => resolve({ status: 502, body: Buffer.alloc(0) }));
+    });
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => resolve({ status: 502, body: Buffer.alloc(0) }));
+  });
+}
+
+async function handleSabemosFeed(req, res, query) {
+  let target = '';
+  try { target = new URL(query.get('u') || ''); } catch (_) { target = null; }
+  if (req.method !== 'GET' || !target || target.protocol !== 'https:' || !feedHostAllowed(target.hostname)) {
+    res.writeHead(403);
+    res.end('Feed fora da lista permitida');
+    return;
+  }
+  const key = target.href;
+  const cached = feedCache.get(key);
+  if (cached && Date.now() - cached.at < TEMPO_TTL_MS) {
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(cached.body), 'X-Cache': 'hit' });
+    res.end(cached.body);
+    return;
+  }
+  const result = await fetchFeed(key);
+  if (result.status === 200 && result.body.length) feedCache.set(key, { at: Date.now(), body: result.body });
+  if (result.status !== 200) {
+    res.writeHead(result.status === 429 ? 429 : 502);
+    res.end('Feed indisponivel');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(result.body), 'X-Cache': 'miss' });
+  res.end(result.body);
+}
+
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
+  if (url === '/sabemos/feed') {
+    await handleSabemosFeed(req, res, new URL(req.url, 'http://localhost').searchParams);
+    return;
+  }
+  if (url.startsWith('/tempo/')) {
+    await handleTempo(req, res, url);
+    return;
+  }
   if (req.method === 'GET' && url === '/events') {
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',

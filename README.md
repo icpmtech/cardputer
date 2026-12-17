@@ -34,7 +34,10 @@ No firmware de depuracao o espelho e pausado para libertar RAM.
 
 Na app **Tempo**, a hora e sincronizada pela rede antes do acesso HTTPS ao
 IPMA, quando ainda nao estiver valida. Se a sincronizacao falhar, verifique a
-rede e tente novamente com `R`; o certificado HTTPS continua a ser validado.
+rede e tente novamente com `R`. A pedido do utilizador, a app Tempo usa HTTPS
+sem verificar o certificado ou a identidade do servidor: previsoes e avisos
+podem ser adulterados por alguem na rede. Esta excecao nao se aplica as outras
+apps.
 No firmware de depuracao, o espelho pode ser pausado quando faltar memoria.
 
 O ecra mostra ate 24 enderecos observados nos ultimos 30 segundos, nome
@@ -84,6 +87,13 @@ LoRa de audio pelo CAP SX1262.
 - **Definicoes:** ajusta o brilho do ecra durante a sessao.
 
 O launcher usa um visual desktop compacto: cartoes com icones originais, uma cor por app e barra inferior, desenhados para o ecra horizontal 240 x 135. A selecao usa a cor da app e um marcador claro; a navegacao continua disponivel pelo teclado integrado.
+
+Estao em desenvolvimento prototipos de firmware independente para Sensores, Nivel,
+Bateria, Som, Ultrassom, Tempo, GPS, Teclado e variantes Sub-GHz. Nao incluem launcher
+nem Meshtastic. O prototipo GPS usa a UART diretamente e nao substitui a
+integracao com o mapa Meshtastic. A integracao no menu, o regresso seguro e
+os testes no aparelho ainda nao estao concluidos; nao grave os prototipos
+manualmente. O efeito na RAM e no HTTPS ainda nao foi medido.
 
 Ao fechar um livro, o leitor liberta os indices de paginas da RAM; o ficheiro
 no microSD nao e alterado.

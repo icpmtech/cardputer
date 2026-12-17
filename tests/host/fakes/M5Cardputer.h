@@ -151,9 +151,12 @@ struct Keyboard_Class {
     bool space = false;
     std::vector<char> word;
   };
-  bool isChange() const { return false; }
-  bool isPressed() const { return false; }
-  KeysState keysState() const { return {}; }
+  bool changed = false;
+  bool pressed = false;
+  KeysState state{};
+  bool isChange() const { return changed; }
+  bool isPressed() const { return pressed; }
+  KeysState keysState() const { return state; }
 };
 
 namespace m5 {

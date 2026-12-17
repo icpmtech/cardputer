@@ -3,6 +3,7 @@
 
 struct WiFiClientSecure {
   void setCACert(const char*) {}
+  void setInsecure() {}
   void setHandshakeTimeout(unsigned long) {}
   void setTimeout(int) {}
   int lastError(char*, std::size_t) { return 0; }
