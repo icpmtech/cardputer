@@ -7,6 +7,7 @@
 #include "FeedList.h"
 #include "Pesquisa.h"
 #include "MemoryManager.h"
+#include "MicroKernel.h"
 #ifdef CARDPUTER_DEBUG_MIRROR
 #include "DebugMirror.h"
 #endif
@@ -833,7 +834,7 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
   }
   const size_t capacity = declared > 0 ? static_cast<size_t>(declared) + 1
                                        : SABEMOS_FEED_LIMIT + 1;
-  char* body = static_cast<char*>(malloc(capacity));
+  char* body = static_cast<char*>(MicroKernel::alloc(MicroKernel::Proc::Sabemos, capacity));
   if (!body) {
     std::snprintf(error, errorSize, "Sem memoria para o feed (%u B).",
                   static_cast<unsigned>(capacity));
@@ -863,12 +864,12 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
   body[written] = '\0';
   if (declared < 0 && written + 1 >= capacity && http.connected() &&
       stream && stream->available()) {
-    free(body);
+    MicroKernel::release(body);
     std::snprintf(error, errorSize, "Feed excede o limite de 32 KB.");
     return nullptr;
   }
   if (!written) {
-    free(body);
+    MicroKernel::release(body);
     std::snprintf(error, errorSize, "Resposta vazia do servidor.");
     return nullptr;
   }
@@ -953,7 +954,7 @@ void sabemosFetchTask(void*) {
         char* xml = readSabemosBody(http, error, sizeof(error));
         if (xml) {
           count = parseSabemosRss(xml, parsed, MAX_SABEMOS_ITEMS);
-          free(xml);
+          MicroKernel::release(xml);
           if (count) succeeded = true;
           else std::snprintf(error, sizeof(error), "Feed vazio ou formato invalido.");
         }
@@ -1136,6 +1137,8 @@ constexpr uint32_t WIFI_START_MIN_FREE = 56 * 1024;
 constexpr uint32_t WIFI_START_MIN_BLOCK = 28 * 1024;
 
 bool prepareSabemosWifi() {
+  // Libertar o bloco reservado no arranque: passa a ser o bloco contiguo do Wi-Fi.
+  MemoryManager::releaseReserveForWifi();
 #ifdef CARDPUTER_DEBUG_MIRROR
   // Como no Tempo: com o espelho residente a heap fica abaixo do bloco que o
   // Wi-Fi precisa. Pausar o espelho liberta essa memoria antes de arrancar.

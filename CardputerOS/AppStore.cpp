@@ -777,7 +777,9 @@ bool takeInstallerBoot() {
   Preferences preferences;
   preferenceAvailable = preferences.begin("cpos", false);
   if (preferenceAvailable) {
-    meshPreference = preferences.getBool("mesh_on", true);
+    // Por defeito o aparelho arranca sem Meshtastic (mais RAM para Wi-Fi/HTTPS).
+    // So fica ligado quando o utilizador o ativa em Definicoes (grava mesh_on).
+    meshPreference = preferences.getBool("mesh_on", false);
     preferences.end();
   } else {
     meshPreference = false;

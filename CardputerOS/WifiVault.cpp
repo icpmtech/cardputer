@@ -1,6 +1,8 @@
 #include "WifiVault.h"
 #include "SdBus.h"
 #include "DebugLog.h"
+#include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <mbedtls/gcm.h>
 #ifdef ARDUINO
@@ -44,17 +46,39 @@ bool hostKeyPresent = false;
 #endif
 
 // Le a chave da NVS; se create, gera uma nova quando nao existe.
+// A chave e guardada como texto hexadecimal (64 caracteres), e nao como blob:
+// os blobs de 32 bytes repartidos entre paginas do NVS deixavam de ser lidos
+// depois de um reinicio (BLOB_INDEX sem o BLOB_DATA), e a chave era recriada.
 bool deviceKey(uint8_t key[32], bool create) {
 #ifdef ARDUINO
+  static const char kHexDigits[] = "0123456789abcdef";
   Preferences preferences;
   if (!preferences.begin("cpos", false)) return false;
-  // isKey primeiro: ler uma chave inexistente regista um erro falso na NVS.
-  bool ok = preferences.isKey(KEY_NAME) &&
-            preferences.getBytesLength(KEY_NAME) == 32 &&
-            preferences.getBytes(KEY_NAME, key, 32) == 32;
+  bool ok = false;
+  if (preferences.isKey(KEY_NAME)) {
+    String text = preferences.getString(KEY_NAME, "");
+    if (text.length() == 64) {
+      ok = true;
+      for (int i = 0; i < 32 && ok; ++i) {
+        const char hi = text.charAt(2 * i);
+        const char lo = text.charAt(2 * i + 1);
+        if (!std::isxdigit(static_cast<unsigned char>(hi)) || !std::isxdigit(static_cast<unsigned char>(lo))) {
+          ok = false;
+          break;
+        }
+        key[i] = static_cast<uint8_t>(std::strtol(text.substring(2 * i, 2 * i + 2).c_str(), nullptr, 16));
+      }
+    }
+  }
   if (!ok && create) {
     fillRandom(key, 32);
-    ok = preferences.putBytes(KEY_NAME, key, 32) == 32;
+    char text[65];
+    for (int i = 0; i < 32; ++i) {
+      text[2 * i] = kHexDigits[key[i] >> 4];
+      text[2 * i + 1] = kHexDigits[key[i] & 15];
+    }
+    text[64] = '\0';
+    ok = preferences.putString(KEY_NAME, text) == 64;
     if (ok) CPOS_LOGI("wifi", "nova chave do cofre criada na NVS");
   }
   preferences.end();

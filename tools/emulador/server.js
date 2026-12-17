@@ -171,6 +171,7 @@ async function handleDevice(req, res, url) {
     else if (body.type === 'frame') line = '@@FRAME';
     else if (body.type === 'reset') line = '@@REBOOT';
     else if (body.type === 'sddiag') line = '@@SDDIAG';
+    else if (body.type === 'mem') line = '@@MEM';
     if (!line) {
       sendJson(res, 400, { error: 'Comando invalido' });
       return;
@@ -294,6 +295,17 @@ function fetchFeed(url) {
   });
 }
 
+// O aparelho reserva um bloco contiguo para o corpo do feed; com fragmentacao
+// (Wi-Fi + HTTP ativos) nao ha bloco para feeds grandes. Limita-se o RSS a
+// FEED_DEVICE_MAX bytes, cortando antes de um <item> e fechando <channel>/<rss>.
+const FEED_DEVICE_MAX = 16000;
+function trimFeed(body) {
+  if (Buffer.byteLength(body) <= FEED_DEVICE_MAX) return body;
+  const cut = body.lastIndexOf('<item>', FEED_DEVICE_MAX);
+  if (cut <= 0) return body;
+  return body.slice(0, cut) + '</channel></rss>\n';
+}
+
 async function handleSabemosFeed(req, res, query) {
   let target = '';
   try { target = new URL(query.get('u') || ''); } catch (_) { target = null; }
@@ -305,8 +317,9 @@ async function handleSabemosFeed(req, res, query) {
   const key = target.href;
   const cached = feedCache.get(key);
   if (cached && Date.now() - cached.at < TEMPO_TTL_MS) {
-    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(cached.body), 'X-Cache': 'hit' });
-    res.end(cached.body);
+    const cachedBody = trimFeed(cached.body);
+    res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(cachedBody), 'X-Cache': 'hit' });
+    res.end(cachedBody);
     return;
   }
   const result = await fetchFeed(key);
@@ -316,8 +329,9 @@ async function handleSabemosFeed(req, res, query) {
     res.end('Feed indisponivel');
     return;
   }
-  res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(result.body), 'X-Cache': 'miss' });
-  res.end(result.body);
+  const body = trimFeed(result.body);
+  res.writeHead(200, { 'Content-Type': 'application/xml; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'X-Cache': 'miss' });
+  res.end(body);
 }
 
 const server = http.createServer(async (req, res) => {

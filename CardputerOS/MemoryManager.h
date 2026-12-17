@@ -36,5 +36,10 @@ uint32_t releaseWifi();
 // Acao do utilizador (Definicoes, L): desliga o Wi-Fi. Devolve bytes ganhos.
 uint32_t releaseAll();
 
+// Bloco contiguo reservado para o Wi-Fi/TLS: reservar no arranque (antes do
+// Meshtastic); libertar antes de ligar o Wi-Fi; reservar outra vez ao desligar.
+void reserveForWifi();
+uint32_t releaseReserveForWifi();
+
 }  // namespace MemoryManager
 }  // namespace CardputerOS

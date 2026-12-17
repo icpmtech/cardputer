@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sabemos OS: como funciona</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  body { margin: 0; padding: 24px; background: #0d1117; color: #e6edf3; font-family: system-ui, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  h2 { font-size: 16px; margin: 28px 0 8px; color: #8b949e; text-transform: uppercase; letter-spacing: .06em; }
+  p, li { font-size: 14px; line-height: 1.5; color: #c9d1d9; max-width: 980px; }
+  a { color: #58a6ff; }
+  svg { width: 100%; max-width: 1080px; height: auto; background: #161b22; border: 1px solid #30363d; border-radius: 8px; }
+  .box { fill: #21262d; stroke: #30363d; stroke-width: 1.5; }
+  .hw  { fill: #1f2d3d; stroke: #388bfd; }
+  .os  { fill: #23281f; stroke: #56d364; }
+  .app { fill: #2d2333; stroke: #bc8cff; }
+  .net { fill: #332a1d; stroke: #d29922; }
+  .dbg { fill: #2a2a2a; stroke: #8b949e; stroke-dasharray: 4 3; }
+  text { fill: #e6edf3; font-size: 12px; }
+  text.small { fill: #8b949e; font-size: 10.5px; }
+  text.title { font-size: 13px; font-weight: 600; }
+  .arrow { stroke: #8b949e; stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+  .arrowb { stroke: #388bfd; stroke-width: 1.5; fill: none; marker-end: url(#ahb); }
+  .label { fill: #8b949e; font-size: 10.5px; }
+  table { border-collapse: collapse; font-size: 13px; max-width: 980px; }
+  td, th { border: 1px solid #30363d; padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: #161b22; color: #8b949e; font-weight: 600; }
+  code { background: #161b22; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>Sabemos OS: como funciona</h1>
+<p>Diagrama do sistema completo, do arranque até às apps, ao Wi‑Fi, à memória e à depuração pelo simulador.
+Os números de memória são os medidos no aparelho real (build de depuração, 17 dez 2026).
+Voltar ao <a href="/">simulador</a>.</p>
+
+<h2>1. Visão geral</h2>
+<svg viewBox="0 0 1080 560" role="img" aria-label="Diagrama geral do Sabemos OS">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#388bfd"/></marker>
+  </defs>
+
+  <!-- Hardware -->
+  <rect class="box hw" x="20" y="30" width="200" height="110" rx="8"/>
+  <text class="title" x="32" y="52">Hardware</text>
+  <text x="32" y="72">ESP32-S3, 240x135</text>
+  <text x="32" y="88">teclado, microSD</text>
+  <text x="32" y="104">Wi‑Fi, LoRa (CAP)</text>
+  <text class="small" x="32" y="124">177 KB de SRAM, sem PSRAM</text>
+
+  <!-- Arranque -->
+  <rect class="box os" x="260" y="30" width="200" height="110" rx="8"/>
+  <text class="title" x="272" y="52">Arranque (setup)</text>
+  <text x="272" y="72">bootloader de recuperacao</text>
+  <text x="272" y="88">→ OTA_0 (CardputerOS)</text>
+  <text x="272" y="104">som, Meshtastic, reserva</text>
+  <text class="small" x="272" y="124">Wi‑Fi (36 KB) depois da malha</text>
+
+  <!-- Launcher -->
+  <rect class="box os" x="500" y="30" width="200" height="110" rx="8"/>
+  <text class="title" x="512" y="52">Lancador (Menu)</text>
+  <text x="512" y="72">atalhos 1–9, M, T, R</text>
+  <text x="512" y="88">paginas Q/E</text>
+  <text x="512" y="104">Enter abre a app</text>
+  <text class="small" x="512" y="124">Backspace volta ao menu</text>
+
+  <!-- Gestor de memoria -->
+  <rect class="box os" x="740" y="30" width="300" height="110" rx="8"/>
+  <text class="title" x="752" y="52">Gestao de memoria</text>
+  <text x="752" y="72">MemoryManager: reserva 36 KB, liberta</text>
+  <text x="752" y="88">o Wi‑Fi ~3 s depois de sair da app</text>
+  <text x="752" y="104">MicroKernel: bytes por processo</text>
+  <text class="small" x="752" y="124">orcamento da Sabemos: 40 KB</text>
+
+  <!-- Apps -->
+  <rect class="box app" x="260" y="200" width="200" height="120" rx="8"/>
+  <text class="title" x="272" y="222">Sabemos</text>
+  <text x="272" y="242">feed RSS, artigos, imagens</text>
+  <text x="272" y="258">cofre Wi‑Fi (chave NVS)</text>
+  <text x="272" y="274">pede confirmacao: modo</text>
+  <text x="272" y="290">instalador (sem Meshtastic)</text>
+
+  <rect class="box app" x="500" y="200" width="200" height="120" rx="8"/>
+  <text class="title" x="512" y="222">Tempo</text>
+  <text x="512" y="242">previsao e avisos IPMA</text>
+  <text x="512" y="258">cache no microSD</text>
+  <text x="512" y="274">via proxy LAN (HTTP)</text>
+  <text x="512" y="290">mesmo modo instalador</text>
+
+  <rect class="box app" x="740" y="200" width="300" height="120" rx="8"/>
+  <text class="title" x="752" y="222">Outras apps</text>
+  <text x="752" y="242">Mercado (Yahoo, HTTPS direto)</text>
+  <text x="752" y="258">Sensores, Sobre, Teclado, Biblioteca</text>
+  <text x="752" y="274">microSD (Explorer), Definicoes</text>
+  <text x="752" y="290">Sub‑GHz, GPS, Wi‑Fi CSI</text>
+
+  <!-- Rede -->
+  <rect class="box net" x="260" y="400" width="200" height="110" rx="8"/>
+  <text class="title" x="272" y="422">Proxy LAN</text>
+  <text x="272" y="442">server.js (porta 4181)</text>
+  <text x="272" y="458">/sabemos/feed (allowlist)</text>
+  <text x="272" y="474">/tempo/* (IPMA)</text>
+  <text class="small" x="272" y="494">feeds.yahoo, bbci, sabemos.app</text>
+
+  <rect class="box net" x="500" y="400" width="200" height="110" rx="8"/>
+  <text class="title" x="512" y="422">Internet</text>
+  <text x="512" y="442">sabemos.app</text>
+  <text x="512" y="458">ipma.pt</text>
+  <text x="512" y="474">query1.finance.yahoo.com</text>
+  <text class="small" x="512" y="494">HTTPS (certificado)</text>
+
+  <!-- Depuracao -->
+  <rect class="box dbg" x="740" y="400" width="300" height="110" rx="8"/>
+  <text class="title" x="752" y="422">Depuracao e simulador</text>
+  <text x="752" y="442">espelho @@FB/@@HB/@@EV (USB)</text>
+  <text x="752" y="458">serial_bridge.py (COM7)</text>
+  <text x="752" y="474">@@MEM, @@PROC, @@SDDIAG</text>
+  <text class="small" x="752" y="494">esta pagina e o simulador</text>
+
+  <!-- Setas -->
+  <path class="arrow" d="M220,85 L260,85"/>
+  <path class="arrow" d="M460,85 L500,85"/>
+  <path class="arrow" d="M700,85 L740,85"/>
+  <path class="arrow" d="M500,130 L500,200" transform="translate(-240,0)"/>
+  <path class="arrowb" d="M360,140 L360,200"/>
+  <path class="arrow" d="M600,140 L600,200"/>
+  <path class="arrowb" d="M360,320 L360,400"/>
+  <path class="arrowb" d="M600,320 L600,400" stroke-dasharray="none"/>
+  <path class="arrow" d="M400,455 L500,455"/>
+  <path class="arrow" d="M890,320 L890,400"/>
+  <text class="label" x="368" y="372">pedido</text>
+  <text class="label" x="608" y="372">HTTPS direto</text>
+  <text class="label" x="408" y="448">proxy</text>
+</svg>
+
+<h2>2. Arranque</h2>
+<table>
+  <tr><th>Passo</th><th>O que acontece</th></tr>
+  <tr><td>1. Bootloader de recuperacao (0x0)</td><td>Arranca o CardputerOS em <code>ota_0</code> (0x10000) em arranques normais. Reinicios por software arrancam diretamente a app escolhida.</td></tr>
+  <tr><td>2. Inicializacao do ecra e teclado</td><td>Mostra o simbolo "Sabemos OS" e a mensagem "A iniciar…" (minimo de 1,5 s).</td></tr>
+  <tr><td>3. Preferencias (NVS, espaco <code>cpos</code>)</td><td>Le <code>mesh_on</code> (por defeito: Meshtastic desligado), o modo instalador e o provedor de tempo.</td></tr>
+  <tr><td>4. Meshtastic (se ativo)</td><td>Inicializa a malha LoRa e os pools de pacotes. Consome grande parte da RAM.</td></tr>
+  <tr><td>5. Reserva para Wi‑Fi</td><td>Reserva 36 KB contiguos para o Wi‑Fi/TLS (so funciona sem Meshtastic: a malha deixa ~18 KB de bloco).</td></tr>
+  <tr><td>6. Lancador</td><td>Desenha o Menu. Se o modo instalador estiver ativo, abre diretamente a app pedida.</td></tr>
+</table>
+
+<h2>3. Modo instalador e confirmacao</h2>
+<p>Sabemos e Tempo precisam de Wi‑Fi + HTTPS, e com o Meshtastic ligado a RAM não chega. Ao abrir uma destas apps com a malha ativa, o ecrã pede
+<b>Y</b> para reiniciar sem Meshtastic (o modo fica num registo RTC e o aparelho arranca com a app escolhida) ou <b>N</b> para cancelar.
+Sair do modo instalador (Backspace/FN+Backspace) reinicia com o Meshtastic.</p>
+
+<h2>4. Ciclo de uma app de rede (ex.: Sabemos)</h2>
+<svg viewBox="0 0 1080 300" role="img" aria-label="Fluxo de um pedido de feed na Sabemos">
+  <defs>
+    <marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker>
+  </defs>
+  <rect class="box app" x="20" y="100" width="160" height="90" rx="8"/><text class="title" x="32" y="124">Tecla ENTER</text><text x="32" y="144">abre o feed</text><text class="small" x="32" y="164">Sabemos::openSabemos</text>
+  <rect class="box os" x="220" y="100" width="180" height="90" rx="8"/><text class="title" x="232" y="124">Preparar Wi‑Fi</text><text x="232" y="144">liberta a reserva</text><text x="232" y="160">espelho pausa (se heap &lt; 90 KB)</text>
+  <rect class="box os" x="440" y="100" width="180" height="90" rx="8"/><text class="title" x="452" y="124">Ligar Wi‑Fi</text><text x="452" y="144">precheck: bloco &gt;= 28 KB</text><text class="small" x="452" y="164">cofre: chave + /wifi-redes.bin</text>
+  <rect class="box os" x="660" y="100" width="180" height="90" rx="8"/><text class="title" x="672" y="124">Tarefa FreeRTOS</text><text x="672" y="144">HTTP GET (proxy)</text><text class="small" x="672" y="164">corpo: MicroKernel (40 KB)</text>
+  <rect class="box app" x="880" y="100" width="180" height="90" rx="8"/><text class="title" x="892" y="124">Ecra</text><text x="892" y="144">lista de artigos</text><text class="small" x="892" y="164">BACKSPACE volta ao menu</text>
+  <path class="arrow" d="M180,145 L220,145" marker-end="url(#ah2)"/>
+  <path class="arrow" d="M400,145 L440,145" marker-end="url(#ah2)"/>
+  <path class="arrow" d="M620,145 L660,145" marker-end="url(#ah2)"/>
+  <path class="arrow" d="M840,145 L880,145" marker-end="url(#ah2)"/>
+  <text class="label" x="20" y="60">Se o Wi‑Fi falhar: mensagem no ecra (R tentar, C Wi‑Fi, Backspace menu)</text>
+</svg>
+
+<h2>5. Memoria no aparelho</h2>
+<table>
+  <tr><th>Medicao</th><th>Valor</th><th>Nota</th></tr>
+  <tr><td>Heap total (SRAM interna)</td><td>~177 KB</td><td>sem PSRAM</td></tr>
+  <tr><td>Heap livre, Menu, Meshtastic ativo</td><td>~31 KB</td><td>maior bloco ~18 KB: insuficiente para o Wi‑Fi (precisa de 28 KB)</td></tr>
+  <tr><td>Heap livre, modo instalador (sem Meshtastic)</td><td>~135 KB</td><td>reserva de 36 KB libertada: maior bloco ~45 KB</td></tr>
+  <tr><td>Espelho de depuracao</td><td>~65 KB</td><td>so na build de depuracao; a copia do ecra</td></tr>
+  <tr><td>Wi‑Fi ligado</td><td>~35–50 KB</td><td>liberta-se ~3 s depois de sair da app</td></tr>
+</table>
+
+<h2>6. Depuracao e simulador</h2>
+<p>O aparelho envia linhas no USB (<code>@@HB</code> batimentos, <code>@@EV</code> eventos, <code>@@FB</code> quadros do ecra).
+O <code>serial_bridge.py</code> lê a COM7 e o <code>server.js</code> expõe-na em <code>localhost:4181</code>: a pagina do simulador mostra o ecra real e
+envia teclas. Comandos de diagnostico: <code>@@MEM</code> (memoria), <code>@@PROC</code> (memoria por processo, micro‑kernel), <code>@@SDDIAG</code> (microSD).
+Os registos ficam em <code>.pio\device-logs\</code>.</p>
+
+<h2>7. Estado</h2>
+<ul>
+  <li>Micro‑kernel, fase 1: contabilidade de heap por processo e orcamento (Sabemos). Sem libertacao automatica de blocos ainda (fase 2).</li>
+  <li>Chave do cofre Wi‑Fi: passou a ser guardada como texto hexadecimal (NVS) para sobreviver a reinicios; validacao em curso.</li>
+  <li>Apps como modulos independentes (OTA_1): planeado, depende da decisao sobre particoes.</li>
+</ul>
+
+</body>
+</html>

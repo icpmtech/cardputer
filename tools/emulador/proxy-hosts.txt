@@ -1,0 +1,4 @@
+# Dominios de feeds RSS que o proxy /sabemos/feed pode buscar (alem de sabemos.app).
+# Um por linha. Nao usar * nem 'todos os URLs': o proxy e acessivel na LAN e pelo tunel.
+feeds.finance.yahoo.com
+feeds.bbci.co.uk

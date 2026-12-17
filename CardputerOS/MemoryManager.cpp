@@ -53,6 +53,36 @@ Stats stats() {
   return result;
 }
 
+// Reserva de bloco contiguo (resolve a fragmentacao do heap). No arranque, ainda
+// antes do Meshtastic, reserva-se um bloco; antes do Wi-Fi liga-se, esse bloco
+// e libertado e fica livre como bloco contiguo para o Wi-Fi/TLS. Quando o Wi-Fi
+// desliga, volta a reservar-se. Sem esta reserva, o Meshtastic e as apps partem o
+// heap e o maior bloco cai abaixo dos ~28 KB que o Wi-Fi precisa.
+namespace {
+constexpr size_t RESERVE_BYTES = 36u * 1024u;
+void* reserved = nullptr;
+}  // namespace
+
+void reserveForWifi() {
+#ifdef ARDUINO
+  if (reserved) return;
+  reserved = heap_caps_malloc(RESERVE_BYTES, MALLOC_CAP_8BIT);
+  CPOS_LOGI("mem", "reserva para Wi-Fi: %s (%u KB)", reserved ? "ok" : "falhou",
+            static_cast<unsigned>(RESERVE_BYTES / 1024));
+#endif
+}
+
+uint32_t releaseReserveForWifi() {
+#ifdef ARDUINO
+  if (!reserved) return 0;
+  heap_caps_free(reserved);
+  reserved = nullptr;
+  return RESERVE_BYTES;
+#else
+  return 0;
+#endif
+}
+
 uint32_t releaseWifi() {
   if (!wifiOn()) return 0;
 #ifdef ARDUINO
@@ -63,6 +93,7 @@ uint32_t releaseWifi() {
   const uint32_t gained = after > before ? after - before : 0;
   CPOS_LOGI("mem", "Wi-Fi desligado: +%u KB livres (agora %u KB)",
             static_cast<unsigned>(gained / 1024), static_cast<unsigned>(after / 1024));
+  reserveForWifi();
   return gained;
 #else
   hostWifi = false;

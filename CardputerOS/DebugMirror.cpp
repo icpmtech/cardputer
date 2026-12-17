@@ -6,9 +6,13 @@
 
 #include <cctype>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <mbedtls/sha256.h>
 
 #include "Navigation.h"
+#include "MemoryManager.h"
+#include "MicroKernel.h"
 #include "SdBus.h"
 #ifdef CARDPUTER_BLE_SCANNER
 #include "BleScanner.h"
@@ -575,9 +579,158 @@ void removeMirror() {
                 static_cast<unsigned long>(ESP.getFreeHeap()));
 }
 
+// Transferencia de ficheiros para o microSD (so no ambiente de depuracao).
+// Protocolo por linhas (limite de 96 caracteres por comando):
+//   @@SDMKDIR /pasta            cria uma pasta
+//   @@SDPUT /caminho tamanho    abre (recria) o ficheiro
+//   @@SDDATA <base64 de <=60 B> escreve um bloco; confirma com @@SDACK <bytes>
+//                               a cada 8 blocos
+//   @@SDEND <sha256 hex>        fecha e verifica; responde @@SDOK <bytes> ou @@SDERR
+bool sameHexIgnoreCase(const char* a, const char* b) {
+  for (; *a && *b; ++a, ++b) {
+    if (std::tolower(static_cast<unsigned char>(*a)) != std::tolower(static_cast<unsigned char>(*b)))
+      return false;
+  }
+  return *a == *b;
+}
+
+// Epoca da transferencia: cada @@SDRESET incrementa-a e todas as respostas
+// levam-na. O PC ignora respostas de outra epoca (restos de execucoes antigas).
+uint32_t sdUpEpoch = 0;
+bool sdUpOpen = false;
+File sdUp;
+size_t sdUpExpected = 0;
+size_t sdUpWritten = 0;
+uint32_t sdUpBlocks = 0;
+mbedtls_sha256_context sdUpSha;
+
+void sdUpAbort(const char* why) {
+  if (sdUpOpen) {
+    sdUp.close();
+    sdUpOpen = false;
+    mbedtls_sha256_free(&sdUpSha);
+  }
+  Serial.printf("@@SDERR %lu %s\n", static_cast<unsigned long>(sdUpEpoch), why);
+}
+
+// Devolve false se o comando nao for da transferencia.
+bool handleSdPut(const char* command) {
+  if (std::strcmp(command, "@@SDRESET") == 0) {
+    if (sdUpOpen) {
+      sdUp.close();
+      sdUpOpen = false;
+      mbedtls_sha256_free(&sdUpSha);
+    }
+    // Nova epoca e receção esvaziada: restos de comandos antigos desaparecem.
+    ++sdUpEpoch;
+    while (Serial.available() > 0) Serial.read();
+    commandLength = 0;
+    Serial.printf("@@SDOK %lu reset\n", static_cast<unsigned long>(sdUpEpoch));
+    return true;
+  }
+  if (std::strncmp(command, "@@SDMKDIR ", 10) == 0) {
+    const char* path = command + 10;
+    if (path[0] != '/' || std::strstr(path, "..") || !SdBus::mount(true)) {
+      sdUpAbort("mkdir: caminho invalido ou sem SD");
+    } else if (!SD.exists(path) && !SD.mkdir(path)) {
+      sdUpAbort("mkdir falhou");
+    } else {
+      Serial.printf("@@SDOK %lu mkdir %s\n", static_cast<unsigned long>(sdUpEpoch), path);
+    }
+    return true;
+  }
+  if (std::strncmp(command, "@@SDPUT ", 8) == 0) {
+    const char* args = command + 8;
+    const char* space = std::strrchr(args, ' ');
+    if (!space || space == args || space - args >= 80) {
+      sdUpAbort("uso: @@SDPUT /caminho tamanho");
+      return true;
+    }
+    char path[80];
+    std::memcpy(path, args, space - args);
+    path[space - args] = '\0';
+    if (path[0] != '/' || std::strstr(path, "..")) {
+      sdUpAbort("caminho invalido");
+      return true;
+    }
+    if (sdUpOpen) sdUpAbort("transferencia anterior cancelada");
+    if (!SdBus::mount(true)) {
+      sdUpAbort("sem microSD");
+      return true;
+    }
+    if (SD.exists(path)) SD.remove(path);
+    sdUp = SD.open(path, FILE_WRITE);
+    if (!sdUp) {
+      sdUpAbort("nao foi possivel criar o ficheiro");
+      return true;
+    }
+    sdUpExpected = std::strtoul(space + 1, nullptr, 10);
+    sdUpWritten = 0;
+    sdUpBlocks = 0;
+    mbedtls_sha256_init(&sdUpSha);
+    mbedtls_sha256_starts_ret(&sdUpSha, 0);
+    sdUpOpen = true;
+    Serial.printf("@@SDOK %lu aberto %s %u\n", static_cast<unsigned long>(sdUpEpoch), path,
+                  static_cast<unsigned>(sdUpExpected));
+    return true;
+  }
+  if (std::strncmp(command, "@@SDDATA ", 9) == 0) {
+    if (!sdUpOpen) {
+      sdUpAbort("nenhum ficheiro aberto");
+      return true;
+    }
+    unsigned char block[60];
+    size_t length = 0;
+    const char* text = command + 9;
+    if (mbedtls_base64_decode(block, sizeof(block), &length,
+                              reinterpret_cast<const unsigned char*>(text),
+                              std::strlen(text)) != 0 ||
+        sdUpWritten + length > sdUpExpected) {
+      sdUpAbort("bloco invalido ou acima do tamanho");
+      return true;
+    }
+    if (sdUp.write(block, length) != length) {
+      sdUpAbort("erro de escrita no microSD");
+      return true;
+    }
+    mbedtls_sha256_update_ret(&sdUpSha, block, length);
+    sdUpWritten += length;
+    // Confirmacao por bloco: o PC so envia o seguinte depois de @@SDACK.
+    ++sdUpBlocks;
+    Serial.printf("@@SDACK %lu %u\n", static_cast<unsigned long>(sdUpEpoch),
+                  static_cast<unsigned>(sdUpWritten));
+    return true;
+  }
+  if (std::strncmp(command, "@@SDEND ", 8) == 0) {
+    if (!sdUpOpen) {
+      sdUpAbort("nenhum ficheiro aberto");
+      return true;
+    }
+    unsigned char digest[32];
+    mbedtls_sha256_finish_ret(&sdUpSha, digest);
+    mbedtls_sha256_free(&sdUpSha);
+    sdUp.close();
+    sdUpOpen = false;
+    char hex[65];
+    for (int i = 0; i < 32; ++i) std::snprintf(hex + i * 2, 3, "%02x", digest[i]);
+    if (sdUpWritten != sdUpExpected) {
+      Serial.printf("@@SDERR %lu tamanho %u de %u\n", static_cast<unsigned long>(sdUpEpoch),
+                    static_cast<unsigned>(sdUpWritten), static_cast<unsigned>(sdUpExpected));
+    } else if (!sameHexIgnoreCase(command + 8, hex)) {
+      Serial.printf("@@SDERR %lu sha256 nao coincide\n", static_cast<unsigned long>(sdUpEpoch));
+    } else {
+      Serial.printf("@@SDOK %lu %u\n", static_cast<unsigned long>(sdUpEpoch),
+                    static_cast<unsigned>(sdUpWritten));
+    }
+    return true;
+  }
+  return false;
+}
+
 void handleCommand(const char* command) {
   ++cpos_commands;
   lastHostMs = millis();
+  if (handleSdPut(command)) return;
   const bool wasActive = hostActive;
   const bool enableMirror = std::strcmp(command, "@@MIRROR 1") == 0;
   const bool disableMirror = std::strcmp(command, "@@MIRROR 0") == 0;
@@ -615,6 +768,27 @@ void handleCommand(const char* command) {
     sendInfo();
   } else if (std::strcmp(command, "@@FRAME") == 0) {
     forceFullFrame = true;
+  } else if (std::strcmp(command, "@@PROC") == 0) {
+    // Micro-kernel (fase 1): bytes por processo, pico e orcamento.
+    for (uint8_t index = 0; index < static_cast<uint8_t>(MicroKernel::Proc::Count); ++index) {
+      const MicroKernel::Proc process = static_cast<MicroKernel::Proc>(index);
+      const MicroKernel::Usage usage = MicroKernel::usage(process);
+      Serial.printf("@@PROC %s bytes=%u pico=%u orcamento=%u blocos=%u\n",
+                    MicroKernel::name(process), static_cast<unsigned>(usage.bytes),
+                    static_cast<unsigned>(usage.peak), static_cast<unsigned>(usage.budget),
+                    static_cast<unsigned>(usage.blocks));
+    }
+  } else if (std::strcmp(command, "@@MEM") == 0) {
+    // Fase 1 do micro-kernel: memoria por leitura, sem alterar comportamento.
+    // frag = fracao do heap livre que nao esta num bloco contiguo.
+    const MemoryManager::Stats stats = MemoryManager::stats();
+    const uint32_t minimum = ESP.getMinFreeHeap();
+    const uint32_t frag = stats.freeHeap
+                              ? (stats.freeHeap - stats.largestBlock) * 100u / stats.freeHeap
+                              : 0u;
+    Serial.printf("@@MEM heap=%u maior=%u minimo=%u frag=%u%% wifi=%d up=%lu\n", stats.freeHeap,
+                  stats.largestBlock, minimum, frag, stats.wifiOn ? 1 : 0,
+                  static_cast<unsigned long>(millis()));
   } else if (std::strcmp(command, "@@SDDIAG") == 0) {
     runSdDiagnostics();
   } else if (std::strcmp(command, "@@REBOOT") == 0) {

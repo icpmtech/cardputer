@@ -4,6 +4,7 @@
 #include "Storage.h"
 #include "Sensors.h"
 #include "MemoryManager.h"
+#include "MicroKernel.h"
 #include "SensorApps.h"
 #include "KeyboardTest.h"
 #include "Sabemos.h"
@@ -510,6 +511,11 @@ void setup() {
   MeshtasticApp::begin();
 #endif
 #endif
+  // Depois do Meshtastic (ele aloca os pools no arranque; uma reserva antes
+  // dele provocou bad_alloc e loop de panico): bloco contiguo para Wi-Fi/TLS.
+  CardputerOS::MemoryManager::reserveForWifi();
+  // Micro-kernel: orcamento de heap da Sabemos (feed + TLS/HTTP), fase 1.
+  CardputerOS::MicroKernel::setBudget(CardputerOS::MicroKernel::Proc::Sabemos, 40u * 1024u);
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   if (installerBoot) {
 #ifdef CARDPUTER_BLE_SCANNER
