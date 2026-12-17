@@ -31,9 +31,12 @@ O ESP32-S3 suporta **BLE**, nao Bluetooth Classic. LoRa tambem nao e Wi-Fi: LoRa
 
 No firmware completo, **BLE Scanner** (`J`) observa passivamente ate 24
 enderecos BLE numa janela de 30 segundos; setas mudam de pagina e Backspace
-sai. Antes de iniciar e pedida confirmacao: o Wi-Fi desliga-se e, se
-necessario, o aparelho reinicia temporariamente sem Meshtastic, voltando a
-reiniciar ao sair. O espelho debug e pausado. As observacoes nao sao guardadas
+sai. `V` alterna entre lista, radar esquematico e malha temporal RSSI. O radar
+usa angulos arbitrarios e distancia nao calibrada; a malha mostra contagens por
+bandas de sinal a cada dois segundos, nao posicoes 3D. Antes de iniciar e pedida
+confirmacao: o Wi-Fi desliga-se e, se necessario, o aparelho reinicia
+temporariamente sem Meshtastic. Ao sair apos iniciar BLE, reinicia e recupera a
+preferencia da malha. O espelho debug e pausado. As observacoes nao sao guardadas
 nem enviadas; a consola serie recebe apenas a contagem agregada. Nomes podem
 faltar, anuncios podem nao aparecer e enderecos
 aleatorios podem alterar a contagem. `~m` e uma estimativa nao calibrada de

@@ -261,7 +261,8 @@ struct TestCardputer {
   TestSpeaker Speaker;
   TestMic Mic;
   Keyboard_Class Keyboard;
+  int updates = 0;
   void begin(TestConfig, bool) {}
-  void update() {}
+  void update() { ++updates; }
 };
 inline TestCardputer M5Cardputer;

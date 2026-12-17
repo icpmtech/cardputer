@@ -21,16 +21,20 @@ namespace CardputerOS {
 namespace BleScanner {
 namespace {
 enum class State { Confirm, Initializing, Scanning, Error };
+enum class View { List, Radar, Signal };
 State state = State::Confirm;
+View view = View::List;
 const char* error = nullptr;
 uint32_t started = 0;
 uint32_t lastDraw = 0;
 uint32_t lastStatus = 0;
+uint32_t lastSample = 0;
 size_t page = 0;
 bool ownsStack = false;
 std::atomic<bool> initialized{false};
 portMUX_TYPE observationsLock = portMUX_INITIALIZER_UNLOCKED;
 BleObservations::Table observations;
+BleObservations::SignalHistory history;
 NimBLEScan* scan = nullptr;
 
 const char* t(const char* pt, const char* en, const char* es, const char* fr) {
@@ -51,6 +55,76 @@ class Callbacks : public NimBLEAdvertisedDeviceCallbacks {
 };
 Callbacks callbacks;
 
+void drawRadar(const BleObservations::Table& copy) {
+  auto& display = M5Cardputer.Display;
+  constexpr int cx = 53, cy = 67, radius = 37;
+  display.drawCircle(cx, cy, radius, Ui::UI_SUBTEXT);
+  display.drawCircle(cx, cy, radius / 2, Ui::UI_SUBTEXT);
+  display.drawLine(cx - radius, cy, cx + radius, cy, Ui::UI_TILE);
+  display.drawLine(cx, cy - radius, cx, cy + radius, Ui::UI_TILE);
+  for (size_t i = 0; i < copy.count(); ++i) {
+    const float distance = BleObservations::estimatedMetres(copy.at(i).rssi);
+    const float scaled = distance < 20.0f ? distance / 20.0f : 1.0f;
+    const float angle = static_cast<float>(i) * 6.2831853f / BleObservations::CAPACITY;
+    const int x = cx + static_cast<int>(std::cos(angle) * radius * scaled);
+    const int y = cy + static_cast<int>(std::sin(angle) * radius * scaled);
+    display.drawCircle(x, y, 2, Ui::UI_POSITIVE);
+  }
+  display.setCursor(100, 29);
+  display.print(t("RADAR BLE", "BLE RADAR", "RADAR BLE", "RADAR BLE"));
+  display.setCursor(100, 43);
+  display.printf(t("Observados: %u%s", "Seen: %u%s", "Vistos: %u%s", "Vus: %u%s"),
+                 static_cast<unsigned>(copy.count()), copy.overflow() ? "+" : "");
+  display.setCursor(100, 58);
+  display.print(t("Angulo ficticio", "Angle is arbitrary",
+                  "Angulo ficticio", "Angle arbitraire"));
+  display.setCursor(100, 72);
+  display.print(t("Raio: ~0-20 m", "Radius: ~0-20 m",
+                  "Radio: ~0-20 m", "Rayon: ~0-20 m"));
+  display.setCursor(100, 86);
+  display.print(t("Nao calibrado", "Uncalibrated",
+                  "Sin calibrar", "Non calibre"));
+}
+
+void drawSignal() {
+  auto& display = M5Cardputer.Display;
+  display.setCursor(4, 22);
+  display.print(t("RSSI: malha temporal", "RSSI: time mesh",
+                  "RSSI: malla temporal", "RSSI: maillage temps"));
+  display.setCursor(4, 103);
+  display.print("2s  -55/-70/-85dBm  max8+");
+  if (!history.count()) {
+    display.setCursor(4, 50);
+    display.print(t("A recolher sinal...", "Collecting signal...",
+                    "Recogiendo senal...", "Collecte du signal..."));
+    return;
+  }
+  display.setCursor(4, 40);
+  display.print(t("forte", "strong", "fuerte", "fort"));
+  display.setCursor(4, 91);
+  display.print(t("fraco", "weak", "debil", "faible"));
+  // X is time, depth is RSSI band, and height is the number of devices.
+  for (size_t s = 0; s < history.count(); ++s) {
+    for (size_t band = 0; band < BleObservations::SignalHistory::BANDS; ++band) {
+      const auto x = [](size_t sample, size_t b) {
+        return 36 + static_cast<int>(sample) * 22 + static_cast<int>(b) * 9;
+      };
+      const auto y = [](size_t b, uint8_t count) {
+        const int height = count < 8 ? count : 8;
+        return 94 - static_cast<int>(b) * 8 - height * 3;
+      };
+      const int x1 = x(s, band);
+      const int y1 = y(band, history.at(s, band));
+      if (s)
+        display.drawLine(x(s - 1, band), y(band, history.at(s - 1, band)),
+                         x1, y1, Ui::UI_ACCENT);
+      if (band)
+        display.drawLine(x(s, band - 1), y(band - 1, history.at(s, band - 1)),
+                         x1, y1, Ui::UI_POSITIVE);
+    }
+  }
+}
+
 void draw() {
   const char* footer = state == State::Confirm
     ? t("ENTER iniciar  DEL voltar", "ENTER start  DEL back",
@@ -58,8 +132,8 @@ void draw() {
     : state == State::Initializing
       ? t("Aguarde", "Please wait", "Espere", "Patientez")
       : state == State::Scanning
-        ? t("setas paginas  DEL voltar", "arrows pages  DEL back",
-            "flechas paginas  DEL volver", "fleches pages  DEL retour")
+        ? t("V vista  setas  DEL sair", "V view  arrows  DEL exit",
+            "V vista  flechas  DEL salir", "V vue  fleches  DEL sortie")
         : t("DEL voltar", "DEL back", "DEL volver", "DEL retour");
   Ui::frame(t("PROCURA BLE", "BLE SCANNER", "BUSQUEDA BLE", "RECHERCHE BLE"), footer);
   auto& display = M5Cardputer.Display;
@@ -103,6 +177,14 @@ void draw() {
   observations.expire(millis());
   copy = observations;
   portEXIT_CRITICAL(&observationsLock);
+  if (view == View::Radar) {
+    drawRadar(copy);
+    return;
+  }
+  if (view == View::Signal) {
+    drawSignal();
+    return;
+  }
   const size_t pages = copy.count() ? (copy.count() + 2) / 3 : 1;
   if (page >= pages) page = pages - 1;
   display.setCursor(4, 23);
@@ -207,6 +289,7 @@ void start() {
 
 void open(bool alreadyConfirmed) {
   state = State::Confirm;
+  view = View::List;
   error = nullptr;
   page = 0;
   ownsStack = false;
@@ -214,6 +297,7 @@ void open(bool alreadyConfirmed) {
   portENTER_CRITICAL(&observationsLock);
   observations.clear();
   portEXIT_CRITICAL(&observationsLock);
+  history.clear();
   if (alreadyConfirmed) start();
   else draw();
 }
@@ -235,11 +319,21 @@ void update() {
     state = State::Scanning;
     CPOS_LOGI("ble", "procura passiva iniciada");
     lastDraw = 0;
+    lastSample = millis();
   }
   if (state == State::Scanning && !scan->isScanning()) {
     fail(t("Procura BLE interrompida.", "BLE scan stopped.",
            "Busqueda BLE interrumpida.", "Recherche BLE interrompue."));
     return;
+  }
+  if (state == State::Scanning && static_cast<uint32_t>(millis() - lastSample) >= 2000) {
+    lastSample = millis();
+    BleObservations::Table copy;
+    portENTER_CRITICAL(&observationsLock);
+    observations.expire(lastSample);
+    copy = observations;
+    portEXIT_CRITICAL(&observationsLock);
+    history.sample(copy);
   }
   if ((state == State::Scanning || state == State::Initializing) &&
       static_cast<uint32_t>(millis() - lastDraw) >= 500) {
@@ -269,10 +363,14 @@ void handleKey(char key) {
   if (key == 'n' && state == State::Confirm) {
     if (close()) showMenu();
   }
+  if (key == 'v' && state == State::Scanning) {
+    view = view == View::List ? View::Radar : view == View::Radar ? View::Signal : View::List;
+    draw();
+  }
 }
 
 void handleDirection(Direction direction) {
-  if (state != State::Scanning) return;
+  if (state != State::Scanning || view != View::List) return;
   if ((direction == Direction::Up || direction == Direction::Left) && page) --page;
   if (direction == Direction::Down || direction == Direction::Right) ++page;
   draw();
@@ -280,24 +378,16 @@ void handleDirection(Direction direction) {
 
 bool close() {
   if (state == State::Initializing) return false;
-  if (scan && scan->isScanning() && !scan->stop()) {
-    fail(t("Falha ao parar BLE. Reinicie.", "Could not stop BLE. Restart.",
-           "No se pudo parar BLE. Reinicie.", "Echec arret BLE. Redemarrez."));
-    return false;
-  }
   if (ownsStack) {
-    NimBLEDevice::deinit(true);
-    if (NimBLEDevice::getInitialized()) {
-      fail(t("Falha ao libertar BLE. Reinicie.", "Could not release BLE. Restart.",
-             "Error al liberar BLE. Reinicie.", "Echec liberation BLE. Redemarrez."));
-      return false;
-    }
-    scan = nullptr;
-    ownsStack = false;
+    CPOS_LOGI("ble", "a reiniciar para libertar Bluetooth");
+    delay(100);
+    ESP.restart();
+    return false;
   }
   portENTER_CRITICAL(&observationsLock);
   observations.clear();
   portEXIT_CRITICAL(&observationsLock);
+  history.clear();
   if (AppStore::installerMode() && AppStore::bootTarget() == Screen::BleScanner)
     AppStore::leaveInstallerMode();
   return true;

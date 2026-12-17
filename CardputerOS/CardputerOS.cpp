@@ -472,13 +472,20 @@ void setup() {
   M5Cardputer.Display.setBrightness(255);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
-  CardputerOS::drawBoot();
 #ifdef CARDPUTER_DEBUG_MIRROR
   CPOS_STAGE(3);
   CardputerOS::DebugMirror::begin();
   CPOS_STAGE(4);
   Serial.println("[I] arranque: espelho pronto");
 #endif
+  CardputerOS::drawBoot();
+  for (int i = 0; i < 150; ++i) {
+    M5Cardputer.update();
+#ifdef CARDPUTER_DEBUG_MIRROR
+    CardputerOS::DebugMirror::update();
+#endif
+    delay(10);
+  }
   CardputerOS::SdBus::begin();
   CardputerOS::Sound::begin();
 #ifdef CARDPUTER_OS_NO_MESH

@@ -88,5 +88,40 @@ inline float estimatedMetres(int rssi) {
   return std::pow(10.0f, (-59.0f - static_cast<float>(rssi)) / 20.0f);
 }
 
+class SignalHistory {
+ public:
+  static constexpr size_t SAMPLES = 8;
+  static constexpr size_t BANDS = 4;
+
+  void clear() {
+    std::memset(samples_, 0, sizeof(samples_));
+    count_ = 0;
+    next_ = 0;
+  }
+
+  void sample(const Table& table) {
+    uint8_t* sample = samples_[next_];
+    std::memset(sample, 0, BANDS);
+    for (size_t i = 0; i < table.count(); ++i) {
+      const int rssi = table.at(i).rssi;
+      const size_t band = rssi >= -55 ? 0 : rssi >= -70 ? 1 : rssi >= -85 ? 2 : 3;
+      ++sample[band];
+    }
+    next_ = (next_ + 1) % SAMPLES;
+    if (count_ < SAMPLES) ++count_;
+  }
+
+  size_t count() const { return count_; }
+  uint8_t at(size_t sample, size_t band) const {
+    const size_t first = count_ == SAMPLES ? next_ : 0;
+    return samples_[(first + sample) % SAMPLES][band];
+  }
+
+ private:
+  uint8_t samples_[SAMPLES][BANDS] = {};
+  size_t count_ = 0;
+  size_t next_ = 0;
+};
+
 }
 }

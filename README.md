@@ -3,8 +3,8 @@
 Firmware experimental para o **M5Stack Cardputer ADV**: um ambiente OS com menu de aplicacoes, leitor de livros offline, monitor de sensores e uma app Meshtastic para o CAP LoRa-1262. Usa Arduino/FreeRTOS no ESP32-S3; nao e um kernel proprio nem tem processos isolados ou instalacao de apps externas.
 
 Durante a inicializacao, o ecra apresenta o simbolo **Sabemos OS** e
-"A iniciar..." ate o menu ou a aplicacao de arranque estar pronta, sem
-adicionar uma espera nem carregar uma imagem do microSD.
+"A iniciar..." durante pelo menos 1,5 segundos, sem carregar uma imagem
+do microSD. O teclado continua a ser atualizado durante esta apresentacao.
 
 No firmware completo, **Definicoes > Meshtastic** permite desligar ou ligar
 a malha. Confirme com `Y` para guardar a escolha na NVS e reiniciar, ou
@@ -26,8 +26,9 @@ espelho e pausado para libertar memoria.
 **BLE Scanner** (firmware completo, atalho `J`) procura passivamente anuncios
 Bluetooth Low Energy, sem emparelhar. Antes de iniciar, Enter confirma que o
 Wi-Fi sera desligado e o Meshtastic interrompido; Backspace cancela. Se a malha
-estiver ativa, o aparelho reinicia temporariamente sem ela e reinicia de novo
-ao sair. Se estiver desligada nas Definicoes, continua desligada. O Wi-Fi fica
+estiver ativa, o aparelho reinicia temporariamente sem ela. Ao sair depois de
+iniciar BLE, reinicia para libertar o Bluetooth e restaura a preferencia da
+malha. Se estiver desligada nas Definicoes, continua desligada. O Wi-Fi fica
 desligado ate uma app voltar a pedi-lo; as redes guardadas nao sao apagadas.
 No firmware de depuracao o espelho e pausado para libertar RAM.
 
@@ -40,6 +41,12 @@ O ecra mostra ate 24 enderecos observados nos ultimos 30 segundos, nome
 quando anunciado, RSSI e distancia `~m` **nao calibrada**; as setas mudam de
 pagina. `+` indica que o limite foi excedido. Enderecos aleatorios e anuncios
 intermitentes podem distorcer a contagem; alguns dispositivos nao aparecem.
+`V` alterna entre lista, radar e malha temporal. No radar a distancia radial e
+aproximada e limitada a 20 m; os angulos sao arbitrarios, nao direcoes reais.
+A malha mostra, de dois em dois segundos, a quantidade de dispositivos por
+quatro bandas RSSI usando a ultima leitura nos ultimos 30 segundos. Mostra ate
+oito amostras e a altura satura em oito dispositivos por banda; nao representa
+posicoes 3D nem conta pessoas.
 As distancias assumem -59 dBm a um metro e propagacao ideal, podendo estar muito
 erradas. Nao e CSI Bluetooth, nao conta pessoas e nao serve para seguranca.
 Os resultados ficam apenas em RAM ate sair; nao sao guardados nem enviados.

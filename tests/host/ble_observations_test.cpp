@@ -34,5 +34,21 @@ int main() {
   assert(std::strcmp(table.at(0).name, "name?bad") == 0);
   table.expire(0xfffffff1u + WINDOW_MS);
   assert(table.count() == 0 && !table.overflow());
+
+  SignalHistory history;
+  table.clear();
+  for (int i = 0; i < 4; ++i) {
+    address[0] = static_cast<uint8_t>(i);
+    table.observe(address, 0, "", -50 - i * 15, 0);
+  }
+  history.sample(table);
+  for (size_t band = 0; band < SignalHistory::BANDS; ++band)
+    assert(history.at(0, band) == 1);
+  table.clear();
+  for (size_t i = 0; i < SignalHistory::SAMPLES; ++i) history.sample(table);
+  assert(history.count() == SignalHistory::SAMPLES);
+  assert(history.at(0, 0) == 0);
+  history.clear();
+  assert(history.count() == 0);
   std::puts("PASS: BLE observations, expiration, capacity and estimates");
 }

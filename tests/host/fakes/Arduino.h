@@ -16,8 +16,9 @@ inline char* stpcpy(char* destination, const char* source) {
 }
 #endif
 inline uint32_t testMillis = 0;
+inline uint32_t testDelayMs = 0;
 inline uint32_t millis() { return testMillis; }
-inline void delay(int) {}
+inline void delay(int ms) { testDelayMs += static_cast<uint32_t>(ms); }
 inline double radians(double value) { return value * 0.017453292519943295; }
 inline double degrees(double value) { return value * 57.29577951308232; }
 constexpr int INPUT = 0;

@@ -13,6 +13,11 @@ inline int xTaskCreate(void (*task)(void*), const char*, int, void*, int, void*)
   return pdPASS;
 }
 inline void vTaskDelete(void*) {}
+struct TestEsp {
+  int restarts = 0;
+  void restart() { ++restarts; }
+};
+inline TestEsp ESP;
 
 class NimBLEAddress {
  public:

@@ -68,8 +68,21 @@ int main() {
   assert(M5Cardputer.Display.lines[23].find("4") != std::string::npos);
   handleDirection(Direction::Down);
   assert(M5Cardputer.Display.lines[23].find("2/2") != std::string::npos);
-  assert(close());
-  assert(!NimBLEDevice::initialized && installerLeft);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[58].find("ficticio") != std::string::npos);
+  assert(M5Cardputer.Display.circles >= 6);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[50].find("recolher") != std::string::npos);
+  testMillis = 2500;
+  update();
+  assert(M5Cardputer.Display.lines[22].find("temporal") != std::string::npos);
+  assert(M5Cardputer.Display.linesDrawn > 0);
+  handleKey('v');
+  assert(M5Cardputer.Display.lines[23].find("2/2") != std::string::npos);
+  assert(!close() && ESP.restarts == 1 && NimBLEDevice::initialized);
+  assert(!installerLeft);
+  NimBLEDevice::initialized = false;
+  NimBLEDevice::scan = NimBLEScan{};
 
   testInitTask = nullptr;
   testNvsResult = 1;
@@ -95,15 +108,13 @@ int main() {
   testInitTask(nullptr);
   update();
   assert(M5Cardputer.Display.lines[35].find("Falha") != std::string::npos);
-  assert(close() && !NimBLEDevice::initialized);
+  assert(!close() && ESP.restarts == 2);
+  NimBLEDevice::initialized = false;
 
   NimBLEDevice::scan = NimBLEScan{};
   open(true);
   testInitTask(nullptr);
   update();
-  NimBLEDevice::scan.stopOk = false;
-  assert(!close() && NimBLEDevice::initialized);
-  NimBLEDevice::scan.stopOk = true;
-  assert(close() && !NimBLEDevice::initialized);
-  std::puts("PASS: BLE confirmation, restart, passive scan, pages and cleanup");
+  assert(!close() && ESP.restarts == 3);
+  std::puts("PASS: BLE confirmation, scan, visualizations and safe restart");
 }

@@ -51,6 +51,7 @@ void reset() {
   CardputerOS::MeshUi::close();
   lastImuRead = lastBatteryRead = 0;
   testMillis = 0;
+  testDelayMs = 0;
   clearKeyboardText();
 }
 
@@ -87,6 +88,7 @@ void testLandscapeSetup() {
   assert(M5Cardputer.Display.width() == 240);
   assert(M5Cardputer.Display.height() == 135);
   assert(M5Cardputer.Display.rotation == 0);
+  assert(testDelayMs >= 1500 && M5Cardputer.updates >= 150);
   CardputerOS::drawBoot();
   assert(rowContains(58, "Sabemos OS"));
   assert(rowContains(88, "A iniciar..."));
