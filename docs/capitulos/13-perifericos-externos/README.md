@@ -29,6 +29,16 @@ O firmware deste projeto usa Wi-Fi na app Sabemos e integra o core Meshtastic pa
 
 O ESP32-S3 suporta **BLE**, nao Bluetooth Classic. LoRa tambem nao e Wi-Fi: LoRa e uma tecnologia de radio para mensagens pequenas; LoRaWAN e um protocolo/rede que pode usar LoRa e requer infraestrutura compativel. Um modulo LoRa externo nao cria, por si so, uma ligacao a Internet.
 
+No firmware completo, **BLE Scanner** (`J`) observa passivamente ate 24
+enderecos BLE numa janela de 30 segundos; setas mudam de pagina e Backspace
+sai. Antes de iniciar e pedida confirmacao: o Wi-Fi desliga-se e, se
+necessario, o aparelho reinicia temporariamente sem Meshtastic, voltando a
+reiniciar ao sair. O espelho debug e pausado. As observacoes nao sao guardadas
+nem enviadas. Nomes podem faltar, anuncios podem nao aparecer e enderecos
+aleatorios podem alterar a contagem. `~m` e uma estimativa nao calibrada de
+RSSI baseada em -59 dBm a um metro, nao CSI nem distancia fiavel; nao identifica
+ou conta pessoas.
+
 ```mermaid
 flowchart LR
     Teclado[Teclado integrado] --> App[App no ESP32-S3]

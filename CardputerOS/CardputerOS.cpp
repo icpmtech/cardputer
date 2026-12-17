@@ -20,6 +20,9 @@
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 #include "WifiCsi.h"
 #endif
+#ifdef CARDPUTER_BLE_SCANNER
+#include "BleScanner.h"
+#endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
 #include "Gps.h"
 #endif
@@ -156,6 +159,10 @@ void handleEnter() {
       Storage::openExplorer();
     } else if (screen == Screen::Settings) {
       Settings::drawSettings();
+#ifdef CARDPUTER_BLE_SCANNER
+    } else if (screen == Screen::BleScanner) {
+      BleScanner::open();
+#endif
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
     } else if (screen == Screen::WifiCsi) {
       WifiCsi::open();
@@ -193,6 +200,10 @@ void handleEnter() {
     }
   } else if (screen == Screen::Settings) {
     Settings::handleEnter();
+#ifdef CARDPUTER_BLE_SCANNER
+  } else if (screen == Screen::BleScanner) {
+    BleScanner::handleEnter();
+#endif
   } else if (screen == Screen::Library || screen == Screen::Explorer) {
     Storage::handleEnter();
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
@@ -221,6 +232,10 @@ void handleKey(char key) {
     Storage::handleKey(key);
   } else if (screen == Screen::Settings) {
     Settings::handleKey(key);
+#ifdef CARDPUTER_BLE_SCANNER
+  } else if (screen == Screen::BleScanner) {
+    BleScanner::handleKey(key);
+#endif
   } else if (SensorApps::owns(screen)) {
     SensorApps::handleKey(key);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
@@ -263,6 +278,10 @@ void handleBack() {
 #endif
   } else if (screen == Screen::Settings) {
     if (!Settings::handleBack()) showMenu();
+#ifdef CARDPUTER_BLE_SCANNER
+  } else if (screen == Screen::BleScanner) {
+    if (BleScanner::close()) showMenu();
+#endif
   } else if (screen == Screen::Library || screen == Screen::Reader ||
              screen == Screen::Explorer) {
     if (!Storage::handleBack()) showMenu();
@@ -315,6 +334,10 @@ void handleDirection(Direction direction) {
     Storage::handleDirection(direction);
   } else if (screen == Screen::Settings) {
     Settings::handleDirection(direction);
+#ifdef CARDPUTER_BLE_SCANNER
+  } else if (screen == Screen::BleScanner) {
+    BleScanner::handleDirection(direction);
+#endif
   } else if (screen == Screen::Search) {
     Pesquisa::handleDirection(direction);
   } else if (screen == Screen::Sabemos) {
@@ -482,6 +505,12 @@ void setup() {
 #endif
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL
   if (installerBoot) {
+#ifdef CARDPUTER_BLE_SCANNER
+    if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::BleScanner) {
+      CardputerOS::setScreen(CardputerOS::Screen::BleScanner);
+      CardputerOS::BleScanner::open(true);
+    } else
+#endif
 #if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) && defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
     if (CardputerOS::AppStore::bootTarget() == CardputerOS::Screen::WifiCsi) {
       CardputerOS::setScreen(CardputerOS::Screen::WifiCsi);
@@ -546,6 +575,9 @@ void loop() {
   CPOS_STAGE(14);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   if (currentScreen() == Screen::WifiCsi) WifiCsi::update();
+#endif
+#ifdef CARDPUTER_BLE_SCANNER
+  if (currentScreen() == Screen::BleScanner) BleScanner::update();
 #endif
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
   if (currentScreen() == Screen::Gps) Gps::update();

@@ -22,6 +22,22 @@ Na app Wi-Fi CSI, `W` abre a configuracao de rede. Na variante com Meshtastic
 e pedida confirmacao para reiniciar sem a malha se estiver ativa; no firmware de depuracao o
 espelho e pausado para libertar memoria.
 
+**BLE Scanner** (firmware completo, atalho `J`) procura passivamente anuncios
+Bluetooth Low Energy, sem emparelhar. Antes de iniciar, Enter confirma que o
+Wi-Fi sera desligado e o Meshtastic interrompido; Backspace cancela. Se a malha
+estiver ativa, o aparelho reinicia temporariamente sem ela e reinicia de novo
+ao sair. Se estiver desligada nas Definicoes, continua desligada. O Wi-Fi fica
+desligado ate uma app voltar a pedi-lo; as redes guardadas nao sao apagadas.
+No firmware de depuracao o espelho e pausado para libertar RAM.
+
+O ecra mostra ate 24 enderecos observados nos ultimos 30 segundos, nome
+quando anunciado, RSSI e distancia `~m` **nao calibrada**; as setas mudam de
+pagina. `+` indica que o limite foi excedido. Enderecos aleatorios e anuncios
+intermitentes podem distorcer a contagem; alguns dispositivos nao aparecem.
+As distancias assumem -59 dBm a um metro e propagacao ideal, podendo estar muito
+erradas. Nao e CSI Bluetooth, nao conta pessoas e nao serve para seguranca.
+Os resultados ficam apenas em RAM ate sair; nao sao guardados nem enviados.
+
 ## Aplicacoes do OS
 
 **Audio Lab (em desenvolvimento):** no codigo do firmware completo, abra

@@ -10,6 +10,9 @@
 
 #include "Navigation.h"
 #include "SdBus.h"
+#ifdef CARDPUTER_BLE_SCANNER
+#include "BleScanner.h"
+#endif
 #include <SD.h>
 #include <esp_heap_caps.h>
 #include <esp_system.h>
@@ -252,6 +255,7 @@ const char* screenName(Screen screen) {
     case Screen::Settings: return "Settings";
     case Screen::FirmwareInstall: return "FirmwareInstall";
     case Screen::WifiCsi: return "WifiCsi";
+    case Screen::BleScanner: return "BleScanner";
     case Screen::Gps: return "Gps";
     case Screen::Market: return "Market";
     case Screen::SubGhz: return "SubGhz";
@@ -579,7 +583,12 @@ void handleCommand(const char* command) {
   const bool disableMirror = std::strcmp(command, "@@MIRROR 0") == 0;
   const bool closeSession = std::strcmp(command, "@@BYE") == 0;
   hostActive = true;
-  if (enableMirror) mirrorEnabled = true;
+  bool bleActive = false;
+#ifdef CARDPUTER_BLE_SCANNER
+  bleActive = currentScreen() == Screen::BleScanner && BleScanner::radioActive();
+#endif
+  if (enableMirror && !bleActive) mirrorEnabled = true;
+  else if (enableMirror) Serial.println("[W] espelho: indisponivel durante BLE");
   else if (disableMirror) mirrorEnabled = false;
   if ((!wasActive || enableMirror) && mirrorEnabled && !closeSession) installMirror();
   if (std::strcmp(command, "@@HELLO") == 0) {
@@ -703,6 +712,13 @@ void pauseForWifi() {
   mirrorEnabled = false;
   removeMirror();
   Serial.println("[I] espelho: pausado para Wi-Fi CSI");
+  if (hostActive) sendInfo();
+}
+
+void pauseForBle() {
+  mirrorEnabled = false;
+  removeMirror();
+  Serial.println("[I] espelho: pausado para BLE");
   if (hostActive) sendInfo();
 }
 

@@ -39,6 +39,7 @@ namespace CardputerOS {
 namespace DebugMirror {
 void begin();
 void pauseForWifi();
+void pauseForBle();
 void update();
 void notifyKeys(const Keyboard_Class::KeysState& keys, bool pressed);
 }

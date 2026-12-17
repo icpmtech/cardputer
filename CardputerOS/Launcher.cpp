@@ -51,6 +51,9 @@ constexpr AppEntry APPS[] = {
   {"Wi-Fi CSI", Screen::WifiCsi, 'c', 0, 0x5FF5},
 #endif
 #endif
+#ifdef CARDPUTER_BLE_SCANNER
+  {"BLE Scanner", Screen::BleScanner, 'j', 0, 0xD5FF},
+#endif
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   {"Sub-GHz", Screen::SubGhz, 'r', 0, 0xFBEB},
   {"Ouvir", Screen::SubGhz, 'o', 'o', 0x7C1F},
@@ -148,6 +151,12 @@ void drawAppIcon(int appIndex, int x, int y, uint16_t color, uint16_t background
     display.drawCircle(x + 8, y + 8, 7, color);
     display.drawCircle(x + 8, y + 8, 4, color);
     display.drawLine(x + 8, y + 8, x + 12, y + 3, color);
+  } else if (APPS[appIndex].screen == Screen::BleScanner) {
+    display.drawLine(x + 8, y + 1, x + 8, y + 15, color);
+    display.drawLine(x + 8, y + 1, x + 13, y + 5, color);
+    display.drawLine(x + 13, y + 5, x + 3, y + 12, color);
+    display.drawLine(x + 3, y + 4, x + 13, y + 11, color);
+    display.drawLine(x + 13, y + 11, x + 8, y + 15, color);
   } else if (APPS[appIndex].screen == Screen::Gps) {
     display.drawCircle(x + 8, y + 7, 6, color);
     display.fillRect(x + 7, y + 1, 2, 13, color);

@@ -15,11 +15,26 @@ $launcherColorsTest = Join-Path $build 'launcher_colors_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_MARKET_EXPERIMENTAL=1 `
     -DCARDPUTER_TEMPO_EXPERIMENTAL=1 -DCARDPUTER_GPS_EXPERIMENTAL=1 `
     -DCARDPUTER_WIFI_CSI_EXPERIMENTAL=1 -DCARDPUTER_SUBGHZ_EXPERIMENTAL=1 `
-    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -I (Join-Path $PSScriptRoot 'fakes') `
+    -DCARDPUTER_INSTALLER_EXPERIMENTAL=1 -DCARDPUTER_BLE_SCANNER=1 `
+    -I (Join-Path $PSScriptRoot 'fakes') `
     (Join-Path $PSScriptRoot 'launcher_colors_test.cpp') -o $launcherColorsTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar cores do launcher.' }
 & $launcherColorsTest
 if ($LASTEXITCODE -ne 0) { throw 'Falha nas cores do launcher.' }
+
+$bleTest = Join-Path $build 'ble_observations_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror `
+    (Join-Path $PSScriptRoot 'ble_observations_test.cpp') -o $bleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste BLE.' }
+& $bleTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste BLE.' }
+
+$bleScannerTest = Join-Path $build 'ble_scanner_test.exe'
+& $Cxx -std=c++17 -Wall -Wextra -Werror -I (Join-Path $PSScriptRoot 'fakes_ble') `
+    -I (Join-Path $PSScriptRoot 'fakes') (Join-Path $PSScriptRoot 'ble_scanner_test.cpp') -o $bleScannerTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar teste da app BLE.' }
+& $bleScannerTest
+if ($LASTEXITCODE -ne 0) { throw 'Falha no teste da app BLE.' }
 
 $audioLabTest = Join-Path $build 'audio_lab_test.exe'
 & $Cxx -std=c++17 -Wall -Wextra -Werror -DCARDPUTER_OS_NO_MESH=1 -DAUDIO_LAB_TEST=1 `

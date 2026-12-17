@@ -30,7 +30,8 @@ bool wifiOn() { return hostWifi; }
 bool needsWifi(Screen screen) {
   return screen == Screen::Sabemos || screen == Screen::Market ||
          screen == Screen::Tempo || screen == Screen::WifiCsi ||
-         screen == Screen::Apps || screen == Screen::Search;
+         screen == Screen::Apps || screen == Screen::Search ||
+         screen == Screen::BleScanner;
 }
 
 bool shouldRelease(bool wifiOn, bool inUse, bool ownedByMesh, uint32_t idleMs) {

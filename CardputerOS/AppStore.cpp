@@ -787,6 +787,9 @@ bool takeInstallerBoot() {
   installer = installerBoot == INSTALLER_MAGIC;
   const Screen wanted = static_cast<Screen>(installerTarget);
   target = installer && (wanted == Screen::Tempo || wanted == Screen::Sabemos
+#ifdef CARDPUTER_BLE_SCANNER
+                         || wanted == Screen::BleScanner
+#endif
 #if defined(CARDPUTER_WIFI_CSI_EXPERIMENTAL) && defined(CARDPUTER_WIFI_SETUP_EXPERIMENTAL)
                          || wanted == Screen::WifiCsi
 #endif
