@@ -56,6 +56,25 @@ Os resultados ficam apenas em RAM ate sair; nao sao guardados nem enviados.
 Para diagnostico, a consola serie recebe apenas a contagem agregada, sem nomes
 ou enderecos.
 
+## Capturas
+
+Capturas do simulador (firmware real com hardware simulado) e do aparelho
+real, feitas a partir da pagina do emulador (`node tools\emulador\server.js`).
+
+![Simulador: pagina do emulador com o aparelho, teclas e controlos](docs/imagens/readme/simulador-pagina.png)
+
+| Menu (pagina 1) | Menu (pagina 2) |
+| --- | --- |
+| ![Menu de aplicacoes, pagina 1](docs/imagens/readme/app-menu.png) | ![Menu de aplicacoes, pagina 2](docs/imagens/readme/app-menu-pagina-2.png) |
+
+| Biblioteca | Sensores |
+| --- | --- |
+| ![Biblioteca de livros](docs/imagens/readme/app-biblioteca.png) | ![Sensores IMU e bateria](docs/imagens/readme/app-sensores.png) |
+
+| Sobre | Teclado integrado |
+| --- | --- |
+| ![Ecra Sobre](docs/imagens/readme/app-sobre.png) | ![Teclado integrado](docs/imagens/readme/app-teclado.png) |
+
 ## Aplicacoes do OS
 
 **Audio Lab (em desenvolvimento):** no codigo do firmware completo, abra
