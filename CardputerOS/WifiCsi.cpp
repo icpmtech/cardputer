@@ -246,6 +246,8 @@ struct CsiCounters {
   uint32_t otherMac = 0;
   uint32_t wide = 0;
   uint32_t accepted = 0;
+  uint32_t copied = 0;
+  uint32_t rawChanges = 0;
   uint8_t lastOtherMac[6] = {};
 };
 CsiCounters counters;
@@ -294,6 +296,10 @@ void onCsi(void*, wifi_csi_info_t* info) {
     if (info->rx_ctrl.cwb != 0) ++counters.wide;
     ++counters.accepted;
     if (!hasPending) {
+      if (counters.copied != 0 && std::memcmp(pending, info->buf, sizeof(pending)) != 0) {
+        ++counters.rawChanges;
+      }
+      ++counters.copied;
       std::memcpy(pending, info->buf, sizeof(pending));
       pendingRssi = info->rx_ctrl.rssi;
       hasPending = true;
@@ -1068,14 +1074,30 @@ void update() {
     (void)replies;
     (void)timeouts;
     (void)snapshot;
+    unsigned activeBins = 0;
+    float peakBin = 0;
+    if (receivedSample) {
+      for (size_t i = 0; i < CsiSignal::Detector::BINS; ++i) {
+        const float value = detector.current()[i];
+        if (value > 0) ++activeBins;
+        if (value > peakBin) peakBin = value;
+      }
+    }
+    (void)activeBins;
+    (void)peakBin;
     CPOS_LOGI("csi", "callbacks %u: aceites %u (40MHz %u), curtos %u, outro MAC %u "
-              "(%02x:%02x:%02x:%02x:%02x:%02x); pings ok %u falhas %u; %u/s",
+              "(%02x:%02x:%02x:%02x:%02x:%02x); pings ok %u falhas %u; %u/s; "
+              "perfil %u bins pico %.4f var %.6f suav %.6f limite %.6f; "
+              "brutas %u mudancas %u",
               static_cast<unsigned>(snapshot.total), static_cast<unsigned>(snapshot.accepted),
               static_cast<unsigned>(snapshot.wide), static_cast<unsigned>(snapshot.tooShort),
               static_cast<unsigned>(snapshot.otherMac), snapshot.lastOtherMac[0],
               snapshot.lastOtherMac[1], snapshot.lastOtherMac[2], snapshot.lastOtherMac[3],
               snapshot.lastOtherMac[4], snapshot.lastOtherMac[5], replies, timeouts,
-              samplesPerSecond);
+              samplesPerSecond, activeBins, static_cast<double>(peakBin),
+              static_cast<double>(detector.score()), static_cast<double>(detector.smoothed()),
+              static_cast<double>(detector.threshold()), static_cast<unsigned>(snapshot.copied),
+              static_cast<unsigned>(snapshot.rawChanges));
   }
   if (static_cast<uint32_t>(now - lastDraw) >= drawInterval()) {
     lastDraw = now;

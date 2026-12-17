@@ -50,6 +50,8 @@ int main() {
     update();
   }
   assert(detector.samples() == 10);
+  assert(counters.copied == 10);
+  assert(counters.rawChanges == 0);
   testMillis = 11000;
   update();
   assert(!detector.calibrated());
@@ -71,6 +73,7 @@ int main() {
   fakeCallback(nullptr, &info);
   update();
   assert(!detector.motion());
+  assert(counters.rawChanges == 1);
   testMillis += 500;
   fakeCallback(nullptr, &info);
   update();

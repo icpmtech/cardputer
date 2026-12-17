@@ -52,6 +52,12 @@ como esta, util para perceber porque nao ha amostras:
 
 `outro MAC` sao tramas de outros aparelhos na mesma rede; `40MHz` conta
 tramas de canal largo, de que a app usa so as 64 subportadoras iniciais.
+O diagnostico tambem apresenta o numero de subportadoras com amplitude
+nao nula, o pico do perfil normalizado, a variacao bruta (`var`), a variacao
+suavizada (`suav`) e o limite. Estes valores ajudam a investigar um perfil
+que nao muda, mas nao confirmam a presenca nem identificam pessoas.
+`brutas` conta as amostras copiadas para processamento e `mudancas` conta
+quantas diferem da amostra bruta anterior desde a ultima calibracao.
 
 ## 3. Do CSI a um numero: o detetor
 
