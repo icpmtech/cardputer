@@ -25,14 +25,14 @@ Estado a 18 dez 2026. Marcar com [x] quando validado no aparelho (nao so compila
 - [ ] Gravar a build de producao (decisao do utilizador: tira o espelho ate voltar a gravar a de depuracao).
 - [ ] Medir Menu, Sabemos e Tempo e registar os valores aqui.
 
-## Fase 2: interceção global da alocacao (todas as apps)
+## Fase 2: interceção global da alocacao (todas as apps) — VALIDADA pelo utilizador
 
 - [x] Ligar `malloc`, `calloc`, `realloc` e `free` ao kernel com `--wrap` do linker (ELF confirmado: `__wrap_malloc`).
 - [x] Atribuir cada bloco a app ativa (definida em `setScreen`). Validado: a app Processos mostra `os` com 12 318 B em uso.
 - [ ] Manter as alocacoes internas do ESP-IDF e `heap_caps` fora da contabilidade.
 - [x] Flag `CARDPUTER_MK_INTERCEPT` (so no ambiente de depuracao; desligar = remover a flag e os `--wrap`).
 - [x] Arranque limpo com a interceção (sem panico). Heap no arranque: 137 KB (era 143 KB: custo do cabecalho de 8 bytes por bloco).
-- [ ] Validar a Sabemos com feed: bloqueado pela palavra-passe Wi-Fi guardada (ver abaixo).
+- [x] Validar a Sabemos com feed (validado pelo utilizador, 18 dez 2026; build do ambiente cardputer-adv-intercept com `_malloc_r` etc.).
 - [ ] Medir o custo de desempenho (ciclo principal) com e sem a interceção.
 
 ### Fase 2: revertida (18 dez 2026)
