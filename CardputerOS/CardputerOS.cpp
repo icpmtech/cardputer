@@ -4,6 +4,7 @@
 #include "Storage.h"
 #include "Sensors.h"
 #include "MemoryManager.h"
+#include "Processes.h"
 #include "MicroKernel.h"
 #include "SensorApps.h"
 #include "KeyboardTest.h"
@@ -133,6 +134,8 @@ void handleEnter() {
       KeyboardTest::drawKeyboardTest();
     } else if (screen == Screen::Search) {
       Pesquisa::openPesquisa();
+    } else if (screen == Screen::Processes) {
+      Processes::open();
     } else if (screen == Screen::Sabemos) {
       Sabemos::openSabemos();
 #ifndef CARDPUTER_OS_NO_MESH
@@ -270,6 +273,8 @@ void handleBack() {
     showMenu();
   } else if (screen == Screen::Search) {
     if (!Pesquisa::handleBack()) showMenu();
+  } else if (screen == Screen::Processes) {
+    showMenu();
   } else if (screen == Screen::Sabemos) {
     Sabemos::handleSabemosBack();
 #ifndef CARDPUTER_OS_NO_MESH
@@ -432,6 +437,8 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 
   if (screen == Screen::Search) {
     Pesquisa::processPesquisaKeys(filtered);
+  } else if (screen == Screen::Processes && !filtered.del && !filtered.enter) {
+    Processes::processKeys(filtered);
   } else if (screen == Screen::Sabemos) {
     Sabemos::processSabemosKeys(filtered);
 #ifndef CARDPUTER_OS_NO_MESH

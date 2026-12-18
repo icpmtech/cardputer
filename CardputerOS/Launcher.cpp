@@ -70,6 +70,7 @@ constexpr AppEntry APPS[] = {
   {"Bateria", Screen::Battery, 'b', 0, 0xFACD},
   {"Ultrassom", Screen::Ultrasonic, 'u', 0, 0x5CFF},
   {"Pesquisa", Screen::Search, 'p', 0, 0xCFEB},
+  {"Processos", Screen::Processes, 'k', 0, 0x7BDF},
 };
 constexpr int APP_COUNT = sizeof(APPS) / sizeof(APPS[0]);
 constexpr int PAGE_SIZE = 6;
@@ -94,6 +95,7 @@ const char* appName(const AppEntry& app) {
     case Screen::Battery: return Language::text("Bateria", "Battery", "Bateria", "Batterie");
     case Screen::Ultrasonic: return Language::text("Ultrassom", "Ultrasound", "Ultrason.", "Ultrasons");
     case Screen::Search: return Language::text("Pesquisa", "Search", "Buscar", "Recherche");
+    case Screen::Processes: return Language::text("Processos", "Processes", "Procesos", "Processus");
     case Screen::BleScanner: return Language::text("BLE Busca", "BLE Scan", "BLE Busca", "BLE Rech.");
     default: return app.name;
   }

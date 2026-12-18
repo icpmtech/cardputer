@@ -254,6 +254,7 @@ const char* screenName(Screen screen) {
     case Screen::About: return "About";
     case Screen::KeyboardTest: return "KeyboardTest";
     case Screen::Sabemos: return "Sabemos";
+    case Screen::Processes: return "Processos";
     case Screen::Meshtastic: return "Meshtastic";
     case Screen::Explorer: return "Explorer";
     case Screen::Settings: return "Settings";
