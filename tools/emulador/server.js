@@ -162,6 +162,16 @@ async function handleDevice(req, res, url) {
   } else if (req.method === 'POST' && url === '/device/disconnect') {
     device.disconnect();
     sendJson(res, 200, device.status());
+  } else if (req.method === 'POST' && url === '/device/sdraw') {
+    // Linha crua do protocolo do microSD (@@SDRESET/@@SDPUT/@@SDDATA/@@SDEND).
+    // Restrita a @@SD*: nao expoe outros comandos do aparelho.
+    const body = JSON.parse((await readBody(req)) || '{}');
+    const line = typeof body.line === 'string' ? body.line : '';
+    if (!/^@@SD(RESET|MKDIR|PUT|DATA|END)( |$)/.test(line) || line.length > 90) {
+      sendJson(res, 400, { error: 'Linha SD invalida' });
+      return;
+    }
+    sendJson(res, 200, { sent: device.send(line) });
   } else if (req.method === 'POST' && url === '/device/send') {
     const body = JSON.parse((await readBody(req)) || '{}');
     let line = null;
