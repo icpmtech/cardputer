@@ -91,6 +91,7 @@ MicroKernel::Proc processForScreen(Screen next) {
     case Screen::Sabemos: return MicroKernel::Proc::Sabemos;
     case Screen::Tempo: return MicroKernel::Proc::Tempo;
     case Screen::Market: return MicroKernel::Proc::Market;
+    case Screen::Voice: return MicroKernel::Proc::Voz;
 #ifndef CARDPUTER_OS_NO_MESH
     case Screen::Meshtastic: return MicroKernel::Proc::Mesh;
 #endif
@@ -103,6 +104,7 @@ void setScreen(Screen next) {
   MicroKernel::setActive(processForScreen(next));
 }
 void showMenu() {
+  if (screen == Screen::Voice) Voice::close();
   screen = Screen::Menu;
   Launcher::drawMenu();
 }
@@ -505,6 +507,10 @@ void setup() {
   M5Cardputer.Display.setBrightness(255);
   M5Cardputer.Display.setTextSize(1);
   M5Cardputer.Display.setTextFont(1);
+  // O SD monta-se antes do espelho (~65 KB residentes): depois, a heap fica
+  // fragmentada e a montagem falha com erros de CRC e GO_IDLE_STATE.
+  CardputerOS::SdBus::begin();
+  CardputerOS::SdBus::mount(true);
 #ifdef CARDPUTER_DEBUG_MIRROR
   CPOS_STAGE(3);
   CardputerOS::DebugMirror::begin();
@@ -519,7 +525,6 @@ void setup() {
 #endif
     delay(10);
   }
-  CardputerOS::SdBus::begin();
   CardputerOS::Sound::begin();
 #ifdef CARDPUTER_OS_NO_MESH
   // Sem Meshtastic, o Wi-Fi pode ligar logo no arranque a rede guardada

@@ -25,6 +25,7 @@ enum class Proc : uint8_t {
   Mesh,
   Debug,
   Net,
+  Voz,
   Count
 };
 

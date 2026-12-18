@@ -8,6 +8,8 @@
 namespace CardputerOS {
 namespace Voice {
 void open();
+// Ao sair da app: liberta microfone e repoe o altifalante (sons das teclas).
+void close();
 void processKeys(const Keyboard_Class::KeysState& keys);
 // Setas (; . ) escolhem qualquer contacto na lista (View::Contacts).
 void handleDirection(Direction direction);

@@ -2,6 +2,7 @@
 
 #include "Navigation.h"
 #include "Sabemos.h"
+#include "Sound.h"
 #include "Ui.h"
 
 #ifdef ARDUINO
@@ -40,6 +41,10 @@ enum class CallState : uint8_t { Idle, Calling, Ringing, InCall };
 // Nome da maquina que esta a ligar ao aparelho (campo "de" do sinal do PC).
 char vozChamador[24] = "PC";
 uint8_t vozPisca = 0;
+// Motivo do fim da chamada (vem do servidor) e aviso mostrado no ecra de chamada.
+char vozMotivo[24] = "";
+char vozAviso[24] = "";
+uint32_t vozAvisoAte = 0;
 enum class Transport : uint8_t { LoRa, Wifi };
 
 Contact contacts[MAX_CONTACTS];
@@ -216,6 +221,17 @@ bool vozAudioReady = false;
 
 bool vozAudioStart() {
   if (vozAudioReady) return true;
+  // Microfone e altifalante nao podem partilhar o mesmo I2S (I2S_NUM_0 por omissao):
+  // o begin de um desfaz o do outro. O microfone usa o I2S_NUM_1 durante a chamada.
+  auto micCfg = M5Cardputer.Mic.config();
+  micCfg.i2s_port = I2S_NUM_1;
+  M5Cardputer.Mic.config(micCfg);
+  // Tarefa do altifalante (M5Unified): pilha = 1536 + dma_buf_len*4. Com 256 estourava
+  // ao escrever um log (canario, PANIC). 512 x 4 da pilha maior e a mesma memoria DMA.
+  auto speakerCfg = M5Cardputer.Speaker.config();
+  speakerCfg.dma_buf_len = 512;
+  speakerCfg.dma_buf_count = 4;
+  M5Cardputer.Speaker.config(speakerCfg);
   if (!M5Cardputer.Mic.begin() || !M5Cardputer.Speaker.begin()) return false;
   M5Cardputer.Speaker.setVolume(255);  // volume maximo para o toque e o audio da chamada
   vozAudioReady = true;
@@ -258,26 +274,53 @@ uint32_t vozLastPoll = 0;
 uint32_t vozLastRing = 0;
 
 // Estado da chamada no PC: "livre", "pc_liga_aparelho", "aparelho_liga_pc", "ativa" ou "" (sem rede).
-String vozSinal() {
+// Sem String no ciclo de 1 s: a resposta (~40 bytes) le-se para um buffer fixo,
+// para nao fragmentar a heap a cada consulta.
+const char* vozSinal() {
   if (WiFi.status() != WL_CONNECTED) return "";
+  static char corpo[160];
+  size_t lidos = 0;
   HTTPClient http;
   http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/sinal");
   http.setTimeout(800);
-  String corpo;
-  if (http.GET() == HTTP_CODE_OK) corpo = http.getString();
-  http.end();
-  const int de = corpo.indexOf("\"de\":\"");
-  if (de >= 0) {
-    const int fim = corpo.indexOf('"', de + 6);
-    if (fim > de + 6) {
-      const String nome = corpo.substring(de + 6, min(fim, de + 6 + 23));
-      std::snprintf(vozChamador, sizeof(vozChamador), "%s", nome.c_str());
+  if (http.GET() == HTTP_CODE_OK) {
+    WiFiClient* stream = http.getStreamPtr();
+    const uint32_t deadline = millis() + 800;
+    while (lidos < sizeof(corpo) - 1 && millis() < deadline) {
+      const int disponivel = stream ? stream->available() : 0;
+      if (disponivel <= 0) {
+        if (!http.connected()) break;
+        delay(2);
+        continue;
+      }
+      lidos += stream->readBytes(corpo + lidos,
+                                 min(static_cast<size_t>(disponivel), sizeof(corpo) - 1 - lidos));
     }
   }
-  if (corpo.indexOf("pc_liga_aparelho") >= 0) return "pc_liga_aparelho";
-  if (corpo.indexOf("aparelho_liga_pc") >= 0) return "aparelho_liga_pc";
-  if (corpo.indexOf("ativa") >= 0) return "ativa";
-  if (corpo.indexOf("livre") >= 0) return "livre";
+  http.end();
+  corpo[lidos] = '\0';
+  const char* de = std::strstr(corpo, "\"de\":\"");
+  if (de) {
+    const char* inicio = de + 6;
+    const char* fim = std::strchr(inicio, '"');
+    if (fim && fim > inicio) {
+      const size_t n = min(static_cast<size_t>(fim - inicio), static_cast<size_t>(23));
+      std::snprintf(vozChamador, sizeof(vozChamador), "%.*s", static_cast<int>(n), inicio);
+    }
+  }
+  vozMotivo[0] = '\0';
+  const char* mot = std::strstr(corpo, "\"motivo\":\"");
+  if (mot) {
+    const char* ini = mot + 10;
+    const char* fim = std::strchr(ini, '"');
+    if (fim && fim > ini) {
+      std::snprintf(vozMotivo, sizeof(vozMotivo), "%.*s", static_cast<int>(min(static_cast<size_t>(fim - ini), sizeof(vozMotivo) - 1)), ini);
+    }
+  }
+  if (std::strstr(corpo, "pc_liga_aparelho")) return "pc_liga_aparelho";
+  if (std::strstr(corpo, "aparelho_liga_pc")) return "aparelho_liga_pc";
+  if (std::strstr(corpo, "ativa")) return "ativa";
+  if (std::strstr(corpo, "livre")) return "livre";
   return "";
 }
 
@@ -305,7 +348,7 @@ void startCall() {
 
 void endCall() {
 #ifdef ARDUINO
-  if (call != CallState::Idle && transport == Transport::Wifi) vozPost("/voz/desligar");
+  if (call != CallState::Idle && transport == Transport::Wifi) vozPost("/voz/aparelho/desligar");
 #endif
   call = CallState::Idle;
 }
@@ -377,7 +420,7 @@ void drawCall() {
   d.print(contacts[selected].id);
   drawCallButton(34, 74, active);
   d.setCursor(56, 66);
-  d.print(state);
+  d.print(vozAvisoAte && vozAviso[0] ? vozAviso : state);
   d.setCursor(56, 82);
   d.printf("Transporte: %s", transportName());
   d.setCursor(56, 98);
@@ -393,6 +436,18 @@ void draw() {
 }
 
 }  // namespace
+
+// Ao sair da app: o microfone para e o altifalante volta ao estado normal (sons das teclas).
+void close() {
+#ifdef ARDUINO
+  if (vozAudioReady) {
+    M5Cardputer.Mic.end();
+    M5Cardputer.Speaker.end();
+    vozAudioReady = false;
+  }
+  CardputerOS::Sound::begin();
+#endif
+}
 
 void open() {
   view = View::Contacts;
@@ -490,9 +545,24 @@ void processKeys(const Keyboard_Class::KeysState& keys) {
   if (changed) draw();
 }
 
+// Aviso no ecra de chamada quando o PC recusa ou nao atende a chamada do aparelho.
+void vozAvisoDeMotivo() {
+  const char* texto = "";
+  if (std::strcmp(vozMotivo, "recusada") == 0) texto = "Recusada pelo PC";
+  else if (std::strcmp(vozMotivo, "nao_atendida") == 0) texto = "Nao atendida";
+  else if (std::strcmp(vozMotivo, "sem_resposta") == 0) texto = "Sem resposta";
+  std::snprintf(vozAviso, sizeof(vozAviso), "%s", texto);
+  vozAvisoAte = millis() + 4000;
+}
+
 void update() {
 #ifdef ARDUINO
   if (WiFi.status() != WL_CONNECTED) return;
+  if (vozAvisoAte && millis() >= vozAvisoAte) {
+    vozAvisoAte = 0;
+    vozAviso[0] = '\0';
+    if (view == View::Call) draw();
+  }
   // Chamada do PC a tocar: toque de 400 ms a cada 2 s, ate atender ou recusar.
   if (call == CallState::Ringing && vozAudioStart() && millis() - vozLastRing >= 2000) {
     vozLastRing = millis();
@@ -512,10 +582,10 @@ void update() {
   // Sinalizacao: uma consulta por segundo.
   if (millis() - vozLastPoll < 1000) return;
   vozLastPoll = millis();
-  const String sinal = vozSinal();
-  if (sinal.isEmpty()) return;
+  const char* sinal = vozSinal();
+  if (sinal[0] == '\0') return;
   // PC a ligar ao aparelho: toca mesmo que o aparelho estivesse a «chamar» (estado preso).
-  if (sinal == "pc_liga_aparelho" && (call == CallState::Idle || call == CallState::Calling)) {
+  if (std::strcmp(sinal, "pc_liga_aparelho") == 0 && (call == CallState::Idle || call == CallState::Calling)) {
     call = CallState::Ringing;
     view = View::Call;
     addCallerContact();
@@ -524,10 +594,11 @@ void update() {
   }
   if (call == CallState::Idle) return;
   bool mudou = false;
-  if (sinal == "livre") {
+  if (std::strcmp(sinal, "livre") == 0) {
+    if (call == CallState::Calling) vozAvisoDeMotivo();
     call = CallState::Idle;  // PC desligou, recusou ou o toque expirou
     mudou = true;
-  } else if (sinal == "ativa" && call == CallState::Calling) {
+  } else if (std::strcmp(sinal, "ativa") == 0 && call == CallState::Calling) {
     call = CallState::InCall;
     mudou = true;
   }

@@ -523,6 +523,20 @@ bool getSettings(Settings& settings) {
   return true;
 }
 
+// Regiao LoRa no cartao: a NVS nao a guarda entre arranques neste aparelho.
+constexpr const char* REGION_PATH = "/malha-regiao.txt";
+
+void saveRegionToSd(uint8_t code) {
+  if (!CardputerOS::SdBus::mountShared()) return;
+  if (SD.exists(REGION_PATH)) SD.remove(REGION_PATH);
+  File file = SD.open(REGION_PATH, FILE_WRITE);
+  if (!file) return;
+  char text[8];
+  std::snprintf(text, sizeof(text), "%u", static_cast<unsigned>(code));
+  file.print(text);
+  file.close();
+}
+
 bool setRegion(uint8_t code, char* error, size_t errorCapacity) {
   if (!ready(error, errorCapacity)) return false;
   bool valid = false;
@@ -545,6 +559,7 @@ bool setRegion(uint8_t code, char* error, size_t errorCapacity) {
   int changes = SEGMENT_CONFIG;
   if (firstTime) applyFirstRegionSetup();
   config.lora.tx_enabled = true;
+  saveRegionToSd(code);
   initRegion();
   if (myRegion->dutyCycle < 100) config.lora.ignore_mqtt = true;
   if (std::strncmp(moduleConfig.mqtt.root, default_mqtt_root,
@@ -1084,3 +1099,20 @@ void unlockBus() {
 }
 
 }  // namespace MeshtasticApp
+
+// Chamado por src/main.cpp logo depois de criar o NodeDB e antes de o radio arrancar:
+// se a NVS deixou a regiao por definir, usa a do cartao ou EU_868 por omissao.
+extern "C" void cardputerRestoreRegion(void) {
+  if (config.lora.region != meshtastic_Config_LoRaConfig_RegionCode_UNSET) return;
+  uint8_t code = meshtastic_Config_LoRaConfig_RegionCode_EU_868;
+  if (CardputerOS::SdBus::mountShared() && SD.exists(MeshtasticApp::REGION_PATH)) {
+    File file = SD.open(MeshtasticApp::REGION_PATH, FILE_READ);
+    if (file) {
+      const int value = file.parseInt();
+      file.close();
+      if (value > 0 && value < 32) code = static_cast<uint8_t>(value);
+    }
+  }
+  config.lora.region = static_cast<meshtastic_Config_LoRaConfig_RegionCode>(code);
+  config.lora.tx_enabled = true;
+}

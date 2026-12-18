@@ -211,7 +211,39 @@ function pararAudio() {
   stream = null; proc = null; ctxAudio = null;
 }
 
+// ---------- toque no PC (quando o aparelho chama) ----------
+// Um bip de 1000 Hz de 450 ms a cada 2 s, como o toque do aparelho. O browser so
+// deixa tocar depois de um clique na pagina (ver a mensagem se nao tocar).
+let toqueTimer = null, ctxToque = null;
+function tocarBip() {
+  try {
+    if (!ctxToque) ctxToque = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctxToque.state === 'suspended') ctxToque.resume();
+    const osc = ctxToque.createOscillator();
+    const ganho = ctxToque.createGain();
+    osc.frequency.value = 1000; ganho.gain.value = 0.3;
+    osc.connect(ganho); ganho.connect(ctxToque.destination);
+    osc.start(); osc.stop(ctxToque.currentTime + 0.45);
+  } catch (e) { msg.textContent = 'Sem som: clica na pagina para ativar o audio.'; }
+}
+function comecarToque() {
+  if (toqueTimer) return;
+  tocarBip();
+  toqueTimer = setInterval(tocarBip, 2000);
+}
+function pararToque() {
+  if (toqueTimer) { clearInterval(toqueTimer); toqueTimer = null; }
+}
+
 // ---------- estado e botoes ----------
+// Motivo do fim da chamada (vem de /voz/estado).
+const MOTIVOS = {
+  recusada: 'Chamada recusada pelo PC.',
+  nao_atendida: 'Chamada nao atendida.',
+  sem_resposta: 'O aparelho nao atendeu.',
+  recusada_aparelho: 'O aparelho recusou a chamada.',
+  cancelada: 'O aparelho cancelou a chamada.',
+};
 const TEXTOS = {
   livre: 'Sem chamada',
   pc_liga_aparelho: 'A tocar no aparelho...',
@@ -235,8 +267,10 @@ async function atualizar() {
       // Chamada que chega (do aparelho) muda para o ecra de chamada, como no firmware.
       if (sinal !== 'livre') vista = 'chamada';
       desenhar(sinal);
+      if (sinal === 'aparelho_liga_pc') comecarToque(); else pararToque();
       if (sinal === 'ativa') { msg.textContent = ''; iniciarAudio(); }
       else if (running) { pararAudio(); msg.textContent = 'Chamada terminada.'; }
+      if (sinal === 'livre' && e.motivo) msg.textContent = MOTIVOS[e.motivo] || msg.textContent;
     }
   } catch (err) { /* servidor a oscilar */ }
 }
@@ -248,15 +282,17 @@ async function ligarContacto() {
   sinal = e.estado; desenhar(sinal);
 }
 async function atender() {
+  pararToque();
   const e = await post('/voz/pc/atender');
   sinal = e.estado; desenhar(sinal);
   if (sinal === 'ativa') iniciarAudio();
 }
 async function desligarChamada() {
+  pararToque();
   const e = await post('/voz/desligar');
   sinal = e.estado; desenhar(sinal);
   pararAudio();
-  msg.textContent = 'Chamada terminada.';
+  msg.textContent = MOTIVOS[e.motivo] || 'Chamada terminada.';
 }
 function novoContacto() {
   if (contatos.length >= MAX_CONTACTOS) return;

@@ -879,9 +879,8 @@ void begin() {
                   previousScreen[0] ? previousScreen : "?");
   }
 
-  // O espelho cria-se ja no arranque e fica residente: mais tarde a heap
-  // fica fragmentada e o bloco de ~65 KB ja nao existe.
-  installMirror();
+  // O espelho NAO se cria no arranque: ocupa ~65 KB da heap. Cria-se quando a
+  // ponte se liga (@@HELLO/@@MIRROR 1, ver handleHostCommand) e remove-se ao sair.
 }
 
 void pauseForWifi() {

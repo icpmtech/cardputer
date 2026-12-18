@@ -59,6 +59,12 @@ void begin() {
     quotesOn = preferences.getBool("snd_quote", true);
     preferences.end();
   }
+  // Tarefa do altifalante (M5Unified): pilha = 1536 + dma_buf_len*4. Com 256 estourava
+  // ao escrever um log (canario, PANIC). 512 x 4 da pilha maior e a mesma memoria DMA.
+  auto speakerCfg = M5Cardputer.Speaker.config();
+  speakerCfg.dma_buf_len = 512;
+  speakerCfg.dma_buf_count = 4;
+  M5Cardputer.Speaker.config(speakerCfg);
   speakerReady = M5Cardputer.Speaker.begin();
   if (speakerReady) M5Cardputer.Speaker.setVolume(VOLUME);
 #else

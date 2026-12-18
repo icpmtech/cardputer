@@ -35,22 +35,27 @@ const toDevice = makeQueue();  // do PC, a espera do aparelho
 //   aparelho_liga_pc aparelho chamou o PC (PC toca)
 //   ativa            em chamada
 const RING_TIMEOUT_MS = 60 * 1000;
-let sinal = { estado: 'livre', desde: Date.now(), de: '' };
+let sinal = { estado: 'livre', desde: Date.now(), de: '', motivo: '' };
 
 function clearQueues() {
   toPhone.chunks = []; toPhone.bytes = 0;
   toDevice.chunks = []; toDevice.bytes = 0;
 }
 
-function mudaSinal(estado, de) {
-  sinal = { estado, desde: Date.now(), de: de || '' };
+// motivo: porque acabou a chamada (recusada, nao_atendida, sem_resposta, cancelada,
+// recusada_aparelho) ou '' quando nao ha motivo.
+function mudaSinal(estado, de, motivo) {
+  sinal = { estado, desde: Date.now(), de: de || '', motivo: motivo || '' };
   if (estado === 'livre') clearQueues();
 }
 
 function sinalAtual() {
   // Toque sem resposta acaba sozinho.
   if ((sinal.estado === 'pc_liga_aparelho' || sinal.estado === 'aparelho_liga_pc')
-      && Date.now() - sinal.desde > RING_TIMEOUT_MS) mudaSinal('livre');
+      && Date.now() - sinal.desde > RING_TIMEOUT_MS) {
+    // Sem resposta: o PC chamou e o aparelho nao atendeu, ou o aparelho chamou e o PC nao atendeu.
+    mudaSinal('livre', '', sinal.estado === 'pc_liga_aparelho' ? 'sem_resposta' : 'nao_atendida');
+  }
   return sinal;
 }
 
@@ -317,7 +322,7 @@ async function handleVoz(req, res, url) {
   url = url.split('?')[0];
   // Sinalizacao PC <-> aparelho
   if (req.method === 'GET' && url === '/voz/aparelho/sinal') {
-    sendJson(res, { estado: sinalAtual().estado, de: sinalAtual().de });
+    sendJson(res, { estado: sinalAtual().estado, de: sinalAtual().de, motivo: sinalAtual().motivo });
     return true;
   }
   if (req.method === 'POST' && url === '/voz/pc/ligar') {
@@ -341,8 +346,20 @@ async function handleVoz(req, res, url) {
     sendJson(res, sinalAtual());
     return true;
   }
+  // PC desliga: se o aparelho estava a chamar, o PC recusou a chamada.
   if (req.method === 'POST' && url === '/voz/desligar') {
-    mudaSinal('livre');
+    const anterior = sinalAtual().estado;
+    mudaSinal('livre', '', anterior === 'aparelho_liga_pc' ? 'recusada' : '');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  // Aparelho desliga (LAN): se o PC estava a tocar, o aparelho recusou ou cancelou.
+  if (req.method === 'POST' && url === '/voz/aparelho/desligar') {
+    const anterior = sinalAtual().estado;
+    let motivo = '';
+    if (anterior === 'pc_liga_aparelho') motivo = 'recusada_aparelho';
+    else if (anterior === 'aparelho_liga_pc') motivo = 'cancelada';
+    mudaSinal('livre', '', motivo);
     sendJson(res, sinalAtual());
     return true;
   }
@@ -371,6 +388,7 @@ async function handleVoz(req, res, url) {
   if (req.method === 'GET' && url === '/voz/estado') {
     sendJson(res, {
       sinal: sinalAtual().estado,
+      motivo: sinalAtual().motivo,
       aparelhoParaTelemovel: toPhone.bytes,
       telemovelParaAparelho: toDevice.bytes,
     });

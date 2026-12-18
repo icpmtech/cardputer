@@ -315,6 +315,9 @@ bool cc1101CapPresent(); // RadioInterface.cpp
 #endif
 
 #ifndef PIO_UNIT_TESTING
+// Gancho do Cardputer (definido em CardputerOS/MeshtasticApp.cpp). Fraco: sem ele
+// (outras variantes) o arranque continua como antes.
+extern "C" void cardputerRestoreRegion(void) __attribute__((weak));
 #if MESHTASTIC_OS_INTEGRATION
 void meshtasticSetup()
 #else
@@ -734,6 +737,9 @@ void setup()
     // We do this as early as possible because this loads preferences from flash
     // but we need to do this after main cpu init (esp32setup), because we need the random seed set
     nodeDB = new NodeDB;
+    // Cardputer: a regiao LoRa vem do cartao (a NVS nao a guarda entre arranques),
+    // com EU_868 por omissao. Definida em CardputerOS/MeshtasticApp.cpp.
+    if (cardputerRestoreRegion) cardputerRestoreRegion();
 
     // Initialize transmit history to persist broadcast throttle timers across reboots
     TransmitHistory::getInstance()->loadFromDisk();

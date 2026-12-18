@@ -33,7 +33,7 @@ bool needsWifi(Screen screen) {
   return screen == Screen::Sabemos || screen == Screen::Market ||
          screen == Screen::Tempo || screen == Screen::WifiCsi ||
          screen == Screen::Apps || screen == Screen::Search ||
-         screen == Screen::BleScanner;
+         screen == Screen::BleScanner || screen == Screen::Voice;
 }
 
 bool shouldRelease(bool wifiOn, bool inUse, bool ownedByMesh, uint32_t idleMs) {

@@ -599,8 +599,13 @@ std::unique_ptr<RadioInterface> initLoRa()
     return rIf;
 }
 
+// Gancho do Cardputer (CardputerOS/MeshtasticApp.cpp): repoe a regiao do cartao
+// ou EU_868 quando a NVS/LittleFS a deixou por definir. Fraco: sem ele nada muda.
+extern "C" void cardputerRestoreRegion(void) __attribute__((weak));
+
 void initRegion()
 {
+    if (cardputerRestoreRegion) cardputerRestoreRegion();
     const RegionInfo *r = regions;
 #ifdef REGULATORY_LORA_REGIONCODE
     for (; r->code != meshtastic_Config_LoRaConfig_RegionCode_UNSET && r->code != REGULATORY_LORA_REGIONCODE; r++)
