@@ -1,4 +1,5 @@
 #include "MarketApi.h"
+#include "MemoryManager.h"
 #include "MarketParser.h"
 #include <cctype>
 #include <cstdint>
@@ -23,9 +24,18 @@ constexpr const char* USER_AGENT = "Mozilla/5.0 (CardputerOS Mercado)";
 // total) que ficavam sempre reservados; com o core Meshtastic essa memoria
 // faz falta no arranque (a tabela de nos nao cabia e o ESP32 reiniciava).
 struct BodyBuffer {
+  // A reserva de Wi-Fi (36 KB) ocupa o bloco contiguo que o pedido precisa:
+  // liberta-se durante o pedido e volta a criar-se depois (ver MemoryManager).
   explicit BodyBuffer(size_t bytes)
-    : data(static_cast<char*>(std::malloc(bytes))), size(data ? bytes : 0) {}
-  ~BodyBuffer() { std::free(data); }
+    : data(nullptr), size(0) {
+    MemoryManager::releaseReserveForWifi();
+    data = static_cast<char*>(std::malloc(bytes));
+    size = data ? bytes : 0;
+  }
+  ~BodyBuffer() {
+    std::free(data);
+    MemoryManager::reserveForWifi();
+  }
   BodyBuffer(const BodyBuffer&) = delete;
   BodyBuffer& operator=(const BodyBuffer&) = delete;
   char* data;

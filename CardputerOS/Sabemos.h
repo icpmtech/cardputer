@@ -22,6 +22,9 @@ void openSabemos();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings();
 void openWifiSettingsFromSearch();
+void openWifiSettingsFromMarket();
+// Liga ao Wi-Fi com a rede e palavra-passe dadas (janela de Wi-Fi do Mercado).
+void connectWifiFor(const char* ssid, const char* password);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 void openWifiSettingsFromCsi();
 #endif

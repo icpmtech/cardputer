@@ -16,6 +16,8 @@ void close();
 void processMarketKeys(const Keyboard_Class::KeysState& keys);
 void handleDirection(Direction direction);
 void update();
+// Volta ao Mercado depois de configurar o Wi-Fi (ver Sabemos::openWifiSettingsFromMarket).
+void resume();
 // true enquanto um campo de texto esta ativo (pesquisa, preco do alerta):
 // nessa altura ; , . / sao texto e nao setas.
 bool wantsTextInput();

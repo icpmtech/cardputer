@@ -13,14 +13,19 @@
 // Nessa modalidade e so contabilidade (sem orcamento), para nao bloquear pedidos
 // legitimos; o orcamento continua a valer para MicroKernel::alloc.
 #ifdef CARDPUTER_MK_INTERCEPT
+// O malloc/free do newlib chamam as variantes reentrantes (_malloc_r, ...). Se o
+// kernel chamasse malloc() real, cairia de novo no wrapper. Por isso usa-se a
+// variante reentrante real (__real__*_r), com o _reent global.
+#include <sys/reent.h>
 extern "C" {
-void* __real_malloc(size_t size);
-void __real_free(void* pointer);
-void* __real_realloc(void* pointer, size_t size);
+void* __real__malloc_r(struct _reent* reent, size_t size);
+void __real__free_r(struct _reent* reent, void* pointer);
+void* __real__realloc_r(struct _reent* reent, void* pointer, size_t size);
+void* __real__calloc_r(struct _reent* reent, size_t count, size_t size);
 }
-#define MK_RAW_MALLOC(n) __real_malloc(n)
-#define MK_RAW_FREE(p) __real_free(p)
-#define MK_RAW_REALLOC(p, n) __real_realloc((p), (n))
+#define MK_RAW_MALLOC(n) __real__malloc_r(_impure_ptr, (n))
+#define MK_RAW_FREE(p) __real__free_r(_impure_ptr, (p))
+#define MK_RAW_REALLOC(p, n) __real__realloc_r(_impure_ptr, (p), (n))
 #else
 #define MK_RAW_MALLOC(n) std::malloc(n)
 #define MK_RAW_FREE(p) std::free(p)
@@ -199,6 +204,21 @@ void* interceptRealloc(void* pointer, size_t size) {
 
 #ifdef CARDPUTER_MK_INTERCEPT
 extern "C" {
+// Variantes reentrantes (ver --wrap=_malloc_r em platformio.ini, ambiente intercept).
+void* __wrap__malloc_r(struct _reent*, size_t size) {
+  return CardputerOS::MicroKernel::interceptMalloc(size);
+}
+void __wrap__free_r(struct _reent*, void* pointer) { CardputerOS::MicroKernel::interceptFree(pointer); }
+void* __wrap__realloc_r(struct _reent*, void* pointer, size_t size) {
+  return CardputerOS::MicroKernel::interceptRealloc(pointer, size);
+}
+void* __wrap__calloc_r(struct _reent*, size_t count, size_t size) {
+  if (count && size > 0x7FFFFFFFu / count) return nullptr;
+  const size_t total = count * size;
+  void* pointer = CardputerOS::MicroKernel::interceptMalloc(total);
+  if (pointer) std::memset(pointer, 0, total);
+  return pointer;
+}
 void* __wrap_malloc(size_t size) { return CardputerOS::MicroKernel::interceptMalloc(size); }
 
 void __wrap_free(void* pointer) { CardputerOS::MicroKernel::interceptFree(pointer); }

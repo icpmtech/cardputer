@@ -320,8 +320,8 @@ void startFetch() {
   phase = Phase::WaitWifi;
   phaseStarted = millis();
 #ifdef CARDPUTER_DEBUG_MIRROR
-  if (MemoryManager::stats().freeHeap < 90u * 1024u)
-    DebugMirror::pauseForTempo();
+  // Sempre: a copia do ecra (~65 KB) fragmenta o heap mesmo com 90 KB livres.
+  DebugMirror::pauseForTempo();
 #endif
   if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
   draw();

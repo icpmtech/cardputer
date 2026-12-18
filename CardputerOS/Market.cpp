@@ -4,6 +4,7 @@
 #include "MarketAlerts.h"
 #include "Sound.h"
 #include "SabemosFeed.h"
+#include "Sabemos.h"
 #include "Navigation.h"
 #include "Ui.h"
 #include "DebugLog.h"
@@ -93,6 +94,160 @@ Quote pendingLiveQuote;
 #endif
 
 void draw();
+
+// Janela modal de Wi-Fi (sobre o ecra "sem Wi-Fi"): escolhe a rede e escreve a palavra-passe.
+bool wifiModal = false;
+bool wifiPasswordPhase = false;
+bool wifiConnecting = false;
+bool wifiScanRequested = false;
+size_t wifiSelected = 0;
+size_t wifiCount = 0;
+Sabemos::NearbyWifi wifiList[8];
+char wifiPassword[65] = {};
+size_t wifiPasswordLength = 0;
+uint32_t wifiConnectStarted = 0;
+
+void openWifiModal() {
+  wifiModal = true;
+  wifiPasswordPhase = false;
+  wifiConnecting = false;
+  wifiSelected = 0;
+  wifiCount = 0;
+  wifiScanRequested = false;
+  wifiPasswordLength = 0;
+  wifiPassword[0] = '\0';
+  char error[48] = {};
+  wifiScanRequested = Sabemos::startNearbyScan(error, sizeof(error));
+}
+
+void closeWifiModal() {
+  wifiModal = false;
+  wifiPasswordPhase = false;
+  wifiConnecting = false;
+  wifiPasswordLength = 0;
+  wifiPassword[0] = '\0';
+}
+
+void drawWifiModal() {
+  auto& display = M5Cardputer.Display;
+  display.fillRect(14, 16, 212, 104, 0x0000);
+  display.drawRect(14, 16, 212, 104, 0xFFFF);
+  display.setTextColor(0xFFFF, 0x0000);
+  display.setCursor(22, 22);
+  display.print("Wi-Fi");
+  if (wifiConnecting) {
+    display.setCursor(22, 50);
+    display.print("A ligar...");
+    display.setCursor(22, 104);
+    display.print("BACKSPACE cancelar");
+    return;
+  }
+  if (wifiPasswordPhase) {
+    display.setCursor(22, 40);
+    display.print("Rede: ");
+    display.print(wifiList[wifiSelected].ssid);
+    display.setCursor(22, 58);
+    display.print("Palavra-passe:");
+    display.setCursor(22, 72);
+    for (size_t i = 0; i < wifiPasswordLength && i < 24; ++i) display.print('*');
+    display.setCursor(22, 104);
+    display.print("ENTER ligar  BACKSPACE voltar");
+    return;
+  }
+  if (!wifiCount) {
+    display.setCursor(22, 50);
+    display.print(wifiScanRequested ? "A procurar redes..." : "Sem redes encontradas.");
+    display.setCursor(22, 104);
+    display.print("BACKSPACE fechar");
+    return;
+  }
+  for (size_t i = 0; i < wifiCount && i < 4; ++i) {
+    display.setCursor(22, 36 + static_cast<int>(i) * 14);
+    display.print(i == wifiSelected ? "> " : "  ");
+    display.print(wifiList[i].ssid);
+    display.print(wifiList[i].open ? "" : " *");
+  }
+  display.setCursor(22, 104);
+  display.print("; . escolher  ENTER  BACKSPACE");
+}
+
+// Atualiza a lista quando a procura termina e fecha a janela quando a ligacao estiver ativa.
+void updateWifiModal() {
+  if (!wifiModal) return;
+  if (!wifiPasswordPhase && !wifiConnecting && wifiCount == 0 &&
+      Sabemos::nearbyScanState() == Sabemos::NearbyScan::Ready) {
+    for (size_t i = 0; i < 8; ++i) {
+      if (!Sabemos::getNearbyWifi(i, wifiList[i])) break;
+      wifiCount = i + 1;
+    }
+    draw();
+  }
+#ifdef ARDUINO
+  const bool linked = WiFi.status() == WL_CONNECTED;
+#else
+  const bool linked = false;
+#endif
+  if (wifiConnecting && linked) {
+    closeWifiModal();
+    draw();
+  } else if (wifiConnecting && millis() - wifiConnectStarted > 25000) {
+    wifiConnecting = false;
+    draw();
+  }
+}
+
+// Teclas da janela: devolve true se as consumiu.
+bool handleWifiModalKeys(const Keyboard_Class::KeysState& keys) {
+  if (keys.del) {
+    if (wifiConnecting) {
+      wifiConnecting = false;
+    } else if (wifiPasswordPhase) {
+      wifiPasswordPhase = false;
+      wifiPasswordLength = 0;
+      wifiPassword[0] = '\0';
+    } else {
+      closeWifiModal();
+    }
+    draw();
+    return true;
+  }
+  if (wifiConnecting) return true;
+  if (wifiPasswordPhase) {
+    for (char character : keys.word) {
+      if (character < 32 || character > 126 || wifiPasswordLength >= 64) continue;
+      wifiPassword[wifiPasswordLength++] = character;
+      wifiPassword[wifiPasswordLength] = '\0';
+    }
+    if (keys.enter && wifiPasswordLength) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      Sabemos::connectWifiFor(wifiList[wifiSelected].ssid, wifiPassword);
+#endif
+      wifiConnecting = true;
+      wifiConnectStarted = millis();
+    }
+    draw();
+    return true;
+  }
+  for (char character : keys.word) {
+    if (character == ';' && wifiSelected > 0) --wifiSelected;
+    if (character == '.' && wifiSelected + 1 < wifiCount) ++wifiSelected;
+  }
+  if (keys.enter && wifiCount) {
+    if (wifiList[wifiSelected].open) {
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      Sabemos::connectWifiFor(wifiList[wifiSelected].ssid, "");
+#endif
+      wifiConnecting = true;
+      wifiConnectStarted = millis();
+    } else {
+      wifiPasswordPhase = true;
+      wifiPasswordLength = 0;
+      wifiPassword[0] = '\0';
+    }
+  }
+  draw();
+  return true;
+}
 void onQuoteReceived(const char* previousSymbol, double previousPrice);
 
 MarketNewsItem marketNewsItem(const Sabemos::SabemosItem& item) {
@@ -698,6 +853,9 @@ void draw() {
     display.print("Ligue-se ao Wi-Fi em Definicoes");
     display.setCursor(3, 44);
     display.print("ou na app Sabemos e tente de novo.");
+    display.setCursor(3, 64);
+    display.print("W: janela de Wi-Fi");
+    if (wifiModal) drawWifiModal();
   } else {
     frame("MERCADO | ERRO", "R: tentar  BACKSPACE: pesquisa");
     M5Cardputer.Display.setCursor(3, 32);
@@ -748,6 +906,7 @@ void showDetailForTest(const Quote& testQuote, const Sabemos::SabemosItem* testN
 #endif
 
 void update() {
+  updateWifiModal();
 #ifdef ARDUINO
   if (phase == Phase::Detail || phase == Phase::AlertInput) updateLiveRefresh();
   if (phase != Phase::Searching && phase != Phase::Loading) return;
@@ -816,7 +975,22 @@ void update() {
 #endif
 }
 
+void resume() { draw(); }
+
 void processMarketKeys(const Keyboard_Class::KeysState& keys) {
+  if (wifiModal) {
+    handleWifiModalKeys(keys);
+    return;
+  }
+  if (phase == Phase::NoWifi) {
+    for (char character : keys.word) {
+      if (character == 'w' || character == 'W') {
+        openWifiModal();
+        draw();
+        return;
+      }
+    }
+  }
   if (keys.fn && keys.del) {
     showMenu();
     return;

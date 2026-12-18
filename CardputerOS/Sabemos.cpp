@@ -6,6 +6,9 @@
 #include "WifiVault.h"
 #include "FeedList.h"
 #include "Pesquisa.h"
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+#include "Market.h"
+#endif
 #include "MemoryManager.h"
 #include "MicroKernel.h"
 #ifdef CARDPUTER_DEBUG_MIRROR
@@ -90,6 +93,7 @@ NearbyScan nearbyState = NearbyScan::Idle;
 char nearbyError[72] = {};
 bool wifiSettingsOnly = false;
 bool wifiReturnToSearch = false;  // aberto pela app Pesquisa: volta a Pesquisa
+bool wifiReturnToMarket = false;  // aberto pelo Mercado: volta ao Mercado
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 bool wifiReturnToCsi = false;
 #endif
@@ -393,6 +397,14 @@ void returnFromWifi() {
       Pesquisa::resume();
       return;
     }
+#ifdef CARDPUTER_MARKET_EXPERIMENTAL
+    if (wifiReturnToMarket) {
+      wifiReturnToMarket = false;
+      setScreen(Screen::Market);
+      Market::resume();
+      return;
+    }
+#endif
     setScreen(Screen::Settings);
     Settings::drawSettings();
   } else {
@@ -1142,8 +1154,8 @@ bool prepareSabemosWifi() {
 #ifdef CARDPUTER_DEBUG_MIRROR
   // Como no Tempo: com o espelho residente a heap fica abaixo do bloco que o
   // Wi-Fi precisa. Pausar o espelho liberta essa memoria antes de arrancar.
-  if (MemoryManager::stats().freeHeap < 90u * 1024u)
-    DebugMirror::pauseForWifi();
+  // Sempre: a copia do ecra (~65 KB) fragmenta o heap mesmo com 90 KB livres.
+  DebugMirror::pauseForWifi();
 #endif
 #ifndef CARDPUTER_OS_NO_MESH
   char connectivityError[72] = {};
@@ -1390,6 +1402,22 @@ void openWifiSettingsFromSearch() {
   setScreen(Screen::Sabemos);
   openWifiSettings();
   wifiReturnToSearch = true;
+}
+
+// Ligacao pedida pelo Mercado (janela modal): usa a mesma sequencia da Sabemos.
+void connectWifiFor(const char* ssid, const char* password) {
+  std::snprintf(wifiSsid, sizeof(wifiSsid), "%s", ssid);
+  std::snprintf(wifiPassword, sizeof(wifiPassword), "%s", password);
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+  startSabemosConnection();
+#endif
+}
+
+// Aberto pelo Mercado (tecla W sem Wi-Fi): depois de ligar, volta ao Mercado.
+void openWifiSettingsFromMarket() {
+  setScreen(Screen::Sabemos);
+  openWifiSettings();
+  wifiReturnToMarket = true;
 }
 
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
