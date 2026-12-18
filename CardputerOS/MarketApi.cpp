@@ -1,5 +1,6 @@
 #include "MarketApi.h"
 #include "MarketParser.h"
+#include <cctype>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -122,14 +123,52 @@ namespace {
 // e o codigo HTTP em "status". Fecha sempre a ligacao antes de sair.
 // allowPartial: em vez de recusar uma resposta maior do que o buffer, le o
 // que couber (usado no RSS de noticias, onde os itens completos lidos chegam).
+// Proxy LAN (tools/emulador/server.js): o Mercado pede aqui os dados do Yahoo
+// em HTTP simples. O TLS no aparelho falhava por falta de memoria contigua
+// (esp-sha: Failed to allocate buf memory); o proxy faz o HTTPS no PC.
+#ifndef MARKET_PROXY_BASE
+#define MARKET_PROXY_BASE "http://calatolo.sabemos.app"
+#endif
+
+Error httpsGetWith(HTTPClient& http, char* body, size_t capacity, int& status,
+                   bool allowPartial);
+
+// Converte https://host/... em <proxy>/sabemos/feed?u=<url codificado>.
+bool marketProxyUrl(const char* url, char* out, size_t size) {
+  if (std::strncmp(url, "https://", 8) != 0) return false;
+  size_t used = std::snprintf(out, size, "%s/sabemos/feed?u=", MARKET_PROXY_BASE);
+  for (const char* c = url; *c && used + 4 < size; ++c) {
+    const unsigned char ch = static_cast<unsigned char>(*c);
+    if (std::isalnum(ch) || ch == '-' || ch == '.' || ch == '_' || ch == '~') {
+      out[used++] = static_cast<char>(ch);
+    } else {
+      used += std::snprintf(out + used, size - used, "%%%02X", ch);
+    }
+  }
+  out[used] = '\0';
+  return used + 1 < size;
+}
+
 Error httpsGet(const char* url, char* body, size_t capacity, int& status,
                bool allowPartial = false) {
   if (WiFi.status() != WL_CONNECTED) return Error::NoWifi;
+  char proxied[600];
+  HTTPClient http;
+  if (marketProxyUrl(url, proxied, sizeof(proxied))) {
+    // Sem TLS no aparelho: HTTP simples para o proxy.
+    WiFiClient plain;
+    if (!http.begin(plain, proxied)) return Error::RequestFailed;
+    return httpsGetWith(http, body, capacity, status, allowPartial);
+  }
   WiFiClientSecure client;
   client.setCACert(MARKET_ROOT_CA);
   client.setHandshakeTimeout(8);
-  HTTPClient http;
   if (!http.begin(client, url)) return Error::RequestFailed;
+  return httpsGetWith(http, body, capacity, status, allowPartial);
+}
+
+Error httpsGetWith(HTTPClient& http, char* body, size_t capacity, int& status,
+                   bool allowPartial) {
   http.addHeader("User-Agent", USER_AGENT);
   http.addHeader("Accept", "application/json, application/rss+xml, application/xml, */*");
   http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);

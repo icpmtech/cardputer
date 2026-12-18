@@ -7,6 +7,7 @@
 #endif
 
 #include <algorithm>
+#include <cctype>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -419,10 +420,32 @@ bool searchFromCache(size_t index, const char* url, const char* feedName, const 
 }
 #endif
 
+// Feeds HTTPS passam pelo proxy LAN (tools/emulador/server.js) em HTTP: o TLS no
+// aparelho precisa de um bloco contiguo que nem sempre existe (ver Mercado).
+#ifndef SEARCH_PROXY_BASE
+#define SEARCH_PROXY_BASE "http://calatolo.sabemos.app"
+#endif
+bool searchProxyUrl(const char* feedUrl, char* out, size_t size) {
+  if (std::strncmp(feedUrl, "https://", 8) != 0) return false;
+  size_t used = std::snprintf(out, size, "%s/sabemos/feed?u=", SEARCH_PROXY_BASE);
+  for (const char* c = feedUrl; *c && used + 4 < size; ++c) {
+    const unsigned char ch = static_cast<unsigned char>(*c);
+    if (std::isalnum(ch) || ch == '-' || ch == '.' || ch == '_' || ch == '~') {
+      out[used++] = static_cast<char>(ch);
+    } else {
+      used += std::snprintf(out + used, size - used, "%%%02X", ch);
+    }
+  }
+  out[used] = '\0';
+  return used + 1 < size;
+}
+
 // Descarrega e pesquisa um feed (http ou https) em blocos. Se a hora estiver certa,
 // guarda o XML no cache do microSD. false = erro (motivo em error).
 bool searchFeedStream(const char* url, const char* feedName, const char* text, size_t& count,
                       char* error, size_t errorCapacity, size_t index) {
+  char proxied[600];
+  if (searchProxyUrl(url, proxied, sizeof(proxied))) url = proxied;
   const bool secure = FeedList::isSecure(url);
   WiFiClientSecure secureClient;
   WiFiClient plainClient;

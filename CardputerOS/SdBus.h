@@ -1,5 +1,6 @@
 #pragma once
 #include "BoardPins.h"
+#include "MemoryManager.h"
 #include <Arduino.h>
 #include <SPI.h>
 #include <SD.h>
@@ -82,6 +83,10 @@ inline bool mount(bool userRequested = false) {
     if (alive) return true;
   }
   if (userRequested && !radioUsed) SD.end();
+  // A reserva de 36 KB (Wi-Fi) ocupa o maior bloco contiguo; a montagem do SD
+  // precisa desse bloco (0x101 = sem memoria). Liberta-se a reserva so durante a
+  // montagem e volta a criar-se depois.
+  MemoryManager::releaseReserveForWifi();
   // Ate 3 ficheiros abertos (livro, arquivo de mensagens, transferencia):
   // cada um reserva ~4,6 KB no mesmo bloco; com os 5 por omissao eram ~23 KB.
   bool mounted = SD.begin(BoardPins::SD_CS, bus(), SD_FAST_HZ, "/sd", SD_MAX_FILES) &&
@@ -93,6 +98,7 @@ inline bool mount(bool userRequested = false) {
   }
   state.failed = !mounted;
   if (!mounted) state.failedAt = millis();
+  MemoryManager::reserveForWifi();
   return mounted;
 }
 

@@ -20,19 +20,28 @@ Estado a 18 dez 2026. Marcar com [x] quando validado no aparelho (nao so compila
 
 ## Fase 1b: medicao da build de producao
 
-- [ ] Acrescentar uma linha de memoria (heap livre, maior bloco, minimo) ao registo da build de producao, sem espelho.
-- [ ] Confirmar que essa linha chega ao PC pela porta USB.
+- [x] Acrescentar uma linha de memoria (heap livre, maior bloco, minimo) ao registo (funcao `logMemory`, validada na build de depuracao: `mem: abrir Sabemos: heap 31 KB, maior 12 KB, minimo 26 KB`).
+- [x] Confirmar que essa linha chega ao PC (validado pela ponte, na build de depuracao).
 - [ ] Gravar a build de producao (decisao do utilizador: tira o espelho ate voltar a gravar a de depuracao).
 - [ ] Medir Menu, Sabemos e Tempo e registar os valores aqui.
 
 ## Fase 2: interceção global da alocacao (todas as apps)
 
-- [ ] Ligar `malloc`, `calloc`, `realloc` e `free` ao kernel com `--wrap` do linker.
-- [ ] Atribuir cada bloco a app ativa (definida ao trocar de ecra).
+- [x] Ligar `malloc`, `calloc`, `realloc` e `free` ao kernel com `--wrap` do linker (ELF confirmado: `__wrap_malloc`).
+- [x] Atribuir cada bloco a app ativa (definida em `setScreen`). Validado: a app Processos mostra `os` com 12 318 B em uso.
 - [ ] Manter as alocacoes internas do ESP-IDF e `heap_caps` fora da contabilidade.
-- [ ] Flag de compilacao para desligar a interceção (reversivel).
-- [ ] Validar no aparelho: `@@PROC` mostra todas as apps; nenhuma regressao no Menu.
+- [x] Flag `CARDPUTER_MK_INTERCEPT` (so no ambiente de depuracao; desligar = remover a flag e os `--wrap`).
+- [x] Arranque limpo com a interceção (sem panico). Heap no arranque: 137 KB (era 143 KB: custo do cabecalho de 8 bytes por bloco).
+- [ ] Validar a Sabemos com feed: bloqueado pela palavra-passe Wi-Fi guardada (ver abaixo).
 - [ ] Medir o custo de desempenho (ciclo principal) com e sem a interceção.
+
+### Fase 2: revertida (18 dez 2026)
+
+A interceção do heap provocou pânico (`multi_heap_free: head != NULL`) quando a Sabemos abria: 
+`free` recebeu ponteiros de rotinas internas (newlib/ESP-IDF) que não passam pelo `malloc` interceptado, e o 
+teste de cabeçalho (magic 0xA5 + dono) deu falso positivo. Flag e `--wrap` removidos do ambiente de depuração.
+Para retomar, é preciso interceptar também `_malloc_r`/`_free_r`/`_realloc_r`/`_calloc_r` ou usar um registo
+de blocos (tabela) em vez de cabeçalho. Ver nota do plano.
 
 ## Fase 3: servicos independentes
 
@@ -45,6 +54,13 @@ Estado a 18 dez 2026. Marcar com [x] quando validado no aparelho (nao so compila
 - [ ] Ao terminar uma app, o kernel liberta os blocos que lhe pertencem.
 - [ ] A app Processos permite parar uma app e libertar a sua memoria sem reiniciar.
 - [ ] Validar: abrir e fechar a Sabemos 20 vezes sem subida de memoria.
+
+## Infraestrutura do proxy (validada)
+
+- [x] Proxy LAN e tunel `cardputer-proxy` em `calatolo.sabemos.app` (so `/sabemos/feed` e `/tempo/`).
+- [x] Aparelho usa o endereco publico em HTTP (porta 80, sem redirecionamento): Sabemos recebeu 200 com 15,7 KB.
+- [x] Arranque automatico no logon (pasta Iniciar, `cardputer-proxy.bat`).
+- [ ] Validar Tempo, Mercado e Pesquisa no aparelho com o endereco publico.
 
 ## Fora do ambito destes pontos (decisoes do utilizador)
 

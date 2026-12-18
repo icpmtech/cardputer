@@ -46,5 +46,16 @@ void release(void* pointer);
 void setBudget(Proc process, size_t bytes);
 Usage usage(Proc process);
 
+// Processo ativo: os blocos alocados pelo firmware (com interceção) ficam nele.
+void setActive(Proc process);
+Proc active();
+
+#ifdef CARDPUTER_MK_INTERCEPT
+// Usados pelos __wrap_malloc/free/realloc/calloc (ver MicroKernel.cpp).
+void* interceptMalloc(size_t size);
+void interceptFree(void* pointer);
+void* interceptRealloc(void* pointer, size_t size);
+#endif
+
 }  // namespace MicroKernel
 }  // namespace CardputerOS

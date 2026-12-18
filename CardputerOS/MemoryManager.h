@@ -39,6 +39,10 @@ uint32_t releaseAll();
 // Bloco contiguo reservado para o Wi-Fi/TLS: reservar no arranque (antes do
 // Meshtastic); libertar antes de ligar o Wi-Fi; reservar outra vez ao desligar.
 void reserveForWifi();
+
+// Linha de memoria no registo (funciona na build de producao, sem espelho):
+// heap livre, maior bloco contiguo e minimo historico desde o arranque.
+void logMemory(const char* where);
 uint32_t releaseReserveForWifi();
 
 }  // namespace MemoryManager

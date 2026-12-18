@@ -72,6 +72,18 @@ void reserveForWifi() {
 #endif
 }
 
+void logMemory(const char* where) {
+#ifdef ARDUINO
+  CPOS_LOGI("mem", "%s: heap %u KB, maior %u KB, minimo %u KB",
+            where ? where : "",
+            static_cast<unsigned>(ESP.getFreeHeap() / 1024),
+            static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) / 1024),
+            static_cast<unsigned>(ESP.getMinFreeHeap() / 1024));
+#else
+  (void)where;
+#endif
+}
+
 uint32_t releaseReserveForWifi() {
 #ifdef ARDUINO
   if (!reserved) return 0;

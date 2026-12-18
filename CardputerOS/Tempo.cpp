@@ -49,7 +49,7 @@ constexpr size_t FORECAST_CAPACITY = 4096;
 // faz o HTTPS ao IPMA; o aparelho recebe os mesmos dados por HTTP na rede local,
 // sem o TLS que nao cabe na RAM do ESP32-S3. Pode ser mudado na compilacao.
 #ifndef TEMPO_PROXY_BASE
-#define TEMPO_PROXY_BASE "http://192.168.1.107:4181"
+#define TEMPO_PROXY_BASE "http://calatolo.sabemos.app"
 #endif
 constexpr const char* PROXY_BASE = TEMPO_PROXY_BASE;
 constexpr int ROWS_LOCAIS = 9;

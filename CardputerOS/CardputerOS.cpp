@@ -84,7 +84,23 @@ void drawBoot() {
 }
 
 Screen currentScreen() { return screen; }
-void setScreen(Screen next) { screen = next; }
+// Processo do micro-kernel que "possui" as alocacoes de cada ecra (ver MicroKernel).
+MicroKernel::Proc processForScreen(Screen next) {
+  switch (next) {
+    case Screen::Sabemos: return MicroKernel::Proc::Sabemos;
+    case Screen::Tempo: return MicroKernel::Proc::Tempo;
+    case Screen::Market: return MicroKernel::Proc::Market;
+#ifndef CARDPUTER_OS_NO_MESH
+    case Screen::Meshtastic: return MicroKernel::Proc::Mesh;
+#endif
+    default: return MicroKernel::Proc::Os;
+  }
+}
+
+void setScreen(Screen next) {
+  screen = next;
+  MicroKernel::setActive(processForScreen(next));
+}
 void showMenu() {
   screen = Screen::Menu;
   Launcher::drawMenu();
@@ -521,6 +537,7 @@ void setup() {
   // Depois do Meshtastic (ele aloca os pools no arranque; uma reserva antes
   // dele provocou bad_alloc e loop de panico): bloco contiguo para Wi-Fi/TLS.
   CardputerOS::MemoryManager::reserveForWifi();
+  CardputerOS::MemoryManager::logMemory("arranque");
   // Micro-kernel: orcamento de heap da Sabemos (feed + TLS/HTTP), fase 1.
   CardputerOS::MicroKernel::setBudget(CardputerOS::MicroKernel::Proc::Sabemos, 40u * 1024u);
 #ifdef CARDPUTER_INSTALLER_EXPERIMENTAL

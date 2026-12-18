@@ -881,7 +881,7 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
 // TLS com verificacao nao cabe na RAM livre do ESP32-S3 (ver Tempo.cpp).
 // Pode ser desligado com -DSABEMOS_PROXY_BASE="".
 #ifndef SABEMOS_PROXY_BASE
-#define SABEMOS_PROXY_BASE "http://192.168.1.107:4181"
+#define SABEMOS_PROXY_BASE "http://calatolo.sabemos.app"
 #endif
 constexpr const char* SABEMOS_PROXY = SABEMOS_PROXY_BASE;
 
@@ -1341,6 +1341,7 @@ const char* tlsRootPem(FeedList::TlsRoot root) {
 void ensureFeedsLoaded() { loadFeeds(); }
 
 void openSabemos() {
+  MemoryManager::logMemory("abrir Sabemos");
 #ifdef CPOS_SABEMOS_NEEDS_RESTART
   if (!AppStore::installerMode()) {
     confirmRestart = true;
