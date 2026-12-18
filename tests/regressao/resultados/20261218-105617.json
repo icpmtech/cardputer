@@ -1,0 +1,29 @@
+[
+  {
+    "cenario": "tempo",
+    "resultado": "FAIL",
+    "detalhe": {
+      "resultado": [],
+      "codigos_200": 0,
+      "erros_fatais": []
+    }
+  },
+  {
+    "cenario": "sabemos",
+    "resultado": "FAIL",
+    "detalhe": {
+      "codigos_200": 0,
+      "falhas": [],
+      "erros_fatais": []
+    }
+  },
+  {
+    "cenario": "mercado",
+    "resultado": "FAIL",
+    "detalhe": {
+      "codigos_200": 0,
+      "falhas": [],
+      "erros_fatais": []
+    }
+  }
+]
