@@ -29,6 +29,8 @@ constexpr const char* CATALOG_URL = "https://m5burner-api.m5stack.com/api/firmwa
 constexpr const char* CDN_URL = "https://m5burner-cdn.m5stack.com/firmware/";
 constexpr const char* COVER_URL = "https://m5burner-cdn.m5stack.com/cover/";
 constexpr const char* ICON_DIR = "/apps/icones";
+// Preferencia "Meshtastic ligado" no microSD ('1' ligado, '0' desligado).
+constexpr const char* MESH_PREF_PATH = "/malha-ativa.txt";
 // Icones muito grandes nao valem o tempo de descarga nem de desenho.
 constexpr int64_t ICON_MAX_BYTES = 900 * 1024;
 // Decodificar na RAM: o aparelho so desenha icones ate 64 KB (bloco do heap).
@@ -785,6 +787,17 @@ bool takeInstallerBoot() {
     meshPreference = false;
     CPOS_LOGE("mesh", "falha ao ler preferencia; Meshtastic nao iniciado");
   }
+  // O NVS deste aparelho nao devolve o mesh_on gravado: a preferencia vive no
+  // microSD (/malha-ativa.txt), que tem prioridade quando existe.
+  if (SdBus::mount(true) && SD.exists(MESH_PREF_PATH)) {
+    File file = SD.open(MESH_PREF_PATH, FILE_READ);
+    if (file) {
+      const int c = file.read();
+      file.close();
+      meshPreference = (c == '1');
+      CPOS_LOGI("mesh", "preferencia lida do cartao: %s", meshPreference ? "ligada" : "desligada");
+    }
+  }
 #endif
   installer = installerBoot == INSTALLER_MAGIC;
   const Screen wanted = static_cast<Screen>(installerTarget);
@@ -809,15 +822,17 @@ bool meshPreferenceAvailable() { return preferenceAvailable; }
 
 bool setMeshEnabledAndRestart(bool enabled) {
 #if defined(ARDUINO) && !defined(CARDPUTER_OS_NO_MESH)
-  Preferences preferences;
-  if (!preferences.begin("cpos", false)) {
-    CPOS_LOGE("mesh", "falha ao abrir preferencia");
-    return false;
+  bool saved = false;
+  if (SdBus::mount(true)) {
+    if (SD.exists(MESH_PREF_PATH)) SD.remove(MESH_PREF_PATH);
+    File file = SD.open(MESH_PREF_PATH, FILE_WRITE);
+    if (file) {
+      saved = file.print(enabled ? "1" : "0") == 1;
+      file.close();
+    }
   }
-  const bool saved = preferences.putBool("mesh_on", enabled) != 0;
-  preferences.end();
   if (!saved) {
-    CPOS_LOGE("mesh", "falha ao guardar preferencia");
+    CPOS_LOGE("mesh", "falha ao guardar preferencia no cartao");
     return false;
   }
   delay(100);

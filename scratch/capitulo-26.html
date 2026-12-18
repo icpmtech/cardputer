@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Capitulo 26 - Voz pelo Cardputer e pelo PC</title>
+<meta name="claude:search" content="Capitulo 26 do livro Aprender Cardputer: chamada de voz entre o Cardputer ADV e um PC pela rede local ou pela web, com audio PCM em blocos, sinalizacao de chamada e acesso protegido por token. Outros nomes: capitulo de voz, tutorial de chamadas.">
+<style>
+  body { margin: 0; background: #fbfaf7; color: #222; font-family: Georgia, "Times New Roman", serif; line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 22px 64px; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 36px 0 10px; border-bottom: 1px solid #ddd; padding-bottom: 4px; }
+  nav { font-family: Arial, sans-serif; font-size: 14px; margin-bottom: 18px; }
+  nav a { color: #1d5fbf; }
+  code { font-family: "Courier New", monospace; background: #f0eee8; padding: 1px 4px; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f0eee8; padding: 12px; overflow-x: auto; border-radius: 6px; font-size: 14px; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; vertical-align: top; }
+  th { background: #f0eee8; }
+  blockquote { margin: 12px 0; padding: 8px 14px; border-left: 4px solid #1d5fbf; background: #f3f6fb; }
+  a { color: #1d5fbf; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Capitulo 26 - Voz pelo Cardputer e pelo PC</h1>
+
+<h2>O que vai aprender</h2>
+<p>Fazer uma chamada de voz entre o <strong>Cardputer ADV</strong> e um <strong>PC</strong>, pela rede Wi-Fi local ou pela web. Vai ver como o aparelho grava o microfone em blocos, como o PC os encaminha, como a chamada e sinalizada (tocar, atender, desligar) e como proteger o acesso remoto com um token.</p>
+<p>A app <strong>Voz</strong> tem contactos e um ecra de chamada. O transporte Wi-Fi e o unico que funciona nesta versao: o transporte LoRa ainda nao transmite voz (ver o ponto 8).</p>
+
+<h2>1. As tres partes</h2>
+<table>
+<tr><th>Parte</th><th>Onde esta</th><th>Funcao</th></tr>
+<tr><td>App Voz</td><td><code>CardputerOS/Voice.cpp</code></td><td>Contactos, chamada, toque e janela CHAMADA DO PC</td></tr>
+<tr><td>Servidor de voz</td><td><code>tools/emulador/voz.js</code></td><td>Filas de audio e estado da chamada, dentro do emulador</td></tr>
+<tr><td>Pagina do PC</td><td><code>tools/emulador/public/voz.html</code></td><td>Ecra igual ao do aparelho, lista de contactos, botoes e microfone do PC</td></tr>
+</table>
+<p>O servidor e o mesmo do emulador (porta 4181). O aparelho fala com ele pela LAN; o PC fala com ele pelo browser.</p>
+
+<h2>2. O audio</h2>
+<p>O microfone do Cardputer grava <strong>8000 amostras por segundo, 16 bits, mono</strong> (PCM). Cada bloco tem 512 amostras, ou seja 64 ms de som, e ocupa 1 KB.</p>
+<pre><code>Aparelho -- POST /voz/aparelho/enviar --&gt; fila do PC -- GET /voz/telemovel/receber --&gt; browser
+Browser  -- POST /voz/telemovel/enviar --&gt; fila do aparelho -- GET /voz/aparelho/receber --&gt; aparelho</code></pre>
+<p>Cada fila guarda no maximo 32 KB. Se encher, descarta o audio mais antigo: e preferivel ouvir o presente do que um atraso de segundos.</p>
+<p>Dentro do aparelho, o bloco gravado vai para <code>M5Cardputer.Mic.record</code> e o bloco recebido para <code>M5Cardputer.Speaker.playRaw</code>. A chamada so toca enquanto o estado for <strong>ativa</strong>.</p>
+<blockquote>Experimente: 8 kHz e pouco para musica, mas chega para voz. A 16 kHz a qualidade sobe e o dobro dos bytes tambem.</blockquote>
+
+<h2>3. A sinalizacao</h2>
+<p>Quem liga e quem atende troca mensagens curtas. O servidor guarda um estado de cada vez:</p>
+<table>
+<tr><th>Estado</th><th>Quando</th></tr>
+<tr><td><code>livre</code></td><td>Sem chamada</td></tr>
+<tr><td><code>pc_liga_aparelho</code></td><td>O PC chamou o aparelho, que toca</td></tr>
+<tr><td><code>aparelho_liga_pc</code></td><td>O aparelho chamou o PC, que toca</td></tr>
+<tr><td><code>ativa</code></td><td>As duas pontas atenderam e falam</td></tr>
+</table>
+<p>O aparelho pergunta ao servidor o estado uma vez por segundo, so quando a app Voz esta aberta com Wi-Fi ligado. Um toque sem resposta acaba sozinho ao fim de 60 segundos.</p>
+<p>No aparelho, o estado <code>pc_liga_aparelho</code> troca o ecra de chamada pela janela <strong>CHAMADA DO PC</strong>: mostra o nome da maquina que chama (campo <code>de</code>, o nome do PC onde corre o servidor) e as teclas <strong>ENTER</strong> (atender) e <strong>BACKSPACE</strong> (recusar). Enquanto toca, o aparelho emite um tom de 1000 Hz durante 450 ms a cada 2 segundos, com o volume no maximo.</p>
+
+<h2>4. Acesso pela web</h2>
+<p>O servidor esta na LAN. Para ligar de qualquer rede, o Cloudflare Tunnel expoe apenas um hostname (por exemplo <code>voz.exemplo.app</code>) e apenas as rotas do PC: estado, ligar, atender, desligar e audio do PC. As rotas do aparelho (<code>/voz/aparelho/*</code>) e as do dispositivo (<code>/device/*</code>) ficam bloqueadas e respondem 404 pela web.</p>
+<p>Como qualquer pessoa com o URL poderia ouvir o microfone do aparelho, o acesso pela web exige um <strong>token</strong>:</p>
+<ol>
+<li>Gere um token aleatorio (32 caracteres hexadecimais) e guarde-o num ficheiro fora do repositorio, por exemplo <code>~/.cloudflared/voz-token.txt</code>.</li>
+<li>Abra uma vez <code>https://&lt;hostname&gt;/voz?t=&lt;token&gt;</code>. O servidor grava um cookie <code>HttpOnly; Secure</code> valido 30 dias.</li>
+<li>Para revogar o acesso, troque o token no ficheiro e reinicie o servidor. Os cookies antigos deixam de valer.</li>
+</ol>
+<p>Pedidos da rede local nao pedem token, porque o aparelho e o PC ja estao dentro da casa.</p>
+
+<h2>5. Passo a passo no aparelho</h2>
+<ol>
+<li>Abra a app <strong>Voz</strong>. Com os contactos por omissao (Ana e Bruno), escolha um com as setas (<code>;</code> para cima, <code>.</code> para baixo). Pode escolher qualquer contacto da lista; as teclas <code>1</code> e <code>2</code> funcionam tambem.</li>
+<li>Carregue em <code>T</code> para escolher o transporte <strong>Wi-Fi</strong> (no ecra de contactos).</li>
+<li>Carregue em <strong>ENTER</strong>: o aparelho liga ao Wi-Fi guardado e chama o contacto.</li>
+<li>No PC, abra <code>http://localhost:4181/voz</code>. A lista de contactos e as teclas sao iguais as do aparelho. Quando o aparelho chama, o simulador passa para o ecra de chamada e mostra <strong>Chamada do aparelho!</strong> com o botao <strong>Atender</strong>.</li>
+<li>Para o PC chamar o aparelho, carregue em <strong>Ligar ao aparelho</strong> no PC. O aparelho mostra a janela <strong>CHAMADA DO PC</strong>: <strong>ENTER</strong> atende.</li>
+</ol>
+<p>Se o aparelho nao tocar, confirme que esta na app Voz (o menu nao consulta o servidor) e que o Wi-Fi esta ligado.</p>
+
+<h2>6. Como o codigo se liga</h2>
+<ul>
+<li><code>Voice::update()</code> (chamado a cada ciclo da app Voz) faz a consulta do estado uma vez por segundo e, em chamada, envia e recebe um bloco de audio.</li>
+<li><code>vozSinal()</code> le o campo <code>estado</code> e o campo <code>de</code> da resposta JSON.</li>
+<li><code>drawRingWindow()</code> desenha a janela modal sobre o ecra de chamada.</li>
+<li><code>Voice::handleDirection()</code> recebe as setas (<code>CardputerOS.cpp</code> encaminha <code>Screen::Voice</code>) e move a selecao na lista de contactos.</li>
+<li><code>public/voz.html</code> replica a lista de contactos e o ecra de chamada; o estado do servidor (<code>/voz/estado</code>) decide qual ecra mostrar.</li>
+<li><code>handleVoz()</code> em <code>tools/emulador/voz.js</code> distribui as rotas e aplica o token apenas a pedidos com o host publico.</li>
+</ul>
+
+<h2>7. Validacao</h2>
+<p>Para validar a chamada, use o emulador antes do aparelho:</p>
+<pre><code>curl -X POST http://localhost:4181/voz/pc/ligar
+curl http://localhost:4181/voz/estado
+curl -X POST http://localhost:4181/voz/pc/atender
+curl -X POST http://localhost:4181/voz/desligar</code></pre>
+<p>Com o aparelho, o criterio de aceitacao e: o toque soa, a janela mostra o nome da maquina, <strong>ENTER</strong> leva o estado a <code>ativa</code> e o som passa nos dois sentidos.</p>
+
+<h2>8. Limites desta versao</h2>
+<ul>
+<li><strong>LoRa:</strong> o transporte existe na app, mas nao transmite voz. O plano e usar o Codec2 a 1200 bit/s sobre o CAP LoRa-1262, com a limitacao de duty cycle de cada sub-banda (capitulo 16).</li>
+<li><strong>Toque so na app Voz:</strong> o aparelho so consulta o servidor com a app Voz aberta. Uma janela sobre qualquer ecra exige tratar a chamada no ciclo principal do OS.</li>
+<li><strong>Sem cifra na LAN:</strong> o trafego de audio entre aparelho e PC e HTTP simples. Pela web, o Cloudflare cifra o caminho com TLS.</li>
+<li><strong>Memoria:</strong> a app disputa a RAM com o Wi-Fi. Se o Wi-Fi falhar com «reserva para Wi-Fi: falhou», feche outras apps antes de ligar.</li>
+</ul>
+
+<h2>9. Exercicios</h2>
+<ol>
+<li>Mude a frequencia do toque para 800 Hz e a duracao para 300 ms. Compare o que ouve.</li>
+<li>Mostre tambem a hora da chamada na janela. Dica: use o valor <code>desde</code> que o servidor devolve.</li>
+<li>Acrescente um contacto novo na app e confirme que ele sobrevive a um reinicio. Os contactos ficam no microSD (<code>/voz-contactos.txt</code>) e nao no NVS, porque neste aparelho o NVS nao gravou de forma fiavel. O capitulo 21 explica como as preferencias sao gravadas e porque e que o SD serve de reserva.</li>
+</ol>
+
+<h2>Fontes para continuar</h2>
+<ul>
+<li><a href="https://docs.m5stack.com/en/products/sku/K152">Cap LoRa-1262 e Cardputer ADV (M5Stack)</a></li>
+<li><a href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/">Cloudflare Tunnel: publicar um servico local</a></li>
+<li>Codigo do capitulo: <code>CardputerOS/Voice.cpp</code>, <code>tools/emulador/voz.js</code>, <code>tools/emulador/public/voz.html</code>.</li>
+</ul>
+</main>
+</body>
+</html>

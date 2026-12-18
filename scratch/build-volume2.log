@@ -1,0 +1,162 @@
+Processing cardputer-adv-debug (board: m5stack-stamps3; platform: 
+platformio/espressif32@6.13.0; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+warning: in the working copy of 'CardputerOS/AppStore.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scratch/build-voz3.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/emulador/voz.js', LF will be replaced by CRLF the next time Git touches it
+PROGNAME: firmware-cardputer-adv-debug-2.7.26.a65f0b4
+ESP32_FS_IMAGE_NAME: littlefs-cardputer-adv-debug-2.7.26.a65f0b4
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/m5stack-stamps3.html
+PLATFORM: Espressif 32 (6.13.0) > M5Stack StampS3
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 8MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - framework-arduinoespressif32 @ 3.20017.241212+sha.dcc1105b 
+ - tool-esptoolpy @ 2.41100.260830 (4.11.0) 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-openocd-esp32 @ 2.1100.20220706 (11.0) 
+ - toolchain-riscv32-esp @ 8.4.0+2021r2-patch5 
+ - toolchain-xtensa-esp32s3 @ 8.4.0+2021r2-patch5
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+[nanopb] No generation needed.
+Found 108 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- ESP8266 and ESP32 OLED driver for SSD1306 displays @ 4.4.1
+|-- OneButton @ 2.6.1
+|-- arduino-fsm @ 2.2.0
+|-- TinyGPSPlus @ 1.0.3
+|-- ArduinoThread @ 0.0.0+20261214105636
+|-- Nanopb @ 0.4.9+1
+|-- ErriezCRC32 @ 1.0.1
+|-- NonBlockingRTTTL @ 1.4.0
+|-- TBPubSubClient @ 2.12.1
+|-- NTPClient @ 3.2.1
+|-- Syslog @ 2.0.0
+|-- Adafruit BusIO @ 1.17.4
+|-- Adafruit Unified Sensor @ 1.1.15
+|-- Adafruit GFX Library @ 1.12.6
+|-- Adafruit NeoPixel @ 1.15.5
+|-- Adafruit SSD1306 @ 2.5.17
+|-- Adafruit BMP280 Library @ 3.0.0
+|-- Adafruit BMP085 Library @ 1.2.4
+|-- Adafruit BME280 Library @ 2.3.0
+|-- Adafruit DPS310 @ 1.1.6
+|-- Adafruit SH110X @ 2.1.14
+|-- Adafruit MCP9808 Library @ 2.0.2
+|-- Adafruit INA260 Library @ 1.5.3
+|-- Adafruit INA219 @ 1.2.3
+|-- Adafruit MPU6050 @ 2.2.9
+|-- Adafruit LIS3DH @ 1.3.0
+|-- Adafruit AHTX0 @ 2.0.6
+|-- Adafruit LSM6DS @ 4.7.4
+|-- Adafruit TSL2591 Library @ 1.4.5
+|-- EmotiBit MLX90632 @ 1.0.8
+|-- Adafruit MLX90614 Library @ 2.1.6
+|-- INA3221 @ 1.0.1
+|-- QMC5883LCompass @ 1.2.3
+|-- DFRobot_RTU @ 1.0.6
+|-- DFRobot_RainfallSensor @ 1.0.0
+|-- INA226 @ 0.6.6
+|-- SparkFun MAX3010x Pulse and Proximity Sensor Library @ 1.1.2
+|-- SparkFun 9DoF IMU Breakout - ICM 20948 - Arduino Library @ 1.3.2
+|-- ICM42670P @ 1.0.8
+|-- Adafruit LTR390 Library @ 1.1.2
+|-- Adafruit PCT2075 @ 1.0.6
+|-- DFRobot_BMM150 @ 1.0.0
+|-- SparkFun MMC5983MA Magnetometer Arduino Library @ 1.1.5
+|-- Adafruit TSL2561 @ 1.1.3
+|-- BH1750_WE @ 1.1.10
+|-- Adafruit SHTC3 Library @ 1.0.2
+|-- Adafruit BMP3XX Library @ 2.1.6
+|-- Adafruit MAX1704X @ 1.0.3
+|-- Adafruit LPS2X @ 2.0.6
+|-- Adafruit SHT31 Library @ 2.2.2
+|-- Adafruit VEML7700 Library @ 2.1.6
+|-- Adafruit SHT4x Library @ 1.0.5
+|-- SparkFun Qwiic Scale NAU7802 Arduino Library @ 1.0.6
+|-- ClosedCube OPT3001 @ 1.1.2
+|-- DFRobot_LarkWeatherStation @ 1.0.0
+|-- Sensirion Core @ 0.7.3
+|-- Sensirion I2C SCD4x @ 1.1.0
+|-- Sensirion I2C SFA3x @ 1.0.0
+|-- Sensirion I2C SCD30 @ 1.1.1
+|-- bsec2 @ 1.10.2610
+|-- BME68x Sensor library @ 1.3.40408
+|-- RadioLib @ 7.6.0
+|-- esp32_https_server @ 1.0.0
+|-- NimBLE-Arduino @ 1.4.3
+|-- libpax @ 1.1.1
+|-- XPowersLib @ 0.3.3
+|-- Crypto @ 0.4.0
+|-- ESP32 Codec2 @ 1.0.1
+|-- ESP8266 and ESP32 TFT driver for st7789 displays @ 0.0.3
+|-- audio-driver @ 0.2.1
+|-- ESP8266Audio @ 2.0.0
+|-- ESP8266SAM @ 1.1.0
+|-- M5Cardputer @ 1.1.1
+|-- HTTPClient @ 2.0.0
+|-- Preferences @ 2.0.0
+|-- SD @ 2.0.0
+|-- WiFi @ 2.0.0
+|-- WiFiClientSecure @ 2.0.0
+|-- SPI @ 2.0.0
+|-- WebServer @ 2.0.0
+|-- Wire @ 2.0.0
+|-- M5GFX @ 0.3.1
+|-- ESPmDNS @ 2.0.0
+|-- LittleFS @ 2.0.0
+|-- ESP32 Async UDP @ 2.0.0
+Building in release mode
+warning: in the working copy of 'CardputerOS/AppStore.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'scratch/build-voz3.log', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/emulador/voz.js', LF will be replaced by CRLF the next time Git touches it
+Using meshtastic platformio-custom.py, firmware version 2.7.26.a65f0b4 on cardputer-adv-debug
+Using flags:
+-DAPP_VERSION=2.7.26.a65f0b4
+-DAPP_VERSION_SHORT=2.7.26
+-DAPP_ENV=cardputer-adv-debug
+-DAPP_REPO=icpmtech/cardputer
+-DBUILD_EPOCH=1797552000
+-DUSERPREFS_RINGTONE_RTTTL=\"24:d=32,o=5,b=565:f6,p,f6,4p,p,f6,p,f6,2p,p,b6,p,b6,p,b6,p,b6,p,b,p,b,p,b,p,b,p,b,p,b,p,b,p,b,1p.,2p.,p\"
+-DUSERPREFS_TZ_STRING=\"tzplaceholder                                         \"
+Compiling .pio\build\cardputer-adv-debug\CardputerOS\Voice.cpp.o
+Linking .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.elf
+Retrieving maximum program size .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.elf
+Checking size .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [======    ]  62.3% (used 204004 bytes from 327680 bytes)
+Flash: [=======   ]  73.9% (used 2469353 bytes from 3342336 bytes)
+Building .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin with action:
+  "$PYTHONEXE" "$OBJCOPY" --chip esp32s3 elf2image --flash_mode ${__get_board_flash_mode(__env__)} --flash_freq ${__get_board_f_image(__env__)} --flash_size 8MB --elf-sha256-offset 0xb0 -o $TARGET $SOURCES
+Building .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin
+esptool.py v4.11.0
+Creating esp32s3 image...
+Merged 3 ELF sections
+Successfully created esp32s3 image.
+esp32_create_combined_bin([".pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin"], [".pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.a65f0b4.elf"])
+Generating combined binary for serial flashing
+    Offset | File
+ -  0x0000 | D:\cardputer\.pio\build\cardputer-adv-debug\bootloader.bin
+ -  0x8000 | D:\cardputer\.pio\build\cardputer-adv-debug\partitions.bin
+ -  0xe000 | C:\Users\pedro.mourao.martins\.platformio\packages\framework-arduinoespressif32\tools\partitions\boot_app0.bin
+ - 0x10000 | D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin
+Using esptool.py arguments: --chip esp32s3 merge_bin -o D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.a65f0b4.factory.bin --flash_mode dio --flash_freq 80m --flash_size 8MB 0x0000 D:\cardputer\.pio\build\cardputer-adv-debug\bootloader.bin 0x8000 D:\cardputer\.pio\build\cardputer-adv-debug\partitions.bin 0xe000 C:\Users\pedro.mourao.martins\.platformio\packages\framework-arduinoespressif32\tools\partitions\boot_app0.bin 0x10000 D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin
+esptool.py v4.11.0
+SHA digest in image updated
+Wrote 0x26af90 bytes to file D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.a65f0b4.factory.bin, ready to flash to offset 0x0
+mtjson_esp32_part(["mtjson"], ["buildprog", ".pio\build\cardputer-adv-debug\littlefs-cardputer-adv-debug-2.7.26.a65f0b4.bin"])
+manifest_gather(["mtjson"], ["buildprog", ".pio\build\cardputer-adv-debug\littlefs-cardputer-adv-debug-2.7.26.a65f0b4.bin"])
+{'name': 'firmware-cardputer-adv-debug-2.7.26.a65f0b4.elf', 'md5': '3804deb0f6a014ca0808134abd02bd99', 'bytes': 92103356}
+{'name': 'firmware-cardputer-adv-debug-2.7.26.a65f0b4.bin', 'md5': 'fbab65d34ea18c2f4386c78e54ca84a6', 'bytes': 2469776, 'part_name': 'app0'}
+{'name': 'firmware-cardputer-adv-debug-2.7.26.a65f0b4.factory.bin', 'md5': 'aecd9bf741bf294fe5588f5899c10022', 'bytes': 2535312}
+{'name': 'littlefs-cardputer-adv-debug-2.7.26.a65f0b4.bin', 'md5': 'cf7a7c03510760fac26049dcea2e302e', 'bytes': 1572864, 'part_name': 'spiffs'}
+======================== [SUCCESS] Took 114.29 seconds ========================
+
+Environment          Status    Duration
+-------------------  --------  ------------
+cardputer-adv-debug  SUCCESS   00:01:54.293
+========================= 1 succeeded in 00:01:54.293 =========================
+exit=0

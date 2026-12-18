@@ -35,15 +35,15 @@ const toDevice = makeQueue();  // do PC, a espera do aparelho
 //   aparelho_liga_pc aparelho chamou o PC (PC toca)
 //   ativa            em chamada
 const RING_TIMEOUT_MS = 60 * 1000;
-let sinal = { estado: 'livre', desde: Date.now() };
+let sinal = { estado: 'livre', desde: Date.now(), de: '' };
 
 function clearQueues() {
   toPhone.chunks = []; toPhone.bytes = 0;
   toDevice.chunks = []; toDevice.bytes = 0;
 }
 
-function mudaSinal(estado) {
-  sinal = { estado, desde: Date.now() };
+function mudaSinal(estado, de) {
+  sinal = { estado, desde: Date.now(), de: de || '' };
   if (estado === 'livre') clearQueues();
 }
 
@@ -273,14 +273,56 @@ setInterval(atualizar, 700);
 atualizar();
 </script></body></html>`;
 
+// Acesso pela web (Cloudflare, voz.sabemos.app): exige um token secreto.
+// O token fica num ficheiro fora do repositorio. Pedidos da LAN (aparelho e PC) nao mudam.
+const PUBLIC_HOST = 'voz.sabemos.app';
+const TOKEN_FILE = require('path').join(require('os').homedir(), '.cloudflared', 'voz-token.txt');
+
+function tokenEsperado() {
+  try {
+    return require('fs').readFileSync(TOKEN_FILE, 'utf8').trim();
+  } catch (e) {
+    return '';
+  }
+}
+
+function autenticarPublico(req, res, url) {
+  const host = (req.headers.host || '').split(':')[0];
+  if (host !== PUBLIC_HOST) return true;   // LAN: sem token
+  const token = tokenEsperado();
+  if (!token) {
+    res.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('token de voz nao configurado');
+    return false;
+  }
+  const query = new URL(req.url, 'http://local').searchParams;
+  if (url.startsWith('/voz') && query.get('t') === token) {
+    res.writeHead(302, {
+      'Set-Cookie': `vozt=${token}; Path=/voz; HttpOnly; Secure; SameSite=Strict; Max-Age=2592000`,
+      Location: '/voz',
+    });
+    res.end();
+    return false;
+  }
+  const cookies = (req.headers.cookie || '').split(';').map((c) => c.trim());
+  if (cookies.includes(`vozt=${token}`)) return true;
+  res.writeHead(401, { 'Content-Type': 'text/plain; charset=utf-8' });
+  res.end('nao autorizado');
+  return false;
+}
+
 async function handleVoz(req, res, url) {
+  // Sem query string nas rotas: o token vem em ?t= (so na primeira visita).
+  if (!autenticarPublico(req, res, url)) return true;
+  url = url.split('?')[0];
   // Sinalizacao PC <-> aparelho
   if (req.method === 'GET' && url === '/voz/aparelho/sinal') {
-    sendJson(res, { estado: sinalAtual().estado });
+    sendJson(res, { estado: sinalAtual().estado, de: sinalAtual().de });
     return true;
   }
   if (req.method === 'POST' && url === '/voz/pc/ligar') {
-    if (sinalAtual().estado === 'livre') mudaSinal('pc_liga_aparelho');
+    // Nome da maquina que esta a ligar (o PC onde corre o servidor).
+    if (sinalAtual().estado === 'livre') mudaSinal('pc_liga_aparelho', require('os').hostname());
     sendJson(res, sinalAtual());
     return true;
   }
@@ -335,8 +377,11 @@ async function handleVoz(req, res, url) {
     return true;
   }
   if (req.method === 'GET' && url === '/voz') {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(PHONE_PAGE);
+    // Pagina do PC: public/voz.html (ecra igual ao do Cardputer ADV).
+    const fs = require('fs');
+    const path = require('path');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(fs.readFileSync(path.join(__dirname, 'public', 'voz.html')));
     return true;
   }
   return false;

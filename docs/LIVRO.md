@@ -12,7 +12,7 @@
 
 **2.ª edição.** Inclui os capítulos 19 a 24: Wi-Fi CSI, espelho de depuração, som e redes, galeria, Sub-GHz e catálogo de apps. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
 
-Este livro é um percurso prático pelo **M5Stack Cardputer ADV**, desde os primeiros conceitos de hardware e C++ até à exploração do Cardputer OS e das suas aplicações. Ao longo de 24 capítulos, vai escrever pequenos programas, conhecer o firmware real e aprender a testar as suas ideias.
+Este livro é um percurso prático pelo **M5Stack Cardputer ADV**, desde os primeiros conceitos de hardware e C++ até à exploração do Cardputer OS e das suas aplicações. Ao longo de 26 capítulos, vai escrever pequenos programas, conhecer o firmware real e aprender a testar as suas ideias.
 
 ### Para quem é
 
@@ -30,7 +30,7 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
-## Indice dos 24 capitulos
+## Indice dos 26 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -59,6 +59,7 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 | 23 | [Sub-GHz com o Cap CC1101](capitulos/23-sub-ghz-cc1101/README.md) | Analisador de espectro so de rececao, antenas 868/433/315 e os dois CAPs no emulador |
 | 24 | [Apps: catalogo online e instalador](capitulos/24-apps-catalogo/README.md) | Catalogo M5Burner em fluxo, imagens .bin, ota_1, modo instalador e o bootloader de recuperacao |
 | 25 | [Micro-kernel e gestao de memoria](capitulos/25-microkernel-memoria/README.md) | Porque falta RAM, o que a fase 1 do micro-kernel faz e ler @@PROC e @@MEM |
+| 26 | [Voz pelo Cardputer e pelo PC](capitulos/26-voz/README.md) | Chamada Wi-Fi, toque e janela CHAMADA DO PC, acesso pela web com token |
 
 ## Numeracao
 

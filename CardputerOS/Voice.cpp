@@ -6,6 +6,12 @@
 
 #ifdef ARDUINO
 #include <Preferences.h>
+#include <cctype>
+#include <cstring>
+#ifdef ARDUINO
+#include <SD.h>
+#include "SdBus.h"
+#endif
 #ifdef ARDUINO
 #include <HTTPClient.h>
 #include <WiFi.h>
@@ -22,7 +28,7 @@ namespace {
 constexpr size_t MAX_CONTACTS = 8;
 constexpr size_t NAME_CAPACITY = 12;
 constexpr size_t ID_CAPACITY = 8;
-constexpr char PREF_KEY[] = "voice_ct";  // formato: nome:id;nome:id;...
+constexpr char CONTACTS_PATH[] = "/voz-contactos.txt";  // formato: nome:id;nome:id;... (SD, nao NVS)
 
 struct Contact {
   char name[NAME_CAPACITY + 1];
@@ -31,6 +37,9 @@ struct Contact {
 
 enum class View : uint8_t { Contacts, Call, NewContact };
 enum class CallState : uint8_t { Idle, Calling, Ringing, InCall };
+// Nome da maquina que esta a ligar ao aparelho (campo "de" do sinal do PC).
+char vozChamador[24] = "PC";
+uint8_t vozPisca = 0;
 enum class Transport : uint8_t { LoRa, Wifi };
 
 Contact contacts[MAX_CONTACTS];
@@ -52,10 +61,14 @@ void loadContacts() {
   loaded = true;
   contactCount = 0;
 #ifdef ARDUINO
-  Preferences preferences;
-  if (!preferences.begin("cpos", true)) return;
-  String text = preferences.getString(PREF_KEY, "");
-  preferences.end();
+  String text;
+  if (SdBus::mount(true) && SD.exists(CONTACTS_PATH)) {
+    File file = SD.open(CONTACTS_PATH, FILE_READ);
+    if (file) {
+      text = file.readString();
+      file.close();
+    }
+  }
   size_t start = 0;
   while (start < text.length() && contactCount < MAX_CONTACTS) {
     int end = text.indexOf(';', start);
@@ -90,14 +103,43 @@ void saveContacts() {
     text += ':';
     text += contacts[i].id;
   }
-  Preferences preferences;
-  if (!preferences.begin("cpos", false)) return;
-  preferences.putString(PREF_KEY, text);
-  preferences.end();
+  if (!SdBus::mount(true)) return;
+  if (SD.exists(CONTACTS_PATH)) SD.remove(CONTACTS_PATH);
+  File file = SD.open(CONTACTS_PATH, FILE_WRITE);
+  if (file) {
+    file.print(text);
+    file.close();
+  }
 #endif
 }
 
 // ---------- Icones (desenhados com primitivas, sem ficheiros) ----------
+// Guarda o PC que ligou como contacto, para o poder chamar de volta.
+void addCallerContact() {
+  loadContacts();
+  if (!vozChamador[0] || std::strcmp(vozChamador, "PC") == 0) return;
+  for (size_t i = 0; i < contactCount; ++i) {
+    bool igual = true;
+    for (size_t k = 0;; ++k) {
+      const int a = std::tolower(static_cast<unsigned char>(contacts[i].name[k]));
+      const int b = std::tolower(static_cast<unsigned char>(vozChamador[k]));
+      if (a != b) { igual = false; break; }
+      if (!a) break;
+    }
+    if (igual) return;  // ja existe
+  }
+  if (contactCount >= MAX_CONTACTS) return;
+  Contact& c = contacts[contactCount];
+  std::snprintf(c.name, sizeof(c.name), "%s", vozChamador);
+  char tres[4] = {0, 0, 0, 0};
+  for (int k = 0; k < 3 && vozChamador[k]; ++k) {
+    tres[k] = static_cast<char>(std::toupper(static_cast<unsigned char>(vozChamador[k])));
+  }
+  std::snprintf(c.id, sizeof(c.id), "%s-%02u", tres, static_cast<unsigned>(contactCount + 1));
+  ++contactCount;
+  saveContacts();
+}
+
 void drawPhoneIcon(int x, int y, uint16_t color) {
   auto& d = M5Cardputer.Display;
   // Auscultador: duas bolas e uma curva.
@@ -115,7 +157,7 @@ void drawPersonIcon(int x, int y, uint16_t color) {
 }
 
 void drawContacts() {
-  Ui::frame("VOZ | CONTACTOS", "1/2 escolher  ENTER ligar  N novo  X apagar");
+  Ui::frame("VOZ | CONTACTOS", "setas escolher  ENTER ligar  N novo  X apagar");
   auto& d = M5Cardputer.Display;
   char line[48];
   for (size_t i = 0; i < contactCount; ++i) {
@@ -175,6 +217,7 @@ bool vozAudioReady = false;
 bool vozAudioStart() {
   if (vozAudioReady) return true;
   if (!M5Cardputer.Mic.begin() || !M5Cardputer.Speaker.begin()) return false;
+  M5Cardputer.Speaker.setVolume(255);  // volume maximo para o toque e o audio da chamada
   vozAudioReady = true;
   return true;
 }
@@ -212,6 +255,7 @@ void vozCycle() {
 }
 
 uint32_t vozLastPoll = 0;
+uint32_t vozLastRing = 0;
 
 // Estado da chamada no PC: "livre", "pc_liga_aparelho", "aparelho_liga_pc", "ativa" ou "" (sem rede).
 String vozSinal() {
@@ -222,6 +266,14 @@ String vozSinal() {
   String corpo;
   if (http.GET() == HTTP_CODE_OK) corpo = http.getString();
   http.end();
+  const int de = corpo.indexOf("\"de\":\"");
+  if (de >= 0) {
+    const int fim = corpo.indexOf('"', de + 6);
+    if (fim > de + 6) {
+      const String nome = corpo.substring(de + 6, min(fim, de + 6 + 23));
+      std::snprintf(vozChamador, sizeof(vozChamador), "%s", nome.c_str());
+    }
+  }
   if (corpo.indexOf("pc_liga_aparelho") >= 0) return "pc_liga_aparelho";
   if (corpo.indexOf("aparelho_liga_pc") >= 0) return "aparelho_liga_pc";
   if (corpo.indexOf("ativa") >= 0) return "ativa";
@@ -268,6 +320,47 @@ void answerCall() {
   call = CallState::InCall;
 }
 
+// Janela modal sobre o ecra de chamada quando o PC esta a ligar ao aparelho.
+void drawRingWindow() {
+  auto& d = M5Cardputer.Display;
+  const uint16_t janela = 0x1947, cabeca = 0x3C1E, texto = 0xFFFF, sub = 0xCE79;
+  const uint16_t verde = 0x07E0, vermelho = 0xF800;
+  // Sombra e janela arredondada, centrada no ecra.
+  d.fillRoundRect(26, 22, 192, 96, 8, 0x0000);
+  d.fillRoundRect(24, 20, 192, 96, 8, janela);
+  d.drawRoundRect(24, 20, 192, 96, 8, cabeca);
+  // Barra de titulo com pontos a piscar (mudam a cada toque).
+  d.fillRoundRect(24, 20, 192, 18, 8, cabeca);
+  d.fillRect(24, 28, 192, 10, cabeca);
+  d.setTextColor(texto, cabeca);
+  d.setTextSize(1);
+  d.setCursor(32, 25);
+  d.print("CHAMADA DO PC");
+  for (int i = 0; i < 3; ++i) {
+    d.fillCircle(192 + i * 8, 29, 2, ((vozPisca + i) % 3 == 0) ? verde : sub);
+  }
+  // Nome da maquina em grande (ate 15 caracteres cabem na janela).
+  char nome[16];
+  std::snprintf(nome, sizeof(nome), "%s", vozChamador);
+  d.setTextSize(2);
+  d.setTextColor(texto, janela);
+  d.setCursor(32, 46);
+  d.print(nome);
+  d.setTextSize(1);
+  d.setTextColor(sub, janela);
+  d.setCursor(32, 72);
+  d.print("a ligar-te agora...");
+  // Botoes: Enter atende (verde), Backspace recusa (vermelho).
+  d.fillRoundRect(32, 90, 84, 18, 6, verde);
+  d.setTextColor(0x0000, verde);
+  d.setCursor(40, 95);
+  d.print("ENTER atender");
+  d.fillRoundRect(124, 90, 84, 18, 6, vermelho);
+  d.setTextColor(texto, vermelho);
+  d.setCursor(132, 95);
+  d.print("BACK recusar");
+}
+
 void drawCall() {
   const bool active = call != CallState::Idle;
   const char* state = call == CallState::Calling ? "A chamar..."
@@ -289,6 +382,7 @@ void drawCall() {
   d.printf("Transporte: %s", transportName());
   d.setCursor(56, 98);
   d.print(active ? "vermelho: desligar" : "verde: ligar");
+  if (call == CallState::Ringing) drawRingWindow();
 }
 
 void draw() {
@@ -302,6 +396,23 @@ void draw() {
 
 void open() {
   view = View::Contacts;
+#ifdef ARDUINO
+  // Para receber chamadas do PC, a app Voz precisa do Wi-Fi ligado (mesmo com LoRa).
+  if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
+#endif
+  draw();
+}
+
+void handleDirection(Direction direction) {
+  if (view != View::Contacts) return;
+  loadContacts();
+  if (direction == Direction::Up && selected > 0) {
+    --selected;
+  } else if (direction == Direction::Down && selected + 1 < contactCount) {
+    ++selected;
+  } else {
+    return;
+  }
   draw();
 }
 
@@ -382,6 +493,14 @@ void processKeys(const Keyboard_Class::KeysState& keys) {
 void update() {
 #ifdef ARDUINO
   if (WiFi.status() != WL_CONNECTED) return;
+  // Chamada do PC a tocar: toque de 400 ms a cada 2 s, ate atender ou recusar.
+  if (call == CallState::Ringing && vozAudioStart() && millis() - vozLastRing >= 2000) {
+    vozLastRing = millis();
+    M5Cardputer.Speaker.setVolume(255);
+    M5Cardputer.Speaker.tone(1000, 450);  // tom mais alto e um pouco mais longo
+    ++vozPisca;
+    if (view == View::Call) draw();
+  }
   if (call == CallState::InCall) {
     if (!vozAudioStart()) {
       endCall();
@@ -395,14 +514,15 @@ void update() {
   vozLastPoll = millis();
   const String sinal = vozSinal();
   if (sinal.isEmpty()) return;
-  if (call == CallState::Idle) {
-    if (sinal == "pc_liga_aparelho") {
-      call = CallState::Ringing;
-      view = View::Call;
-      draw();
-    }
+  // PC a ligar ao aparelho: toca mesmo que o aparelho estivesse a «chamar» (estado preso).
+  if (sinal == "pc_liga_aparelho" && (call == CallState::Idle || call == CallState::Calling)) {
+    call = CallState::Ringing;
+    view = View::Call;
+    addCallerContact();
+    draw();
     return;
   }
+  if (call == CallState::Idle) return;
   bool mudou = false;
   if (sinal == "livre") {
     call = CallState::Idle;  // PC desligou, recusou ou o toque expirou

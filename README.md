@@ -267,6 +267,8 @@ O limite e de **30 000 caracteres por capitulo**, incluindo Markdown e exemplos 
 | [22](docs/capitulos/22-galeria-ecras/README.md) | Galeria de ecras | Capturas numeradas de todas as apps |
 | [23](docs/capitulos/23-sub-ghz-cc1101/README.md) | Sub-GHz com o Cap CC1101 | Espectro, cascata e sintonia; antenas 868/433/315; CAP no emulador |
 | [24](docs/capitulos/24-apps-catalogo/README.md) | Apps: catalogo online e instalador | Catalogo M5Burner, instalar .bin em ota_1 e voltar com RST |
+| [25](docs/capitulos/25-microkernel-memoria/README.md) | Micro-kernel e gestao de memoria | Porque falta RAM e como a fase 1 do micro-kernel a mede |
+| [26](docs/capitulos/26-voz/README.md) | Voz pelo Cardputer e pelo PC | Chamada Wi-Fi, toque, janela CHAMADA DO PC e acesso pela web com token |
 
 Comece no [capitulo 1](docs/capitulos/01-conhecer-cardputer/README.md) e use os links Anterior/Seguinte. O [guia do livro](docs/LIVRO.md) explica a organizacao. Os exemplos didaticos nao alteram automaticamente o firmware; gravar um exemplo substitui o programa instalado.
 

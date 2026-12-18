@@ -365,6 +365,8 @@ void handleDirection(Direction direction) {
   } else if (screen == Screen::BleScanner) {
     BleScanner::handleDirection(direction);
 #endif
+  } else if (screen == Screen::Voice) {
+    Voice::handleDirection(direction);
   } else if (screen == Screen::Search) {
     Pesquisa::handleDirection(direction);
   } else if (screen == Screen::Sabemos) {
