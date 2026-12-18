@@ -16,6 +16,8 @@ namespace {
 // Depois de sair de uma app de Wi-Fi, espera-se um pouco: voltar logo a
 // abrir a Sabemos nao paga outra ligacao.
 constexpr uint32_t IDLE_RELEASE_MS = 3000;
+constexpr uint32_t SABEMOS_HOLD_MS = 120000;
+bool sabemosHold = false;  // verdadeiro depois de a Sabemos ter estado aberta
 uint32_t lastWifiUse = 0;
 
 #ifdef ARDUINO
@@ -96,6 +98,7 @@ uint32_t releaseReserveForWifi() {
 }
 
 uint32_t releaseWifi() {
+  sabemosHold = false;
   if (!wifiOn()) return 0;
 #ifdef ARDUINO
   const uint32_t before = ESP.getFreeHeap();
@@ -114,11 +117,16 @@ uint32_t releaseWifi() {
 }
 
 void update(Screen screen, uint32_t nowMs, bool appBusy) {
+  if (screen == Screen::Sabemos) sabemosHold = true;
+  else if (needsWifi(screen)) sabemosHold = false;
   if (needsWifi(screen) || appBusy || MeshtasticApp::wifiOwnedByMesh()) {
     lastWifiUse = nowMs;
     return;
   }
-  if (shouldRelease(wifiOn(), false, false, nowMs - lastWifiUse)) releaseWifi();
+  // Ao sair da Sabemos o Wi-Fi fica ligado mais tempo (SABEMOS_HOLD_MS), para que
+  // a proxima abertura nao falhe o DNS logo apos reassociar.
+  const uint32_t limit = sabemosHold ? SABEMOS_HOLD_MS : IDLE_RELEASE_MS;
+  if (wifiOn() && nowMs - lastWifiUse >= limit) releaseWifi();
 }
 
 uint32_t releaseAll() { return releaseWifi(); }

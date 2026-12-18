@@ -190,7 +190,7 @@ size_t collectHits(const char* feedName, const Sabemos::SabemosItem* items,
 }
 
 size_t renderPage(const char* query, const Hit* hits, size_t hitCount, const char* status,
-                  char* out, size_t capacity, bool refresh) {
+                  char* out, size_t capacity, bool refresh, bool news) {
   if (!out || capacity == 0) return 0;
   Writer w{out, capacity, 0};
   const bool home = !query || !query[0];
@@ -228,6 +228,9 @@ size_t renderPage(const char* query, const Hit* hits, size_t hitCount, const cha
         ".feed::before{content:'\\25CF  ';color:#70757a}"
         "h3{font-size:20px;font-weight:400;margin:0 0 4px;color:#1a0dab;line-height:1.3}"
         ".hit p{font-size:14px;color:#4d5156;margin:0;line-height:1.5}"
+        ".tabs{display:flex;gap:22px;justify-content:center;margin:12px 0 0;font-size:14px}"
+        ".tabs a{color:#70757a;text-decoration:none;padding:4px 2px 8px}"
+        ".tabs a.on{color:#1a73e8;border-bottom:3px solid #1a73e8}"
         "</style></head><body class=\"");
   w.raw(home ? "home\">" : "results\">");
   if (home) {
@@ -244,7 +247,12 @@ size_t renderPage(const char* query, const Hit* hits, size_t hitCount, const cha
   w.raw("<form action=\"/\" method=\"get\"><div class=\"box\"><input name=\"q\" value=\"");
   w.escaped(query ? query : "");
   w.raw("\" autofocus placeholder=\"Pesquisar noticias\" autocomplete=\"off\"></div>"
-        "<button class=\"btn\">Pesquisar</button></form></div>");
+        "<button class=\"btn\">Pesquisar</button></form>");
+  w.raw("<nav class=\"tabs\"><a class=\"");
+  w.raw(news ? "" : "on");
+  w.raw("\" href=\"/\">Pesquisa</a><a class=\"");
+  w.raw(news ? "on" : "");
+  w.raw("\" href=\"/?n=1\">Noticias</a></nav></div>");
   if (home) {
     w.raw("<p class=\"status\" style=\"text-align:center;margin-top:18px\">"
           "Pesquisa nas fontes RSS guardadas no microSD</p>");
@@ -307,6 +315,9 @@ char searchQuery[QUERY_CAPACITY] = {};   // pesquisa em curso
 char resultsQuery[QUERY_CAPACITY] = {};  // pesquisa cujos resultados estao em hits
 bool resultsReady = false;
 bool searchFromDevice = false;
+bool newsSearch = false;   // pesquisa sem palavras: todos os itens das fontes (Noticias)
+bool newsResults = false;  // os resultados em hits sao de Noticias
+bool deviceNews = false;   // ecra: separador Noticias ativo
 bool searchOk = false;  // pelo menos uma fonte respondeu (so estes entram no cache)
 
 // Cache de resultados em RAM: repetir uma pesquisa recente responde na hora,
@@ -549,7 +560,7 @@ bool searchFeedStream(const char* url, const char* feedName, const char* text, s
 void searchFeeds(const char* text) {
   size_t count = 0;
   searchOk = false;
-  if (!text || !text[0]) {
+  if (!text || (!text[0] && !newsSearch)) {
     setStatus("Escreva o que pesquisar.");
   } else if (!networkUp()) {
     setStatus("Sem Wi-Fi. Use TAB > Configurar Wi-Fi.");
@@ -628,8 +639,8 @@ void searchTask(void*) {
 }
 
 // Arranca a pesquisa em segundo plano. false = nao arrancou (motivo em statusText).
-bool startSearch(const char* text, bool fromDevice) {
-  if (!text || !text[0]) {
+bool startSearch(const char* text, bool fromDevice, bool news = false) {
+  if (!news && (!text || !text[0])) {
     setStatus("Escreva o que pesquisar.");
     return false;
   }
@@ -646,7 +657,9 @@ bool startSearch(const char* text, bool fromDevice) {
     setStatus("Nao ha fontes guardadas no microSD.");
     return false;
   }
-  std::snprintf(searchQuery, sizeof(searchQuery), "%s", text);
+  std::snprintf(searchQuery, sizeof(searchQuery), "%s", news ? "" : text);
+  newsSearch = news;
+  newsResults = news;
   searchFromDevice = fromDevice;
   searchFeedsDone.store(0);
   std::snprintf(progressText, sizeof(progressText), "A pesquisar fonte 1 de %u...",
@@ -684,11 +697,25 @@ void handleRoot() {
     const String value = webServer->arg("q");
     std::snprintf(typed, sizeof(typed), "%s", value.c_str());
   }
+  const bool news = webServer->hasArg("n");
   if (searchState.load() == SEARCH_DONE) consumeSearch();
   char status[120] = {};
   size_t shown = 0;
   bool refresh = false;
-  if (typed[0]) {
+  if (news) {
+    if (searchState.load() == SEARCH_RUNNING) {
+      std::snprintf(status, sizeof(status), "%s", progressText);
+      refresh = true;
+    } else if (resultsReady && newsResults) {
+      shown = hitCount;
+      std::snprintf(status, sizeof(status), "%s", statusText);
+    } else if (startSearch("", false, true)) {
+      std::snprintf(status, sizeof(status), "%s", progressText);
+      refresh = true;
+    } else {
+      std::snprintf(status, sizeof(status), "%s", statusText);
+    }
+  } else if (typed[0]) {
     if (searchState.load() == SEARCH_RUNNING) {
       if (std::strcmp(typed, searchQuery) == 0) {
         std::snprintf(status, sizeof(status), "%s", progressText);
@@ -714,7 +741,7 @@ void handleRoot() {
     webServer->send(503, "text/plain; charset=utf-8", "Sem memoria para a pagina.");
     return;
   }
-  renderPage(typed, hits, shown, status, page, PAGE_CAPACITY, refresh);
+  renderPage(typed, hits, shown, status, page, PAGE_CAPACITY, refresh, news);
   webServer->send(200, "text/html; charset=utf-8", page);
   free(page);
 }
@@ -768,11 +795,15 @@ void drawInput() {
   auto& display = M5Cardputer.Display;
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   display.setCursor(3, 22);
-  display.print("Pesquisar nas fontes:");
-  const size_t first = queryLength > 33 ? queryLength - 33 : 0;
+  display.print(deviceNews ? "Pesquisa   [Noticias]" : "[Pesquisa]   Noticias");
   display.setCursor(3, 34);
-  for (size_t i = first; i < queryLength; ++i) display.print(query[i]);
-  display.print("_");
+  if (deviceNews) {
+    display.print("Ultimas noticias de todas as fontes");
+  } else {
+    const size_t first = queryLength > 33 ? queryLength - 33 : 0;
+    for (size_t i = first; i < queryLength; ++i) display.print(query[i]);
+    display.print("_");
+  }
   display.setTextColor(UI_SUBTEXT, UI_BACKGROUND);
   char status[40];
   const char* text = searchState.load() == SEARCH_RUNNING ? progressText : statusText;
@@ -888,6 +919,11 @@ void runFromInput() {
   // Arranca em segundo plano: o ecra continua a responder; consumeSearch() mostra
   // os resultados quando a tarefa acabar.
   if (searchState.load() != SEARCH_IDLE) return;
+  if (deviceNews) {
+    startSearch("", true, true);
+    draw();
+    return;
+  }
   if (loadFromCache(query)) {
     selected = 0;
     view = hitCount ? View::Results : View::Input;
@@ -967,6 +1003,10 @@ void processPesquisaKeys(const Keyboard_Class::KeysState& keys) {
   if (view == View::Input) {
     for (char character : keys.word) {
       if (character < 0x20 || character > 0x7E) continue;
+      if (queryLength == 0 && (character == ',' || character == '/')) {
+        deviceNews = !deviceNews;  // caixa vazia: , ou / trocam Pesquisa / Noticias
+        continue;
+      }
       if (queryLength + 1 < QUERY_CAPACITY) {
         query[queryLength++] = character;
         query[queryLength] = '\0';

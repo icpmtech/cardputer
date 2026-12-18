@@ -32,8 +32,9 @@ size_t collectHits(const char* feedName, const Sabemos::SabemosItem* items,
 // Pagina HTML do servidor: caixa de pesquisa e resultados. Devolve os bytes
 // escritos em out (terminado em '\0'; trunca se nao couber).
 // refresh = pagina a voltar a pedir-se sozinha (pesquisa ainda a decorrer).
+// news = separador "Noticias" (todas as fontes, sem palavras).
 size_t renderPage(const char* query, const Hit* hits, size_t hitCount, const char* status,
-                  char* out, size_t capacity, bool refresh = false);
+                  char* out, size_t capacity, bool refresh = false, bool news = false);
 
 // Ecra da app (ARDUINO).
 void openPesquisa();

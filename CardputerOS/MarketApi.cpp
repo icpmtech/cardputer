@@ -1,5 +1,6 @@
 #include "MarketApi.h"
 #include "MemoryManager.h"
+#include "DebugLog.h"
 #include "MarketParser.h"
 #include <cctype>
 #include <cstdint>
@@ -16,7 +17,9 @@
 namespace CardputerOS {
 namespace MarketApi {
 namespace {
-constexpr size_t MAX_BODY_BYTES = 24576;
+// Cotacao: a serie de 1 mes em JSON ocupa pouco; 24 KB falhavam no heap
+// fragmentado (bloco livre de 24564 B), por isso o buffer e de 16 KB.
+constexpr size_t MAX_BODY_BYTES = 16384;
 constexpr uint32_t HTTP_TIMEOUT_MS = 8000;
 constexpr const char* USER_AGENT = "Mozilla/5.0 (CardputerOS Mercado)";
 
@@ -31,6 +34,14 @@ struct BodyBuffer {
     MemoryManager::releaseReserveForWifi();
     data = static_cast<char*>(std::malloc(bytes));
     size = data ? bytes : 0;
+#ifdef ARDUINO
+    if (!data) {
+      CPOS_LOGW("mercado", "buffer de %u B falhou: maior bloco %u B, heap livre %u B",
+                static_cast<unsigned>(bytes),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
+                static_cast<unsigned>(ESP.getFreeHeap()));
+    }
+#endif
   }
   ~BodyBuffer() {
     std::free(data);

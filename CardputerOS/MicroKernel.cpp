@@ -54,6 +54,7 @@ struct Account {
   size_t peak = 0;
   size_t budget = 0;
   uint32_t blocks = 0;
+  uint64_t cpuUs = 0;
 };
 
 Account accounts[COUNT];
@@ -68,7 +69,7 @@ portMUX_TYPE accountMux = portMUX_INITIALIZER_UNLOCKED;
 #define MK_UNLOCK() ((void)0)
 #endif
 
-const char* const NAMES[COUNT] = {"os", "sabemos", "tempo", "mercado", "mesh", "debug"};
+const char* const NAMES[COUNT] = {"os", "sabemos", "tempo", "mercado", "mesh", "debug", "net"};
 
 Account& accountOf(Proc process) {
   return accounts[static_cast<size_t>(process)];
@@ -132,6 +133,13 @@ void setActive(Proc process) {
 
 Proc active() { return static_cast<Proc>(activeProcess); }
 
+void addCpuMicros(Proc process, uint32_t micros) {
+  if (static_cast<size_t>(process) >= COUNT) return;
+  MK_LOCK();
+  accounts[static_cast<size_t>(process)].cpuUs += micros;
+  MK_UNLOCK();
+}
+
 void* alloc(Proc process, size_t size) { return allocFor(process, size, true); }
 
 void release(void* pointer) {
@@ -159,7 +167,7 @@ Usage usage(Proc process) {
   MK_LOCK();
   const Account account = accountOf(process);
   MK_UNLOCK();
-  return Usage{account.bytes, account.peak, account.budget, account.blocks};
+  return Usage{account.bytes, account.peak, account.budget, account.blocks, account.cpuUs};
 }
 
 #ifdef CARDPUTER_MK_INTERCEPT

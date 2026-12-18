@@ -5,6 +5,7 @@
 #include "Sensors.h"
 #include "MemoryManager.h"
 #include "Processes.h"
+#include "Voice.h"
 #include "MicroKernel.h"
 #include "SensorApps.h"
 #include "KeyboardTest.h"
@@ -152,6 +153,8 @@ void handleEnter() {
       Pesquisa::openPesquisa();
     } else if (screen == Screen::Processes) {
       Processes::open();
+    } else if (screen == Screen::Voice) {
+      Voice::open();
     } else if (screen == Screen::Sabemos) {
       Sabemos::openSabemos();
 #ifndef CARDPUTER_OS_NO_MESH
@@ -289,6 +292,8 @@ void handleBack() {
     showMenu();
   } else if (screen == Screen::Search) {
     if (!Pesquisa::handleBack()) showMenu();
+  } else if (screen == Screen::Voice) {
+    if (!Voice::handleBack()) showMenu();
   } else if (screen == Screen::Processes) {
     showMenu();
   } else if (screen == Screen::Sabemos) {
@@ -453,6 +458,8 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
 
   if (screen == Screen::Search) {
     Pesquisa::processPesquisaKeys(filtered);
+  } else if (screen == Screen::Voice && !filtered.del) {
+    Voice::processKeys(filtered);
   } else if (screen == Screen::Processes && !filtered.del && !filtered.enter) {
     Processes::processKeys(filtered);
   } else if (screen == Screen::Sabemos) {
@@ -585,6 +592,11 @@ void setup() {
 
 void loop() {
   using namespace CardputerOS;
+  // Tempo deste ciclo vai para o processo ativo (ver a app Processos).
+  struct CpuScope {
+    uint32_t start = micros();
+    ~CpuScope() { MicroKernel::addCpuMicros(MicroKernel::active(), micros() - start); }
+  } cpuScope;
   CPOS_STAGE(10);
 #ifdef CARDPUTER_DEBUG_MIRROR
   ++cpos_loops;
@@ -623,6 +635,7 @@ void loop() {
   if (currentScreen() == Screen::Market) Market::update();
 #endif
   if (currentScreen() == Screen::Search) Pesquisa::update();
+  if (currentScreen() == Screen::Processes) Processes::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz || currentScreen() == Screen::Rf) SubGhz::update();
 #endif

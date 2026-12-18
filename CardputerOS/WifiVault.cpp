@@ -5,9 +5,6 @@
 #include <cstdlib>
 #include <cstring>
 #include <mbedtls/gcm.h>
-#ifdef ARDUINO
-#include <Preferences.h>
-#endif
 #ifdef ESP_PLATFORM
 #include <esp_random.h>
 #else
@@ -24,7 +21,7 @@ constexpr size_t TAG_SIZE = 16;
 constexpr size_t HEADER_SIZE = sizeof(MAGIC) + 1 + IV_SIZE + TAG_SIZE + 2;
 constexpr size_t PLAIN_CAPACITY = 1 + MAX_NETWORKS * (2 + SSID_CAPACITY + PASSWORD_CAPACITY);
 constexpr size_t FILE_CAPACITY = HEADER_SIZE + PLAIN_CAPACITY;
-constexpr const char* KEY_NAME = "wifi_key";
+constexpr const char* KEY_PATH = "/wifi-chave.bin";
 
 void fillRandom(uint8_t* out, size_t length) {
 #ifdef ESP_PLATFORM
@@ -51,37 +48,26 @@ bool hostKeyPresent = false;
 // depois de um reinicio (BLOB_INDEX sem o BLOB_DATA), e a chave era recriada.
 bool deviceKey(uint8_t key[32], bool create) {
 #ifdef ARDUINO
-  static const char kHexDigits[] = "0123456789abcdef";
-  Preferences preferences;
-  if (!preferences.begin("cpos", false)) return false;
+  // A chave fica no cartao (/wifi-chave.bin, 32 bytes binarios), e nao na NVS:
+  // a NVS deste firmware nao devolvia a chave gravada (ver docs/microkernel).
+  if (!SdBus::mount()) return false;
   bool ok = false;
-  if (preferences.isKey(KEY_NAME)) {
-    String text = preferences.getString(KEY_NAME, "");
-    if (text.length() == 64) {
-      ok = true;
-      for (int i = 0; i < 32 && ok; ++i) {
-        const char hi = text.charAt(2 * i);
-        const char lo = text.charAt(2 * i + 1);
-        if (!std::isxdigit(static_cast<unsigned char>(hi)) || !std::isxdigit(static_cast<unsigned char>(lo))) {
-          ok = false;
-          break;
-        }
-        key[i] = static_cast<uint8_t>(std::strtol(text.substring(2 * i, 2 * i + 2).c_str(), nullptr, 16));
-      }
-    }
+  if (SD.exists(KEY_PATH)) {
+    File file = SD.open(KEY_PATH, FILE_READ);
+    if (file && file.size() == 32 && file.read(key, 32) == 32) ok = true;
+    file.close();
   }
   if (!ok && create) {
     fillRandom(key, 32);
-    char text[65];
-    for (int i = 0; i < 32; ++i) {
-      text[2 * i] = kHexDigits[key[i] >> 4];
-      text[2 * i + 1] = kHexDigits[key[i] & 15];
+    if (SD.exists(KEY_PATH)) SD.remove(KEY_PATH);
+    File file = SD.open(KEY_PATH, FILE_WRITE);
+    if (file) {
+      ok = file.write(key, 32) == 32;
+      file.close();
     }
-    text[64] = '\0';
-    ok = preferences.putString(KEY_NAME, text) == 64;
-    if (ok) CPOS_LOGI("wifi", "nova chave do cofre criada na NVS");
+    if (ok) CPOS_LOGI("wifi", "nova chave do cofre criada no cartao");
   }
-  preferences.end();
+  CPOS_LOGI("wifi", "cofre: chave no cartao presente=%d ok=%d", SD.exists(KEY_PATH) ? 1 : 0, ok ? 1 : 0);
   return ok;
 #else
   if (!hostKeyPresent && create) {
@@ -96,11 +82,7 @@ bool deviceKey(uint8_t key[32], bool create) {
 
 void eraseDeviceKey() {
 #ifdef ARDUINO
-  Preferences preferences;
-  if (preferences.begin("cpos", false)) {
-    preferences.remove(KEY_NAME);
-    preferences.end();
-  }
+  if (SdBus::mount() && SD.exists(KEY_PATH)) SD.remove(KEY_PATH);
 #else
   wipe(hostKey, sizeof(hostKey));
   hostKeyPresent = false;

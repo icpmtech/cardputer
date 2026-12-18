@@ -19,6 +19,8 @@ NearbyScan nearbyScanState();
 bool getNearbyWifi(size_t index, NearbyWifi& network);
 const char* nearbyScanError();
 void openSabemos();
+// Liberta imagens e estado guardados (usado pela app Processos).
+void releaseMemory();
 #ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
 void openWifiSettings();
 void openWifiSettingsFromSearch();

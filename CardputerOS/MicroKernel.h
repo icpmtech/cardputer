@@ -24,6 +24,7 @@ enum class Proc : uint8_t {
   Market,
   Mesh,
   Debug,
+  Net,
   Count
 };
 
@@ -32,6 +33,7 @@ struct Usage {
   size_t peak;     // pico desde o arranque
   size_t budget;   // limite (0 = sem limite)
   uint32_t blocks; // blocos vivos
+  uint64_t cpuUs;  // tempo de CPU acumulado (us), atribuido pelo ciclo principal
 };
 
 const char* name(Proc process);
@@ -49,6 +51,9 @@ Usage usage(Proc process);
 // Processo ativo: os blocos alocados pelo firmware (com interceção) ficam nele.
 void setActive(Proc process);
 Proc active();
+
+// Tempo de CPU: o ciclo principal (loop) soma aqui o tempo gasto com o processo ativo.
+void addCpuMicros(Proc process, uint32_t micros);
 
 #ifdef CARDPUTER_MK_INTERCEPT
 // Usados pelos __wrap_malloc/free/realloc/calloc (ver MicroKernel.cpp).

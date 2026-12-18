@@ -365,10 +365,26 @@ void deleteFeed() {
 }
 
 // Sair do Sabemos em modo instalador reinicia com Meshtastic (como o Tempo).
+// Processos: liberta as imagens e o estado da Sabemos sem sair da app do menu.
+void releaseMemory() {
+#ifdef ARDUINO
+  freeSabemosImage();
+#endif
+  if (sabemosPhase != SabemosPhase::Fetching) sabemosPhase = SabemosPhase::Idle;
+}
+
 void leaveSabemosToMenu() {
 #ifdef ARDUINO
   freeSabemosImage();
 #endif
+  {
+    const MicroKernel::Usage u = MicroKernel::usage(MicroKernel::Proc::Sabemos);
+    CPOS_LOGI("sabemos", "ao fechar: orcamento usado=%u pico=%u blocos=%u", static_cast<unsigned>(u.bytes),
+              static_cast<unsigned>(u.peak), static_cast<unsigned>(u.blocks));
+  }
+  // Fase 4: ao fechar, a app volta a Idle (exceto se um pedido estiver a decorrer),
+  // para que a proxima abertura volte a descarregar o feed.
+  if (sabemosPhase != SabemosPhase::Fetching) sabemosPhase = SabemosPhase::Idle;
 #ifdef CPOS_SABEMOS_NEEDS_RESTART
   confirmRestart = false;
   AppStore::leaveInstallerMode();
@@ -848,6 +864,13 @@ char* readSabemosBody(HTTPClient& http, char* error, size_t errorSize) {
                                        : SABEMOS_FEED_LIMIT + 1;
   char* body = static_cast<char*>(MicroKernel::alloc(MicroKernel::Proc::Sabemos, capacity));
   if (!body) {
+    const MicroKernel::Usage u = MicroKernel::usage(MicroKernel::Proc::Sabemos);
+    CPOS_LOGW("sabemos", "orcamento: usado=%u pico=%u limite=%u blocos=%u", static_cast<unsigned>(u.bytes),
+              static_cast<unsigned>(u.peak), static_cast<unsigned>(u.budget), static_cast<unsigned>(u.blocks));
+#ifdef ARDUINO
+    CPOS_LOGW("sabemos", "heap livre=%u maior bloco=%u (pedido=%u)", static_cast<unsigned>(ESP.getFreeHeap()),
+              static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)), static_cast<unsigned>(capacity));
+#endif
     std::snprintf(error, errorSize, "Sem memoria para o feed (%u B).",
                   static_cast<unsigned>(capacity));
     return nullptr;
