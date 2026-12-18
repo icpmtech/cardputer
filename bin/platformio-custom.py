@@ -286,7 +286,7 @@ def manifest_write(files, env):
 
 Import("projenv")
 
-if sys.platform == "win32" and env.get("PIOENV") == "cardputer-adv-debug":
+if sys.platform == "win32" and env.get("PIOENV") in ("cardputer-adv-debug", "cardputer-adv-voz"):
     # Keep the ESP-IDF include list below Windows' compiler command-line limit.
     projenv["_short_cpp_include_flags"] = _short_cpp_include_flags
     projenv["_CPPINCFLAGS"] = (

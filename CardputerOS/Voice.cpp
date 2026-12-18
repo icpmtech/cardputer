@@ -1,10 +1,15 @@
 #include "Voice.h"
 
 #include "Navigation.h"
+#include "Sabemos.h"
 #include "Ui.h"
 
 #ifdef ARDUINO
 #include <Preferences.h>
+#ifdef ARDUINO
+#include <HTTPClient.h>
+#include <WiFi.h>
+#endif
 #endif
 
 #include <cstdio>
@@ -25,7 +30,7 @@ struct Contact {
 };
 
 enum class View : uint8_t { Contacts, Call, NewContact };
-enum class CallState : uint8_t { Idle, Calling, InCall };
+enum class CallState : uint8_t { Idle, Calling, Ringing, InCall };
 enum class Transport : uint8_t { LoRa, Wifi };
 
 Contact contacts[MAX_CONTACTS];
@@ -110,7 +115,7 @@ void drawPersonIcon(int x, int y, uint16_t color) {
 }
 
 void drawContacts() {
-  Ui::frame("VOZ | CONTACTOS", ";. escolher  ENTER ligar  N novo  X apagar");
+  Ui::frame("VOZ | CONTACTOS", "1/2 escolher  ENTER ligar  N novo  X apagar");
   auto& d = M5Cardputer.Display;
   char line[48];
   for (size_t i = 0; i < contactCount; ++i) {
@@ -158,13 +163,120 @@ void drawCallButton(int x, int y, bool hangup) {
   }
 }
 
+#ifdef ARDUINO
+// Servidor de voz no PC (rede local). Se o IP do PC mudar, ajustar aqui.
+constexpr char VOZ_SERVIDOR[] = "http://192.168.1.107:4181";
+constexpr uint32_t VOZ_RATE = 8000;
+constexpr size_t VOZ_SAMPLES = 512;  // 64 ms por bloco
+int16_t vozMic[VOZ_SAMPLES];
+uint8_t vozRx[2048];
+bool vozAudioReady = false;
+
+bool vozAudioStart() {
+  if (vozAudioReady) return true;
+  if (!M5Cardputer.Mic.begin() || !M5Cardputer.Speaker.begin()) return false;
+  vozAudioReady = true;
+  return true;
+}
+
+// Um ciclo de chamada: envia um bloco do microfone e toca o que o telemovel mandou.
+void vozCycle() {
+  if (M5Cardputer.Mic.record(vozMic, VOZ_SAMPLES, VOZ_RATE)) {
+    HTTPClient http;
+    http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/enviar");
+    http.setTimeout(1500);
+    http.addHeader("Content-Type", "application/octet-stream");
+    http.POST(reinterpret_cast<uint8_t*>(vozMic), VOZ_SAMPLES * sizeof(int16_t));
+    http.end();
+  }
+  HTTPClient http;
+  http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/receber");
+  http.setTimeout(1500);
+  if (http.GET() == HTTP_CODE_OK) {
+    WiFiClient* stream = http.getStreamPtr();
+    size_t got = 0;
+    const uint32_t deadline = millis() + 1500;
+    while (got < sizeof(vozRx) && millis() < deadline) {
+      const int available = stream ? stream->available() : 0;
+      if (available <= 0) {
+        if (!http.connected()) break;
+        delay(2);
+        continue;
+      }
+      got += stream->readBytes(vozRx + got, min(static_cast<size_t>(available), sizeof(vozRx) - got));
+    }
+    got &= ~static_cast<size_t>(1);  // amostras de 16 bits completas
+    if (got >= 2) M5Cardputer.Speaker.playRaw(reinterpret_cast<const int16_t*>(vozRx), got / 2, VOZ_RATE, false, 1, 0);
+  }
+  http.end();
+}
+
+uint32_t vozLastPoll = 0;
+
+// Estado da chamada no PC: "livre", "pc_liga_aparelho", "aparelho_liga_pc", "ativa" ou "" (sem rede).
+String vozSinal() {
+  if (WiFi.status() != WL_CONNECTED) return "";
+  HTTPClient http;
+  http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/sinal");
+  http.setTimeout(800);
+  String corpo;
+  if (http.GET() == HTTP_CODE_OK) corpo = http.getString();
+  http.end();
+  if (corpo.indexOf("pc_liga_aparelho") >= 0) return "pc_liga_aparelho";
+  if (corpo.indexOf("aparelho_liga_pc") >= 0) return "aparelho_liga_pc";
+  if (corpo.indexOf("ativa") >= 0) return "ativa";
+  if (corpo.indexOf("livre") >= 0) return "livre";
+  return "";
+}
+
+// Pedido POST sem corpo ao servidor de voz; true se respondeu 200.
+bool vozPost(const char* caminho) {
+  if (WiFi.status() != WL_CONNECTED) return false;
+  HTTPClient http;
+  http.begin(String(VOZ_SERVIDOR) + caminho);
+  http.setTimeout(1500);
+  const int codigo = http.POST(String(""));
+  http.end();
+  return codigo == HTTP_CODE_OK;
+}
+#endif
+
+void startCall() {
+  call = CallState::Calling;
+#ifdef ARDUINO
+  if (transport == Transport::Wifi) {
+    if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
+    if (!vozPost("/voz/aparelho/ligar")) call = CallState::Idle;
+  }
+#endif
+}
+
+void endCall() {
+#ifdef ARDUINO
+  if (call != CallState::Idle && transport == Transport::Wifi) vozPost("/voz/desligar");
+#endif
+  call = CallState::Idle;
+}
+
+void answerCall() {
+#ifdef ARDUINO
+  if (!vozPost("/voz/aparelho/atender")) {
+    endCall();
+    return;
+  }
+#endif
+  call = CallState::InCall;
+}
+
 void drawCall() {
   const bool active = call != CallState::Idle;
   const char* state = call == CallState::Calling ? "A chamar..."
+                      : call == CallState::Ringing ? "Chamada do PC!"
                       : call == CallState::InCall ? "Em chamada"
                                                   : "Pronto para ligar";
-  Ui::frame("VOZ | CHAMADA", active ? "ENTER desligar  BACKSPACE contactos"
-                                    : "ENTER ligar  BACKSPACE contactos");
+  Ui::frame("VOZ | CHAMADA", call == CallState::Ringing ? "ENTER atender  BACKSPACE recusar"
+                             : active ? "ENTER desligar  BACKSPACE contactos"
+                                      : "ENTER ligar  BACKSPACE contactos");
   auto& d = M5Cardputer.Display;
   d.setCursor(4, 24);
   d.print(contacts[selected].name);
@@ -225,10 +337,10 @@ void processKeys(const Keyboard_Class::KeysState& keys) {
 
   if (view == View::Contacts) {
     for (char character : keys.word) {
-      if (character == ';' && selected > 0) {
+      if (character == '1' && selected > 0) {
         --selected;
         changed = true;
-      } else if (character == '.' && selected + 1 < contactCount) {
+      } else if (character == '2' && selected + 1 < contactCount) {
         ++selected;
         changed = true;
       } else if (character == 't' || character == 'T') {
@@ -253,17 +365,54 @@ void processKeys(const Keyboard_Class::KeysState& keys) {
     }
     if (keys.enter && contactCount > 0) {
       view = View::Call;
-      call = CallState::Calling;  // rodada B: aqui inicia o envio LoRa/Wi-Fi
+      startCall();
       changed = true;
     }
   } else {  // View::Call
     if (keys.enter) {
-      call = CallState::Idle;
-      view = View::Contacts;
+      if (call == CallState::Idle) startCall();
+      else if (call == CallState::Ringing) answerCall();
+      else endCall();
       changed = true;
     }
   }
   if (changed) draw();
+}
+
+void update() {
+#ifdef ARDUINO
+  if (WiFi.status() != WL_CONNECTED) return;
+  if (call == CallState::InCall) {
+    if (!vozAudioStart()) {
+      endCall();
+      if (view == View::Call) draw();
+      return;
+    }
+    vozCycle();
+  }
+  // Sinalizacao: uma consulta por segundo.
+  if (millis() - vozLastPoll < 1000) return;
+  vozLastPoll = millis();
+  const String sinal = vozSinal();
+  if (sinal.isEmpty()) return;
+  if (call == CallState::Idle) {
+    if (sinal == "pc_liga_aparelho") {
+      call = CallState::Ringing;
+      view = View::Call;
+      draw();
+    }
+    return;
+  }
+  bool mudou = false;
+  if (sinal == "livre") {
+    call = CallState::Idle;  // PC desligou, recusou ou o toque expirou
+    mudou = true;
+  } else if (sinal == "ativa" && call == CallState::Calling) {
+    call = CallState::InCall;
+    mudou = true;
+  }
+  if (mudou && view == View::Call) draw();
+#endif
 }
 
 bool handleBack() {
@@ -273,7 +422,7 @@ bool handleBack() {
     return true;
   }
   if (view == View::Call) {
-    call = CallState::Idle;
+    endCall();
     view = View::Contacts;
     draw();
     return true;

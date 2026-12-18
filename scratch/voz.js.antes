@@ -1,0 +1,258 @@
+// Voz pelo PC (rede local): o aparelho envia e recebe blocos de audio PCM
+// (8 kHz, 16 bits, mono) e um telemovel no browser faz o outro lado.
+//
+// Rotas (so LAN; o tunel Cloudflare NAO as expoe):
+//   POST /voz/aparelho/enviar    aparelho -> telemovel (corpo binario)
+//   GET  /voz/aparelho/receber   telemovel -> aparelho (200 binario, ou 204 se vazio)
+//   POST /voz/telemovel/enviar   telemovel -> aparelho
+//   GET  /voz/telemovel/receber  aparelho -> telemovel (200 binario, ou 204)
+//   GET  /voz/estado             contadores (JSON)
+//   GET  /voz                    pagina do telemovel
+//
+// Filas limitadas: se encherem, descarta-se o audio mais antigo (latencia baixa).
+
+const MAX_QUEUE_BYTES = 32 * 1024;
+const MAX_BLOCK_BYTES = 8 * 1024;
+
+function makeQueue() {
+  return { chunks: [], bytes: 0 };
+}
+
+const toPhone = makeQueue();   // do aparelho, a espera do telemovel
+const toDevice = makeQueue();  // do telemovel, a espera do aparelho
+
+// Sinalizacao de chamada (uma chamada de cada vez):
+//   livre            sem chamada
+//   pc_liga_aparelho PC chamou o aparelho (aparelho toca)
+//   aparelho_liga_pc aparelho chamou o PC (PC toca)
+//   ativa            em chamada
+const RING_TIMEOUT_MS = 60 * 1000;
+let sinal = { estado: 'livre', desde: Date.now() };
+
+function mudaSinal(estado) {
+  sinal = { estado, desde: Date.now() };
+  if (estado === 'livre') { toPhone.chunks = []; toPhone.bytes = 0; toDevice.chunks = []; toDevice.bytes = 0; }
+}
+
+function sinalAtual() {
+  // Toque sem resposta acaba sozinho.
+  if ((sinal.estado === 'pc_liga_aparelho' || sinal.estado === 'aparelho_liga_pc')
+      && Date.now() - sinal.desde > RING_TIMEOUT_MS) mudaSinal('livre');
+  return sinal;
+}
+
+function sendJson(res, obj) {
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+
+function push(queue, buffer) {
+  queue.chunks.push(buffer);
+  queue.bytes += buffer.length;
+  while (queue.bytes > MAX_QUEUE_BYTES && queue.chunks.length) {
+    queue.bytes -= queue.chunks.shift().length;
+  }
+}
+
+// Devolve ate maxBytes (sem partir amostras de 16 bits) ou null se a fila estiver vazia.
+function pop(queue, maxBytes) {
+  if (!queue.bytes) return null;
+  const parts = [];
+  let taken = 0;
+  while (queue.chunks.length && taken < maxBytes) {
+    const next = queue.chunks[0];
+    if (taken + next.length > maxBytes) break;
+    parts.push(next);
+    taken += next.length;
+    queue.chunks.shift();
+  }
+  if (!parts.length) {
+    // Bloco maior do que o pedido: devolve-o partido em duas partes alinhadas.
+    const first = queue.chunks.shift();
+    const cut = maxBytes & ~1;
+    parts.push(first.subarray(0, cut));
+    queue.chunks.unshift(first.subarray(cut));
+    taken = cut;
+  }
+  queue.bytes -= taken;
+  return Buffer.concat(parts);
+}
+
+function readRaw(req) {
+  return new Promise((resolve, reject) => {
+    const parts = [];
+    let total = 0;
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BLOCK_BYTES) {
+        reject(new Error('bloco de audio demasiado grande'));
+        req.destroy();
+        return;
+      }
+      parts.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(parts)));
+    req.on('error', reject);
+  });
+}
+
+function sendBinary(res, buffer) {
+  if (!buffer) {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': buffer.length });
+  res.end(buffer);
+}
+
+const PHONE_PAGE = `<!doctype html><html lang="pt"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voz - Cardputer</title>
+<style>body{font-family:Arial,sans-serif;margin:0;padding:24px;background:#111;color:#eee;text-align:center}
+button{font-size:20px;padding:14px 26px;border-radius:10px;border:0;margin-top:18px}
+#go{background:#1f8a3a;color:#fff}#stop{background:#b3261e;color:#fff}#msg{margin-top:18px;color:#aaa}</style></head>
+<body><h2>Voz com o Cardputer</h2>
+<button id="go">Ligar</button> <button id="stop" hidden>Desligar</button>
+<p id="msg"></p>
+<script>
+const msg = document.getElementById('msg');
+let ctx = null, stream = null, running = false, nextTime = 0;
+const RATE = 8000;
+function toPcm(float32) {
+  const out = new Int16Array(float32.length);
+  for (let i = 0; i < float32.length; i++) {
+    const s = Math.max(-1, Math.min(1, float32[i]));
+    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+  }
+  return new Uint8Array(out.buffer);
+}
+function play(bytes) {
+  const samples = new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length >> 1);
+  const buf = ctx.createBuffer(1, samples.length, RATE);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < samples.length; i++) data[i] = samples[i] / 32768;
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.connect(ctx.destination);
+  const when = Math.max(ctx.currentTime + 0.05, nextTime);
+  src.start(when);
+  nextTime = when + buf.duration;
+}
+async function pump() {
+  while (running) {
+    try {
+      const r = await fetch('/voz/aparelho/receber', { cache: 'no-store' });
+      if (r.status === 200) play(new Uint8Array(await r.arrayBuffer()));
+    } catch (e) { /* rede a oscilar: tenta de novo */ }
+    await new Promise((resolve) => setTimeout(resolve, 60));
+  }
+}
+document.getElementById('go').onclick = async () => {
+  if (!navigator.mediaDevices || !window.isSecureContext) {
+    msg.textContent = 'O microfone so funciona em HTTPS ou localhost (origem segura).';
+    return;
+  }
+  stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  ctx = new AudioContext({ sampleRate: RATE });
+  const source = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(1024, 1, 1);
+  let pending = [];
+  proc.onaudioprocess = (e) => {
+    pending.push(toPcm(e.inputBuffer.getChannelData(0)));
+    if (pending.length >= 2) {
+      const total = pending.reduce((n, p) => n + p.length, 0);
+      const block = new Uint8Array(total);
+      let off = 0;
+      for (const p of pending) { block.set(p, off); off += p.length; }
+      pending = [];
+      fetch('/voz/telemovel/enviar', { method: 'POST', body: block }).catch(() => {});
+    }
+  };
+  source.connect(proc);
+  proc.connect(ctx.destination);
+  running = true; nextTime = 0;
+  document.getElementById('go').hidden = true;
+  document.getElementById('stop').hidden = false;
+  msg.textContent = 'Em chamada.';
+  pump();
+};
+document.getElementById('stop').onclick = () => {
+  running = false;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (ctx) ctx.close();
+  document.getElementById('go').hidden = false;
+  document.getElementById('stop').hidden = true;
+  msg.textContent = 'Chamada terminada.';
+};
+</script></body></html>`;
+
+async function handleVoz(req, res, url) {
+  // Sinalizacao: PC <-> aparelho
+  if (req.method === 'GET' && url === '/voz/aparelho/sinal') {
+    sendJson(res, { estado: sinalAtual().estado });
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/pc/ligar') {
+    if (sinalAtual().estado === 'livre') mudaSinal('pc_liga_aparelho');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/aparelho/ligar') {
+    if (sinalAtual().estado === 'livre') mudaSinal('aparelho_liga_pc');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/aparelho/atender') {
+    if (sinalAtual().estado === 'pc_liga_aparelho') mudaSinal('ativa');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/pc/atender') {
+    if (sinalAtual().estado === 'aparelho_liga_pc') mudaSinal('ativa');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/desligar') {
+    mudaSinal('livre');
+    sendJson(res, sinalAtual());
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/aparelho/enviar') {
+    push(toPhone, await readRaw(req));
+    res.writeHead(204);
+    res.end();
+    return true;
+  }
+  if (req.method === 'GET' && url === '/voz/aparelho/receber') {
+    sendBinary(res, pop(toDevice, 2048));
+    return true;
+  }
+  if (req.method === 'POST' && url === '/voz/telemovel/enviar') {
+    push(toDevice, await readRaw(req));
+    res.writeHead(204);
+    res.end();
+    return true;
+  }
+  if (req.method === 'GET' && url === '/voz/telemovel/receber') {
+    sendBinary(res, pop(toPhone, 4096));
+    return true;
+  }
+  if (req.method === 'GET' && url === '/voz/estado') {
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({
+      sinal: sinalAtual().estado,
+      aparelhoParaTelemovel: toPhone.bytes,
+      telemovelParaAparelho: toDevice.bytes,
+    }));
+    return true;
+  }
+  if (req.method === 'GET' && url === '/voz') {
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(PHONE_PAGE);
+    return true;
+  }
+  return false;
+}
+
+module.exports = { handleVoz };

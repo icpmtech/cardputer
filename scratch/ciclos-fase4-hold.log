@@ -1,0 +1,35 @@
+inicio: heap=31008 maxBlock=11764 pedidos_feed=0
+ciclo  1: heap=59864 maxBlock=36852 minHeap=14728 pedidos_feed_acumulados=1 ecra=Menu
+ciclo  2: heap=59640 maxBlock=36852 minHeap=12332 pedidos_feed_acumulados=2 ecra=Menu
+ciclo  3: heap=59416 maxBlock=36852 minHeap=9436 pedidos_feed_acumulados=3 ecra=Menu
+ciclo  4: heap=59192 maxBlock=36852 minHeap=9240 pedidos_feed_acumulados=4 ecra=Menu
+ciclo  5: heap=58968 maxBlock=36852 minHeap=9056 pedidos_feed_acumulados=5 ecra=Menu
+ciclo  6: heap=58744 maxBlock=36852 minHeap=8776 pedidos_feed_acumulados=6 ecra=Menu
+ciclo  7: heap=58744 maxBlock=36852 minHeap=8776 pedidos_feed_acumulados=7 ecra=Menu
+ciclo  8: heap=58740 maxBlock=36852 minHeap=8776 pedidos_feed_acumulados=8 ecra=Menu
+ciclo  9: heap=58964 maxBlock=36852 minHeap=8776 pedidos_feed_acumulados=9 ecra=Menu
+ciclo 10: heap=58964 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=10 ecra=Menu
+ciclo 11: heap=58964 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=11 ecra=Menu
+ciclo 12: heap=58964 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=12 ecra=Menu
+ciclo 13: heap=58964 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=13 ecra=Menu
+ciclo 14: heap=58740 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=14 ecra=Menu
+ciclo 15: heap=58744 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=15 ecra=Menu
+ciclo 16: heap=58520 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=16 ecra=Menu
+ciclo 17: heap=58520 maxBlock=36852 minHeap=6352 pedidos_feed_acumulados=17 ecra=Menu
+Traceback (most recent call last):
+  File "D:\cardputer\scratch\ciclos_fase4.py", line 24, in <module>
+    hb, f = scan()
+            ^^^^^^
+  File "D:\cardputer\scratch\ciclos_fase4.py", line 14, in scan
+    if m: hb = json.loads(m.group(1))
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\pedro.mourao.martins\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\json\__init__.py", line 346, in loads
+    return _default_decoder.decode(s)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\pedro.mourao.martins\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\json\decoder.py", line 337, in decode
+    obj, end = self.raw_decode(s, idx=_w(s, 0).end())
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\pedro.mourao.martins\AppData\Roaming\uv\python\cpython-3.11-windows-x86_64-none\Lib\json\decoder.py", line 353, in raw_decode
+    obj, end = self.scan_once(s, idx)
+               ^^^^^^^^^^^^^^^^^^^^^^
+json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 83 (char 82)

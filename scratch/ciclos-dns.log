@@ -1,0 +1,21 @@
+inicio: heap=59864 maxBlock=36852 pedidos_feed=1
+ciclo  1: heap=59640 maxBlock=36852 minHeap=4644 pedidos_feed_acumulados=2 ecra=Menu
+ciclo  2: heap=59416 maxBlock=36852 minHeap=4644 pedidos_feed_acumulados=3 ecra=Menu
+ciclo  3: heap=59192 maxBlock=36852 minHeap=4644 pedidos_feed_acumulados=4 ecra=Menu
+ciclo  4: heap=58968 maxBlock=36852 minHeap=4644 pedidos_feed_acumulados=5 ecra=Menu
+ciclo  5: heap=58744 maxBlock=36852 minHeap=3900 pedidos_feed_acumulados=6 ecra=Menu
+ciclo  6: heap=58520 maxBlock=36852 minHeap=3900 pedidos_feed_acumulados=7 ecra=Menu
+ciclo  7: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=8 ecra=Menu
+ciclo  8: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=9 ecra=Menu
+ciclo  9: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=10 ecra=Menu
+ciclo 10: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=11 ecra=Menu
+ciclo 11: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=12 ecra=Menu
+ciclo 12: heap=58520 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=13 ecra=Menu
+ciclo 13: heap=58512 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=14 ecra=Menu
+ciclo 14: heap=58512 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=15 ecra=Menu
+ciclo 15: heap=58508 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=16 ecra=Menu
+ciclo 16: heap=58508 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=17 ecra=Menu
+ciclo 17: heap=58508 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=18 ecra=Menu
+ciclo 18: heap=58508 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=19 ecra=Menu
+ciclo 19: heap=58508 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=20 ecra=Menu
+ciclo 20: heap=58516 maxBlock=36852 minHeap=3340 pedidos_feed_acumulados=21 ecra=Menu

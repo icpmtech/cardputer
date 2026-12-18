@@ -1,0 +1,52 @@
+[
+  {
+    "cenario": "arranque",
+    "resultado": "PASS",
+    "detalhe": {
+      "batimentos": 2,
+      "erros_fatais": []
+    }
+  },
+  {
+    "cenario": "sd",
+    "resultado": "PASS",
+    "detalhe": {
+      "montados": 6,
+      "falhados": 0
+    }
+  },
+  {
+    "cenario": "sd_escrita",
+    "resultado": "PASS",
+    "detalhe": {
+      "bytes": 4096,
+      "sha256": "75dc4617f413032f",
+      "respostas": [
+        "2026-12-18T13:35:00.299Z @@SDACK 1 4080",
+        "2026-12-18T13:35:00.501Z @@SDACK 1 4096",
+        "2026-12-18T13:35:00.704Z @@SDOK 1 4096"
+      ]
+    }
+  },
+  {
+    "cenario": "tempo",
+    "resultado": "FAIL",
+    "detalhe": {
+      "erro": "nao consegui abrir a Tempo"
+    }
+  },
+  {
+    "cenario": "sabemos",
+    "resultado": "FAIL",
+    "detalhe": {
+      "erro": "nao consegui abrir a Sabemos"
+    }
+  },
+  {
+    "cenario": "mercado",
+    "resultado": "FAIL",
+    "detalhe": {
+      "erro": "nao consegui abrir o Mercado"
+    }
+  }
+]

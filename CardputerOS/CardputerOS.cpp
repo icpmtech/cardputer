@@ -636,6 +636,7 @@ void loop() {
 #endif
   if (currentScreen() == Screen::Search) Pesquisa::update();
   if (currentScreen() == Screen::Processes) Processes::update();
+  if (currentScreen() == Screen::Voice) Voice::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz || currentScreen() == Screen::Rf) SubGhz::update();
 #endif

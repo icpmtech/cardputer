@@ -263,6 +263,9 @@ void start() {
 #ifdef CARDPUTER_DEBUG_MIRROR
   DebugMirror::pauseForBle();
 #endif
+  // A reserva do Wi-Fi (36 KB) ocupa o bloco contiguo que o BLE precisa; o BLE
+  // nao a usa e ao sair o aparelho reinicia, por isso a reserva volta no arranque.
+  MemoryManager::releaseReserveForWifi();
   const auto memory = MemoryManager::stats();
   if (memory.freeHeap < 90u * 1024u || memory.largestBlock < 16u * 1024u) {
     fail(t("Sem memoria para Bluetooth.", "Not enough Bluetooth memory.",
@@ -306,7 +309,9 @@ void update() {
   if (state == State::Initializing && initialized.load()) {
     ownsStack = true;
     scan = NimBLEDevice::getScan();
-    scan->setActiveScan(false);
+    // Procura ativa: pede as respostas de scan, onde a maioria dos dispositivos
+    // envia o nome (a passiva so ve o anuncio principal, sem nome).
+    scan->setActiveScan(true);
     scan->setAdvertisedDeviceCallbacks(&callbacks, true);
     scan->setMaxResults(0);
     scan->setInterval(100);
@@ -317,7 +322,7 @@ void update() {
       return;
     }
     state = State::Scanning;
-    CPOS_LOGI("ble", "procura passiva iniciada");
+    CPOS_LOGI("ble", "procura ativa iniciada");
     lastDraw = 0;
     lastSample = millis();
   }

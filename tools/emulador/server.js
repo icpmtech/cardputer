@@ -6,6 +6,7 @@
 'use strict';
 
 const http = require('http');
+const { handleVoz } = require('./voz');
 const https = require('https');
 const path = require('path');
 const fs = require('fs');
@@ -364,6 +365,9 @@ const server = http.createServer(async (req, res) => {
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));
     return;
+  }
+  if (url.startsWith('/voz')) {
+    if (await handleVoz(req, res, url)) return;
   }
   if (url.startsWith('/device/')) {
     try {
