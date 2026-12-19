@@ -606,6 +606,13 @@ size_t sdUpWritten = 0;
 uint32_t sdUpBlocks = 0;
 mbedtls_sha256_context sdUpSha;
 
+// Upload de depuracao: desmonta antes de montar. Com o cartao "vivo" de uma montagem
+// anterior, o mkdir falhava com "File system is not mounted" (vfs_api.cpp).
+bool sdUpMontar() {
+  SD.end();
+  return SdBus::mount(true);
+}
+
 void sdUpAbort(const char* why) {
   if (sdUpOpen) {
     sdUp.close();
@@ -632,7 +639,7 @@ bool handleSdPut(const char* command) {
   }
   if (std::strncmp(command, "@@SDMKDIR ", 10) == 0) {
     const char* path = command + 10;
-    if (path[0] != '/' || std::strstr(path, "..") || !SdBus::mount(true)) {
+    if (path[0] != '/' || std::strstr(path, "..") || !sdUpMontar()) {
       sdUpAbort("mkdir: caminho invalido ou sem SD");
     } else if (!SD.exists(path) && !SD.mkdir(path)) {
       sdUpAbort("mkdir falhou");
@@ -656,7 +663,7 @@ bool handleSdPut(const char* command) {
       return true;
     }
     if (sdUpOpen) sdUpAbort("transferencia anterior cancelada");
-    if (!SdBus::mount(true)) {
+    if (!sdUpMontar()) {
       sdUpAbort("sem microSD");
       return true;
     }

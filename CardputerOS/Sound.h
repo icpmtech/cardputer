@@ -11,6 +11,11 @@ namespace Sound {
 void begin();
 void suspend(bool suspended);
 
+// Volume do altifalante para os sons da interface (Fn+= aumenta, Fn+- diminui).
+// Fica guardado na NVS; a chamada de voz usa o volume maximo por si.
+uint8_t volumeLevel();
+void changeVolume(int delta);
+
 bool navigationEnabled();
 void setNavigationEnabled(bool enabled);
 bool quotesEnabled();

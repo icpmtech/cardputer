@@ -20,7 +20,11 @@ bool navigationOn = true;
 bool quotesOn = true;
 bool speakerReady = false;
 bool suspended = false;
-constexpr uint8_t VOLUME = 72;
+constexpr uint8_t VOLUME = 72;  // nivel por omissao
+constexpr uint8_t VOLUME_MIN = 8;
+constexpr uint8_t VOLUME_MAX = 255;
+constexpr int VOLUME_PASSO = 24;
+uint8_t volumeAtual = VOLUME;
 constexpr int CHANNEL = 0;
 
 #ifndef ARDUINO
@@ -65,8 +69,10 @@ void begin() {
   if (preferences.begin("cpos", false)) {
     navigationOn = preferences.getBool("snd_nav", true);
     quotesOn = preferences.getBool("snd_quote", true);
+    volumeAtual = preferences.getUChar("snd_vol", VOLUME);
     preferences.end();
   }
+  if (volumeAtual < VOLUME_MIN) volumeAtual = VOLUME_MIN;
   // Tarefa do altifalante (M5Unified): pilha = 1536 + dma_buf_len*4. Com 256 estourava
   // ao escrever um log (canario, PANIC). 512 x 4 da pilha maior e a mesma memoria DMA.
   auto speakerCfg = M5Cardputer.Speaker.config();
@@ -74,13 +80,31 @@ void begin() {
   speakerCfg.dma_buf_count = 4;
   M5Cardputer.Speaker.config(speakerCfg);
   speakerReady = M5Cardputer.Speaker.begin();
-  if (speakerReady) M5Cardputer.Speaker.setVolume(VOLUME);
+  if (speakerReady) M5Cardputer.Speaker.setVolume(volumeAtual);
 #else
   speakerReady = true;
 #endif
 }
 
 void suspend(bool value) { suspended = value; }
+
+uint8_t volumeLevel() { return volumeAtual; }
+
+void changeVolume(int delta) {
+  int novo = static_cast<int>(volumeAtual) + delta;
+  if (novo < VOLUME_MIN) novo = VOLUME_MIN;
+  if (novo > VOLUME_MAX) novo = VOLUME_MAX;
+  volumeAtual = static_cast<uint8_t>(novo);
+#ifdef ARDUINO
+  if (speakerReady) M5Cardputer.Speaker.setVolume(volumeAtual);
+  Preferences preferences;
+  if (preferences.begin("cpos", false)) {
+    preferences.putUChar("snd_vol", volumeAtual);
+    preferences.end();
+  }
+#endif
+  play(delta > 0 ? 1320 : 660, 60);  // confirmacao audivel do novo nivel
+}
 
 bool navigationEnabled() { return navigationOn; }
 bool quotesEnabled() { return quotesOn; }

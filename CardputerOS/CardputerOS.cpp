@@ -449,6 +449,11 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
   for (char key : keys.word) {
     Direction direction = Direction::Up;
     uint8_t bit = 0;
+    // Fn+= / Fn++ aumenta e Fn+- / Fn+_ diminui o volume de todos os sons.
+    if (pressed && keys.fn && (key == '=' || key == '+' || key == '-' || key == '_')) {
+      Sound::changeVolume((key == '=' || key == '+') ? 24 : -24);
+      continue;
+    }
     if (!textInput && arrowKey(key, direction, bit)) {
       present |= bit;
       if (!(heldArrows & bit) && !keys.del && !keys.enter) {
@@ -465,6 +470,10 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
     Pesquisa::processPesquisaKeys(filtered);
   } else if (screen == Screen::Voice && !filtered.del) {
     Voice::processKeys(filtered);
+#ifdef CARDPUTER_GPS_EXPERIMENTAL
+  } else if (screen == Screen::Gps && !filtered.del) {
+    Gps::processKeys(filtered);
+#endif
   } else if (screen == Screen::Processes && !filtered.del && !filtered.enter) {
     Processes::processKeys(filtered);
   } else if (screen == Screen::Sabemos) {
