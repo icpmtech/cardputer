@@ -1,4 +1,12 @@
 #include "Sound.h"
+#include "MeshSounds.h"
+#include "WavHeader.h"
+#include "Language.h"
+#ifdef ARDUINO
+#include <SD.h>
+#include "DebugLog.h"
+#include "SdBus.h"
+#endif
 #include <M5Cardputer.h>
 #include <cstddef>
 #ifdef ARDUINO
@@ -130,3 +138,169 @@ void clearTestTones() { toneCount = 0; }
 
 }
 }
+
+// ---- Sons do Meshtastic (declarados em MeshSounds.h) ----
+namespace CardputerOS {
+namespace MeshSounds {
+
+namespace {
+
+constexpr size_t BLOCO_AMOSTRAS = 512;  // 64 ms a 8 kHz
+constexpr size_t BLOCOS = 3;            // com isPlaying() < 2, tres blocos chegam (ver playRaw)
+
+bool preferenceLoaded = false;
+bool preferenceOn = true;
+
+#ifdef ARDUINO
+int16_t anel[BLOCOS][BLOCO_AMOSTRAS];  // playRaw nao copia: os blocos ficam intactos ate tocarem
+size_t anelAtual = 0;
+bool tocando = false;
+uint32_t restante = 0;       // bytes de amostras por ler
+uint32_t taxa = 8000;
+File ficheiro;
+
+// Pasta do idioma atual: /sons/pt, /sons/en, /sons/es, /sons/fr.
+const char* pastaIdioma() {
+  switch (Language::current()) {
+    case Language::Id::EN: return "en";
+    case Language::Id::ES: return "es";
+    case Language::Id::FR: return "fr";
+    default: return "pt";
+  }
+}
+
+const char* nomeEvento(Evento evento) {
+  return evento == Evento::Recebida ? "recebida" : "enviada";
+}
+
+void carregarPreferencia() {
+  if (preferenceLoaded) return;
+  preferenceLoaded = true;
+  Preferences preferences;
+  if (preferences.begin("cpos", false)) {
+    preferenceOn = preferences.getBool("snd_mesh", true);
+    preferences.end();
+  }
+}
+
+// Tom de reserva quando nao ha ficheiro: o mesmo da interface.
+void tomDeReserva(Evento evento) {
+  if (evento == Evento::Recebida) Sound::message();
+  else Sound::select();
+}
+#endif
+
+}  // namespace
+
+bool enabled() {
+#ifdef ARDUINO
+  carregarPreferencia();
+  return preferenceOn;
+#else
+  return true;
+#endif
+}
+
+void setEnabled(bool on) {
+#ifdef ARDUINO
+  preferenceLoaded = true;
+  preferenceOn = on;
+  Preferences preferences;
+  if (preferences.begin("cpos", false)) {
+    preferences.putBool("snd_mesh", on);
+    preferences.end();
+  }
+  if (!on) stop();
+#else
+  (void)on;
+#endif
+}
+
+void pathFor(Evento evento, char* out, size_t capacity) {
+#ifdef ARDUINO
+  std::snprintf(out, capacity, "/sons/%s/%s.wav", pastaIdioma(), nomeEvento(evento));
+#else
+  (void)evento;
+  if (capacity) out[0] = '\0';
+#endif
+}
+
+void stop() {
+#ifdef ARDUINO
+  if (ficheiro) ficheiro.close();
+  tocando = false;
+  restante = 0;
+#endif
+}
+
+void play(Evento evento) {
+#ifdef ARDUINO
+  if (!enabled()) return;
+  stop();
+  char caminho[40];
+  pathFor(evento, caminho, sizeof(caminho));
+  if (!SdBus::mount(false) || !SD.exists(caminho)) {
+    CPOS_LOGI("mesh", "som: sem %s; tom de reserva", caminho);
+    tomDeReserva(evento);
+    return;
+  }
+  File aberto = SD.open(caminho, FILE_READ);
+  if (!aberto) {
+    tomDeReserva(evento);
+    return;
+  }
+  uint8_t cabecalho[256];
+  const size_t lidos = aberto.read(cabecalho, sizeof(cabecalho));
+  WavHeader::Info info = {};
+  if (!WavHeader::parse(cabecalho, lidos, info)) {
+    CPOS_LOGW("mesh", "som: %s nao e WAV PCM 16 bits mono", caminho);
+    aberto.close();
+    tomDeReserva(evento);
+    return;
+  }
+  aberto.seek(info.dataOffset);
+  const uint32_t tamanhoFicheiro = static_cast<uint32_t>(aberto.size());
+  if (tamanhoFicheiro <= info.dataOffset) {
+    aberto.close();
+    tomDeReserva(evento);
+    return;
+  }
+  const uint32_t disponiveis = tamanhoFicheiro - info.dataOffset;
+  restante = info.dataSize < disponiveis ? info.dataSize : disponiveis;
+  taxa = info.sampleRate;
+  ficheiro = aberto;
+  anelAtual = 0;
+  tocando = true;
+  CPOS_LOGI("mesh", "som: a tocar %s (%u Hz, %u B)", caminho, static_cast<unsigned>(taxa),
+            static_cast<unsigned>(restante));
+  update();
+#else
+  (void)evento;
+#endif
+}
+
+void update() {
+#ifdef ARDUINO
+  if (!tocando) return;
+  // Enche os blocos enquanto a fila do altifalante tem lugar (menos de 2 pedidos).
+  while (restante > 0 && M5Cardputer.Speaker.isPlaying(0) < 2) {
+    const size_t pedir = restante < sizeof(anel[0]) ? restante : sizeof(anel[0]);
+    const int lidos = ficheiro.read(reinterpret_cast<uint8_t*>(anel[anelAtual]), pedir);
+    if (lidos <= 0) {
+      restante = 0;
+      break;
+    }
+    restante -= static_cast<uint32_t>(lidos);
+    if (!M5Cardputer.Speaker.playRaw(anel[anelAtual], static_cast<size_t>(lidos / 2), taxa, false, 1, 0)) {
+      stop();
+      return;
+    }
+    anelAtual = (anelAtual + 1) % BLOCOS;
+  }
+  // Acabou quando as amostras lidas ja tocaram.
+  if (restante == 0 && M5Cardputer.Speaker.isPlaying(0) == 0) stop();
+#endif
+}
+
+}  // namespace MeshSounds
+}  // namespace CardputerOS

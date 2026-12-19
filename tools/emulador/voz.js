@@ -28,13 +28,16 @@ function makeQueue() {
 
 const toPhone = makeQueue();   // do aparelho, a espera do PC
 const toDevice = makeQueue();  // do PC, a espera do aparelho
+// Fluxo continuo do PC para o aparelho: respostas HTTP abertas (GET /voz/aparelho/fluxo-receber).
+const fluxosDescarga = new Set();
 
 // Sinalizacao (uma chamada de cada vez):
 //   livre            sem chamada
 //   pc_liga_aparelho PC chamou o aparelho (aparelho toca)
 //   aparelho_liga_pc aparelho chamou o PC (PC toca)
 //   ativa            em chamada
-const RING_TIMEOUT_MS = 60 * 1000;
+// Tempo de toque sem resposta. VOZ_RING_TIMEOUT_MS so existe para os testes.
+const RING_TIMEOUT_MS = Number(process.env.VOZ_RING_TIMEOUT_MS) || 60 * 1000;
 let sinal = { estado: 'livre', desde: Date.now(), de: '', motivo: '' };
 
 function clearQueues() {
@@ -46,7 +49,28 @@ function clearQueues() {
 // recusada_aparelho) ou '' quando nao ha motivo.
 function mudaSinal(estado, de, motivo) {
   sinal = { estado, desde: Date.now(), de: de || '', motivo: motivo || '' };
-  if (estado === 'livre') clearQueues();
+  if (estado === 'livre') {
+    clearQueues();
+    fecharFluxos();
+  }
+}
+
+// Fim da chamada: o aparelho recebe o fim do fluxo (ligacao fechada).
+function fecharFluxos() {
+  for (const res of fluxosDescarga) {
+    if (!res.writableEnded) res.end();
+  }
+  fluxosDescarga.clear();
+}
+
+// Envia para os fluxos abertos o audio que o PC mandou (sem esperar pelo pedido seguinte).
+function despejaParaFluxos() {
+  let bloco;
+  while (fluxosDescarga.size && (bloco = pop(toDevice, 4096))) {
+    for (const res of fluxosDescarga) {
+      if (!res.writableEnded) res.write(bloco);
+    }
+  }
 }
 
 function sinalAtual() {
@@ -377,8 +401,32 @@ async function handleVoz(req, res, url) {
   }
   if (req.method === 'POST' && url === '/voz/telemovel/enviar') {
     push(toDevice, await readRaw(req));
+    despejaParaFluxos();
     res.writeHead(204);
     res.end();
+    return true;
+  }
+  // Fluxo continuo do aparelho para o PC: corpo chunked, aceite enquanto a ligacao durar.
+  // Nao responde ate o aparelho fechar a ligacao.
+  if (req.method === 'POST' && url === '/voz/aparelho/fluxo') {
+    req.on('data', (chunk) => push(toPhone, chunk));
+    req.on('end', () => {
+      if (!res.headersSent) {
+        res.writeHead(204);
+        res.end();
+      }
+    });
+    req.on('error', () => {});
+    return true;
+  }
+  // Fluxo continuo do PC para o aparelho: corpo cru (sem tamanho) ate a chamada acabar.
+  if (req.method === 'GET' && url === '/voz/aparelho/fluxo-receber') {
+    res.useChunkedEncodingByDefault = false;
+    res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Connection': 'close', 'Cache-Control': 'no-store' });
+    let pendente;
+    while ((pendente = pop(toDevice, 4096))) res.write(pendente);
+    fluxosDescarga.add(res);
+    res.on('close', () => fluxosDescarga.delete(res));
     return true;
   }
   if (req.method === 'GET' && url === '/voz/telemovel/receber') {

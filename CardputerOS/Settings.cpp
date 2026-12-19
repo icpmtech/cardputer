@@ -1,6 +1,7 @@
 #include "Settings.h"
 #include "Ui.h"
 #include "Sound.h"
+#include "MeshSounds.h"
 #include "WifiVault.h"
 #include "MemoryManager.h"
 #include "Language.h"
@@ -21,7 +22,7 @@ using namespace Ui;
 namespace {
 int brightnessPercent = 100;
 // Opcoes da lista: cima/baixo escolhe, esquerda/direita (ou ENTER) altera.
-enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory,
+enum Item { Brightness = 0, NavigationSound, QuoteSound, FreeMemory, MeshSound,
 #ifdef CPOS_MESH_SETTING
   Mesh,
 #endif
@@ -72,6 +73,8 @@ void changeSelected(bool increase) {
     Sound::setNavigationEnabled(!Sound::navigationEnabled());
   } else if (selectedItem == QuoteSound) {
     Sound::setQuotesEnabled(!Sound::quotesEnabled());
+  } else if (selectedItem == MeshSound) {
+    MeshSounds::setEnabled(!MeshSounds::enabled());
 #ifdef CPOS_MESH_SETTING
   } else if (selectedItem == Mesh) {
     confirmMesh = true;
@@ -132,17 +135,19 @@ void drawSettings() {
   std::snprintf(freeText, sizeof(freeText), "%u KB%s",
                 static_cast<unsigned>(memory.freeHeap / 1024), memory.wifiOn ? " +Wi-Fi" : "");
   drawItem(FreeMemory, 58, Language::text("Memoria livre", "Free memory", "Memoria libre", "Memoire libre"), freeText);
+  drawItem(MeshSound, 70, Language::text("Sons Meshtastic", "Meshtastic sounds", "Sonidos Meshtastic", "Sons Meshtastic"),
+           MeshSounds::enabled() ? yes : no);
 #ifdef CPOS_MESH_SETTING
-  drawItem(Mesh, 70, "Meshtastic",
+  drawItem(Mesh, 82, "Meshtastic",
            !AppStore::meshEnabled() ? no : AppStore::installerMode() ? "TEMP" : yes);
-  drawItem(LanguageItem, 82, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
+  drawItem(LanguageItem, 94, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
 #else
-  drawItem(LanguageItem, 70, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
+  drawItem(LanguageItem, 82, Language::text("Idioma", "Language", "Idioma", "Langue"), Language::code());
 #endif
   display.setTextColor(UI_TEXT, UI_BACKGROUND);
   if (settingsMessage[0] || Language::hasError()) {
     display.setTextColor(UI_ACCENT, UI_BACKGROUND);
-    display.setCursor(3, 96);
+    display.setCursor(3, 108);
     display.print(settingsMessage[0] ? settingsMessage
         : Language::text("Erro NVS: idioma nao carregado.", "NVS error: language not loaded.",
                          "Error NVS: idioma no cargado.", "Erreur NVS: langue non chargee."));

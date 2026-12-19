@@ -9,6 +9,7 @@
 #ifdef CARDPUTER_MARKET_EXPERIMENTAL
 #include "Market.h"
 #endif
+#include "Voice.h"
 #include "MemoryManager.h"
 #include "MicroKernel.h"
 #ifdef CARDPUTER_DEBUG_MIRROR
@@ -94,6 +95,7 @@ char nearbyError[72] = {};
 bool wifiSettingsOnly = false;
 bool wifiReturnToSearch = false;  // aberto pela app Pesquisa: volta a Pesquisa
 bool wifiReturnToMarket = false;  // aberto pelo Mercado: volta ao Mercado
+bool wifiReturnToVoice = false;   // aberto pela Voz (chamada sem Wi-Fi): volta a Voz
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
 bool wifiReturnToCsi = false;
 #endif
@@ -421,6 +423,12 @@ void returnFromWifi() {
       return;
     }
 #endif
+    if (wifiReturnToVoice) {
+      wifiReturnToVoice = false;
+      setScreen(Screen::Voice);
+      Voice::open();
+      return;
+    }
     setScreen(Screen::Settings);
     Settings::drawSettings();
   } else {
@@ -1409,6 +1417,7 @@ void openSabemos() {
 void openWifiSettings() {
   wifiSettingsOnly = true;
   wifiReturnToSearch = false;
+  wifiReturnToVoice = false;
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
   wifiReturnToCsi = false;
 #endif
@@ -1441,6 +1450,14 @@ void openWifiSettingsFromMarket() {
   setScreen(Screen::Sabemos);
   openWifiSettings();
   wifiReturnToMarket = true;
+}
+
+// Aberto pela Voz (chamada sem Wi-Fi): depois de ligar, volta a Voz.
+void openWifiSettingsFromVoice() {
+  Voice::close();  // liberta o microfone enquanto a janela de Wi-Fi esta aberta
+  setScreen(Screen::Sabemos);
+  openWifiSettings();
+  wifiReturnToVoice = true;
 }
 
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
@@ -1520,6 +1537,8 @@ const char* nearbyScanError() {
 }
 
 void cancelAutoConnect() { autoConnecting = false; }
+
+bool autoConnectBusy() { return autoConnecting; }
 
 void autoConnectSaved() {
 #ifdef ARDUINO

@@ -1,4 +1,5 @@
 #include "Navigation.h"
+#include "MeshSounds.h"
 #include "Launcher.h"
 #include "Ui.h"
 #include "Storage.h"
@@ -644,6 +645,8 @@ void loop() {
   if (currentScreen() == Screen::Search) Pesquisa::update();
   if (currentScreen() == Screen::Processes) Processes::update();
   if (currentScreen() == Screen::Voice) Voice::update();
+  // Sons do Meshtastic (WAV no microSD): alimenta o altifalante em qualquer ecra.
+  MeshSounds::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz || currentScreen() == Screen::Rf) SubGhz::update();
 #endif

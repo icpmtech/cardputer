@@ -135,3 +135,40 @@ Using flags:
 -DUSERPREFS_TZ_STRING=\"tzplaceholder                                         \"
 Compiling .pio\build\cardputer-adv-debug\CardputerOS\Sound.cpp.o
 Compiling .pio\build\cardputer-adv-debug\CardputerOS\Voice.cpp.o
+Linking .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.elf
+Retrieving maximum program size .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.elf
+Checking size .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.elf
+Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
+RAM:   [======    ]  62.3% (used 204260 bytes from 327680 bytes)
+Flash: [=======   ]  73.8% (used 2468125 bytes from 3342336 bytes)
+Building .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.bin with action:
+  "$PYTHONEXE" "$OBJCOPY" --chip esp32s3 elf2image --flash_mode ${__get_board_flash_mode(__env__)} --flash_freq ${__get_board_f_image(__env__)} --flash_size 8MB --elf-sha256-offset 0xb0 -o $TARGET $SOURCES
+Building .pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.bin
+esptool.py v4.11.0
+Creating esp32s3 image...
+Merged 3 ELF sections
+Successfully created esp32s3 image.
+esp32_create_combined_bin([".pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.bin"], [".pio\build\cardputer-adv-debug\firmware-cardputer-adv-debug-2.7.26.fa83284.elf"])
+Generating combined binary for serial flashing
+    Offset | File
+ -  0x0000 | D:\cardputer\.pio\build\cardputer-adv-debug\bootloader.bin
+ -  0x8000 | D:\cardputer\.pio\build\cardputer-adv-debug\partitions.bin
+ -  0xe000 | C:\Users\pedro.mourao.martins\.platformio\packages\framework-arduinoespressif32\tools\partitions\boot_app0.bin
+ - 0x10000 | D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.fa83284.bin
+Using esptool.py arguments: --chip esp32s3 merge_bin -o D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.fa83284.factory.bin --flash_mode dio --flash_freq 80m --flash_size 8MB 0x0000 D:\cardputer\.pio\build\cardputer-adv-debug\bootloader.bin 0x8000 D:\cardputer\.pio\build\cardputer-adv-debug\partitions.bin 0xe000 C:\Users\pedro.mourao.martins\.platformio\packages\framework-arduinoespressif32\tools\partitions\boot_app0.bin 0x10000 D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.fa83284.bin
+esptool.py v4.11.0
+SHA digest in image updated
+Wrote 0x26aad0 bytes to file D:\cardputer\.pio\build\cardputer-adv-debug/firmware-cardputer-adv-debug-2.7.26.fa83284.factory.bin, ready to flash to offset 0x0
+mtjson_esp32_part(["mtjson"], ["buildprog", ".pio\build\cardputer-adv-debug\littlefs-cardputer-adv-debug-2.7.26.fa83284.bin"])
+manifest_gather(["mtjson"], ["buildprog", ".pio\build\cardputer-adv-debug\littlefs-cardputer-adv-debug-2.7.26.fa83284.bin"])
+{'name': 'firmware-cardputer-adv-debug-2.7.26.fa83284.elf', 'md5': 'ea411368af2dbf3186fc8a0ffee9c46d', 'bytes': 92121564}
+{'name': 'firmware-cardputer-adv-debug-2.7.26.fa83284.bin', 'md5': 'fdc41afb122286710170a95485b5dbaf', 'bytes': 2468560, 'part_name': 'app0'}
+{'name': 'firmware-cardputer-adv-debug-2.7.26.fa83284.factory.bin', 'md5': '90041dd9b118482db713c5de9c313f73', 'bytes': 2534096}
+{'name': 'littlefs-cardputer-adv-debug-2.7.26.fa83284.bin', 'md5': 'c775f611bd2a9e9868dc7e665671c1df', 'bytes': 1572864, 'part_name': 'spiffs'}
+======================== [SUCCESS] Took 121.18 seconds ========================
+
+Environment          Status    Duration
+-------------------  --------  ------------
+cardputer-adv-debug  SUCCESS   00:02:01.175
+========================= 1 succeeded in 00:02:01.175 =========================
+EXIT 0

@@ -7,6 +7,7 @@
 #include "AudioLab.h"
 #include "AudioLabWifi.h"
 #include "MeshtasticApp.h"
+#include "MeshSounds.h"
 #include "Navigation.h"
 #include "Sabemos.h"
 #include "Sound.h"
@@ -1495,6 +1496,7 @@ void submitInput() {
       if (ok) {
         page = Page::Messages;
         cursor[static_cast<size_t>(Page::Messages)] = 0;
+        MeshSounds::play(MeshSounds::Evento::Enviada);
       }
       break;
     case Input::LongName:
@@ -1825,7 +1827,7 @@ void update() {
       char line[sizeof(notice)];
       std::snprintf(line, sizeof(line), "Nova de %s: %.24s", message.senderName, message.text);
       setNotice(line, 5000);
-      Sound::message();
+      MeshSounds::play(MeshSounds::Evento::Recebida);
     }
     lastUnread = status.unread;
     if (mode != Mode::Input) draw();

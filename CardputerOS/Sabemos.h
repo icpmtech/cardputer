@@ -25,6 +25,8 @@ void releaseMemory();
 void openWifiSettings();
 void openWifiSettingsFromSearch();
 void openWifiSettingsFromMarket();
+// Janela de Wi-Fi pedida pela app Voz (chamada sem rede): ao terminar, volta a Voz.
+void openWifiSettingsFromVoice();
 // Liga ao Wi-Fi com a rede e palavra-passe dadas (janela de Wi-Fi do Mercado).
 void connectWifiFor(const char* ssid, const char* password);
 #ifdef CARDPUTER_WIFI_CSI_EXPERIMENTAL
@@ -36,6 +38,8 @@ void autoConnectSaved();
 void updateAutoConnect();
 // Uma app desligou o Wi-Fi durante uma ligacao automatica.
 void cancelAutoConnect();
+// true enquanto a ligacao automatica a rede guardada ainda esta a decorrer.
+bool autoConnectBusy();
 // Pesquisa (Pesquisa.cpp): raiz TLS que valida um feed e carga da lista de
 // fontes do microSD.
 const char* tlsRootPem(FeedList::TlsRoot root);

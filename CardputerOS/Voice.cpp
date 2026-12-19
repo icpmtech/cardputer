@@ -4,6 +4,7 @@
 #include "Sabemos.h"
 #include "Sound.h"
 #include "Ui.h"
+#include "DebugLog.h"
 
 #ifdef ARDUINO
 #include <Preferences.h>
@@ -45,6 +46,8 @@ uint8_t vozPisca = 0;
 char vozMotivo[24] = "";
 char vozAviso[24] = "";
 uint32_t vozAvisoAte = 0;
+// Chamada pedida sem Wi-Fi: espera a ligacao automatica; se falhar, abre a janela Wi-Fi.
+bool vozPrecisaWifi = false;
 enum class Transport : uint8_t { LoRa, Wifi };
 
 Contact contacts[MAX_CONTACTS];
@@ -214,60 +217,165 @@ void drawCallButton(int x, int y, bool hangup) {
 // Servidor de voz no PC (rede local). Se o IP do PC mudar, ajustar aqui.
 constexpr char VOZ_SERVIDOR[] = "http://192.168.1.107:4181";
 constexpr uint32_t VOZ_RATE = 8000;
+constexpr bool VOZ_TESTE_SO_ALTIFALANTE = false;  // diagnostico: 'false' volta ao microfone + altifalante
 constexpr size_t VOZ_SAMPLES = 512;  // 64 ms por bloco
+constexpr char VOZ_HOST[] = "192.168.1.107";  // o mesmo servidor, sem o caminho (para as ligacoes TCP)
+constexpr uint16_t VOZ_PORTA = 4181;
 int16_t vozMic[VOZ_SAMPLES];
-uint8_t vozRx[2048];
 bool vozAudioReady = false;
+
+// Reproducao: o playRaw NAO copia o buffer. Cada bloco fica intacto ate o callback
+// (setBufferReleaseCallback) o libertar; por isso o audio roda por um anel de blocos.
+constexpr size_t VOZ_TOCA = 512;  // amostras por bloco de reproducao (64 ms)
+constexpr size_t VOZ_ANEL = 4;
+int16_t vozAnel[VOZ_ANEL][VOZ_TOCA];
+volatile bool vozAnelLivre[VOZ_ANEL] = {true, true, true, true};
+size_t vozAnelAtual = 0;
+size_t vozAnelPos = 0;  // bytes ja recebidos no bloco atual
+
+// Fluxos continuos durante a chamada: o aparelho envia (POST chunked) e recebe (GET cru).
+WiFiClient vozSobe;
+WiFiClient vozDesce;
+bool vozFluxoAberto = false;
+
+void vozLibertaBloco(void*, const void* dados, uint8_t) {
+  for (size_t i = 0; i < VOZ_ANEL; ++i) {
+    if (dados == vozAnel[i]) vozAnelLivre[i] = true;
+  }
+}
+
+void vozFecharFluxos() {
+  vozSobe.stop();
+  vozDesce.stop();
+  vozFluxoAberto = false;
+  vozAnelAtual = 0;
+  vozAnelPos = 0;
+}
+
+// Le a linha de estado (tem de ser 200) e as cabecalhos ate a linha vazia.
+bool vozLerCabecalho() {
+  const String estado = vozDesce.readStringUntil('\n');
+  if (estado.indexOf(" 200") < 0) return false;
+  while (true) {
+    const String linha = vozDesce.readStringUntil('\n');
+    if (linha.length() <= 1) break;  // "\r" = fim dos cabecalhos; "" = tempo esgotado
+  }
+  return true;
+}
+
+bool vozAbrirFluxos() {
+  if (vozFluxoAberto) return true;
+  vozSobe.setTimeout(1500);
+  vozDesce.setTimeout(1500);
+  if (!vozSobe.connect(VOZ_HOST, VOZ_PORTA)) return false;
+  if (!vozDesce.connect(VOZ_HOST, VOZ_PORTA)) {
+    vozSobe.stop();
+    return false;
+  }
+  vozSobe.print("POST /voz/aparelho/fluxo HTTP/1.1\r\nHost: 192.168.1.107:4181\r\n"
+                "Transfer-Encoding: chunked\r\nContent-Type: application/octet-stream\r\n\r\n");
+  vozDesce.print("GET /voz/aparelho/fluxo-receber HTTP/1.1\r\nHost: 192.168.1.107:4181\r\n"
+                 "Connection: close\r\n\r\n");
+  if (!vozLerCabecalho()) {
+    vozFecharFluxos();
+    return false;
+  }
+  for (size_t i = 0; i < VOZ_ANEL; ++i) vozAnelLivre[i] = true;
+  vozFluxoAberto = true;
+  return true;
+}
 
 bool vozAudioStart() {
   if (vozAudioReady) return true;
-  // Microfone e altifalante nao podem partilhar o mesmo I2S (I2S_NUM_0 por omissao):
-  // o begin de um desfaz o do outro. O microfone usa o I2S_NUM_1 durante a chamada.
-  auto micCfg = M5Cardputer.Mic.config();
-  micCfg.i2s_port = I2S_NUM_1;
-  M5Cardputer.Mic.config(micCfg);
+  // Cardputer-Adv: microfone e altifalante passam pelo mesmo codec ES8311 e pelo mesmo
+  // relogio I2S (I2S_NUM_0, por omissao). Um porto I2S_NUM_1 para o microfone criava um
+  // segundo relogio ("register I2S object failed", "TX mode is not enabled", PANIC).
+  // Por isso o altifalante e reiniciado depois do microfone, no mesmo porto.
   // Tarefa do altifalante (M5Unified): pilha = 1536 + dma_buf_len*4. Com 256 estourava
   // ao escrever um log (canario, PANIC). 512 x 4 da pilha maior e a mesma memoria DMA.
   auto speakerCfg = M5Cardputer.Speaker.config();
   speakerCfg.dma_buf_len = 512;
   speakerCfg.dma_buf_count = 4;
   M5Cardputer.Speaker.config(speakerCfg);
-  if (!M5Cardputer.Mic.begin() || !M5Cardputer.Speaker.begin()) return false;
+  M5Cardputer.Speaker.end();
+  // Teste de diagnostico: sem o microfone, so o altifalante (VOZ_TESTE_SO_ALTIFALANTE).
+  if (!VOZ_TESTE_SO_ALTIFALANTE && !M5Cardputer.Mic.begin()) return false;
+  if (!M5Cardputer.Speaker.begin()) return false;
   M5Cardputer.Speaker.setVolume(255);  // volume maximo para o toque e o audio da chamada
+  M5Cardputer.Speaker.setBufferReleaseCallback(nullptr, vozLibertaBloco);
   vozAudioReady = true;
   return true;
 }
 
-// Um ciclo de chamada: envia um bloco do microfone e toca o que o telemovel mandou.
+// Um ciclo de chamada (fluxos abertos): envia o bloco do microfone e toca o que chegou do PC.
 void vozCycle() {
-  if (M5Cardputer.Mic.record(vozMic, VOZ_SAMPLES, VOZ_RATE)) {
-    HTTPClient http;
-    http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/enviar");
-    http.setTimeout(1500);
-    http.addHeader("Content-Type", "application/octet-stream");
-    http.POST(reinterpret_cast<uint8_t*>(vozMic), VOZ_SAMPLES * sizeof(int16_t));
-    http.end();
+  static uint32_t vozDiagAte = 0;  // diagnostico do audio: uma linha por segundo
+  static uint32_t vozEnviados = 0;
+  static uint32_t vozRecebidos = 0;
+  static uint32_t vozTocados = 0;
+  static uint32_t vozRecusados = 0;
+  static uint32_t vozDescartados = 0;
+  static int32_t vozPicoRx = 0;
+  if (M5Cardputer.Mic.record(vozMic, VOZ_SAMPLES, VOZ_RATE) && vozSobe.connected()) {
+    // Corpo chunked: tamanho em hexadecimal, dados, fim de bloco.
+    vozSobe.printf("%x\r\n", static_cast<unsigned>(VOZ_SAMPLES * sizeof(int16_t)));
+    vozSobe.write(reinterpret_cast<const uint8_t*>(vozMic), VOZ_SAMPLES * sizeof(int16_t));
+    vozSobe.print("\r\n");
+    vozEnviados += VOZ_SAMPLES * sizeof(int16_t);
   }
-  HTTPClient http;
-  http.begin(String(VOZ_SERVIDOR) + "/voz/aparelho/receber");
-  http.setTimeout(1500);
-  if (http.GET() == HTTP_CODE_OK) {
-    WiFiClient* stream = http.getStreamPtr();
-    size_t got = 0;
-    const uint32_t deadline = millis() + 1500;
-    while (got < sizeof(vozRx) && millis() < deadline) {
-      const int available = stream ? stream->available() : 0;
-      if (available <= 0) {
-        if (!http.connected()) break;
-        delay(2);
+  // Le tudo o que chegou do PC em cada ciclo: se ficar no socket, o atraso acumula-se.
+  // O que nao couber no anel (256 ms) e descartado, por isso o atraso fica limitado.
+  size_t orcamento = 32 * sizeof(vozAnel[0]);
+  while (orcamento > 0 && vozDesce.available() > 0) {
+    if (!vozAnelLivre[vozAnelAtual]) {  // sem bloco livre: descarta para o som nao atrasar
+      uint8_t lixo[256];
+      const size_t pedido = min(min(static_cast<size_t>(vozDesce.available()), sizeof(lixo)), orcamento);
+      const int n = vozDesce.read(lixo, pedido);
+      if (n <= 0) break;
+      vozDescartados += n;
+      orcamento -= n;
+      continue;
+    }
+    uint8_t* bloco = reinterpret_cast<uint8_t*>(vozAnel[vozAnelAtual]);
+    const size_t falta = sizeof(vozAnel[0]) - vozAnelPos;
+    const size_t pedido = min(min(static_cast<size_t>(vozDesce.available()), falta), orcamento);
+    const int n = vozDesce.read(bloco + vozAnelPos, pedido);
+    if (n <= 0) break;
+    vozAnelPos += n;
+    vozRecebidos += n;
+    orcamento -= n;
+    if (vozAnelPos == sizeof(vozAnel[0])) {
+      // Amplitude do que chega do PC: 0 quer dizer que o PC envia silencio.
+      for (size_t i = 0; i < VOZ_TOCA; ++i) {
+        const int32_t valor = vozAnel[vozAnelAtual][i] < 0 ? -static_cast<int32_t>(vozAnel[vozAnelAtual][i])
+                                                           : static_cast<int32_t>(vozAnel[vozAnelAtual][i]);
+        if (valor > vozPicoRx) vozPicoRx = valor;
+      }
+      vozAnelPos = 0;
+      if (M5Cardputer.Speaker.isPlaying(0) >= 2) {  // fila do altifalante cheia: descarta sem bloquear
+        ++vozRecusados;
         continue;
       }
-      got += stream->readBytes(vozRx + got, min(static_cast<size_t>(available), sizeof(vozRx) - got));
+      vozAnelLivre[vozAnelAtual] = false;
+      if (M5Cardputer.Speaker.playRaw(vozAnel[vozAnelAtual], VOZ_TOCA, VOZ_RATE, false, 1, 0)) {
+        ++vozTocados;
+        vozAnelAtual = (vozAnelAtual + 1) % VOZ_ANEL;
+      } else {
+        vozAnelLivre[vozAnelAtual] = true;
+        ++vozRecusados;
+      }
     }
-    got &= ~static_cast<size_t>(1);  // amostras de 16 bits completas
-    if (got >= 2) M5Cardputer.Speaker.playRaw(reinterpret_cast<const int16_t*>(vozRx), got / 2, VOZ_RATE, false, 1, 0);
   }
-  http.end();
+  if (millis() >= vozDiagAte) {
+    CPOS_LOGI("voz", "audio: enviados %u B, recebidos %u B, tocados %u, recusados %u, descartados %u B, pico_pc=%ld, altifalante a tocar=%d",
+              static_cast<unsigned>(vozEnviados), static_cast<unsigned>(vozRecebidos),
+              static_cast<unsigned>(vozTocados), static_cast<unsigned>(vozRecusados),
+              static_cast<unsigned>(vozDescartados), static_cast<long>(vozPicoRx),
+              M5Cardputer.Speaker.isPlaying(0) ? 1 : 0);
+    vozPicoRx = 0;
+    vozEnviados = vozRecebidos = vozTocados = vozRecusados = vozDescartados = 0;
+    vozDiagAte = millis() + 1000;
+  }
 }
 
 uint32_t vozLastPoll = 0;
@@ -340,8 +448,13 @@ void startCall() {
   call = CallState::Calling;
 #ifdef ARDUINO
   if (transport == Transport::Wifi) {
-    if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
-    if (!vozPost("/voz/aparelho/ligar")) call = CallState::Idle;
+    if (WiFi.status() == WL_CONNECTED) {
+      if (!vozPost("/voz/aparelho/ligar")) call = CallState::Idle;
+    } else {
+      // Sem Wi-Fi: tenta a rede guardada; update() liga a chamada ou abre a janela Wi-Fi.
+      vozPrecisaWifi = true;
+      Sabemos::autoConnectSaved();
+    }
   }
 #endif
 }
@@ -349,7 +462,9 @@ void startCall() {
 void endCall() {
 #ifdef ARDUINO
   if (call != CallState::Idle && transport == Transport::Wifi) vozPost("/voz/aparelho/desligar");
+  vozFecharFluxos();
 #endif
+  vozPrecisaWifi = false;
   call = CallState::Idle;
 }
 
@@ -440,6 +555,7 @@ void draw() {
 // Ao sair da app: o microfone para e o altifalante volta ao estado normal (sons das teclas).
 void close() {
 #ifdef ARDUINO
+  vozFecharFluxos();
   if (vozAudioReady) {
     M5Cardputer.Mic.end();
     M5Cardputer.Speaker.end();
@@ -452,6 +568,9 @@ void close() {
 void open() {
   view = View::Contacts;
 #ifdef ARDUINO
+  // A app Sabemos pode ter deixado imagens e feed na memoria (heap ~17 KB): sem heap
+  // o aparelho nao abre os fluxos da chamada e nao consegue enviar o fim da chamada.
+  Sabemos::releaseMemory();
   // Para receber chamadas do PC, a app Voz precisa do Wi-Fi ligado (mesmo com LoRa).
   if (WiFi.status() != WL_CONNECTED) Sabemos::autoConnectSaved();
 #endif
@@ -557,6 +676,21 @@ void vozAvisoDeMotivo() {
 
 void update() {
 #ifdef ARDUINO
+  if (vozPrecisaWifi) {
+    if (WiFi.status() == WL_CONNECTED) {
+      vozPrecisaWifi = false;
+      if (call == CallState::Calling && !vozPost("/voz/aparelho/ligar")) call = CallState::Idle;
+      if (view == View::Call) draw();
+    } else if (!Sabemos::autoConnectBusy()) {
+      // A rede guardada nao ligou (ou nao existe): pede a rede e a palavra-passe.
+      vozPrecisaWifi = false;
+      call = CallState::Idle;
+#ifdef CARDPUTER_WIFI_SETUP_EXPERIMENTAL
+      Sabemos::openWifiSettingsFromVoice();
+#endif
+      return;
+    }
+  }
   if (WiFi.status() != WL_CONNECTED) return;
   if (vozAvisoAte && millis() >= vozAvisoAte) {
     vozAvisoAte = 0;
@@ -572,12 +706,18 @@ void update() {
     if (view == View::Call) draw();
   }
   if (call == CallState::InCall) {
-    if (!vozAudioStart()) {
+    if (!vozAudioStart() || !vozAbrirFluxos()) {
       endCall();
       if (view == View::Call) draw();
       return;
     }
     vozCycle();
+    // O PC terminou a chamada: o servidor fecha o fluxo de descarga.
+    if (!vozSobe.connected() || (!vozDesce.connected() && vozDesce.available() == 0)) {
+      endCall();
+      if (view == View::Call) draw();
+      return;
+    }
   }
   // Sinalizacao: uma consulta por segundo.
   if (millis() - vozLastPoll < 1000) return;

@@ -43,3 +43,31 @@
 2026-12-18T17:32:13Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=3 event=0 ip=198.41.200.23
 2026-12-18T17:32:13Z INF Registered tunnel connection connIndex=3 connection=b3bd683f-4257-4277-b97a-51b041ea6786 event=0 ip=198.41.200.23 location=mad05 protocol=quic
 2026-12-18T18:42:17Z ERR Failed to refresh DNS local resolver error="lookup region1.v2.argotunnel.com: i/o timeout"
+2026-12-19T04:23:14Z WRN Serve tunnel error error="accept stream listener error: failed to accept QUIC stream: timeout: no recent network activity" connIndex=0 event=0 ip=198.41.192.47
+2026-12-19T04:23:14Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.192.47
+2026-12-19T04:23:15Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.192.167
+2026-12-19T04:23:16Z INF Registered tunnel connection connIndex=0 connection=5baf1747-8639-4da8-a52c-3caf032f4a66 event=0 ip=198.41.192.167 location=lis01 protocol=quic
+2026-12-19T05:35:58Z WRN Serve tunnel error error="datagram manager error: timeout: no recent network activity" connIndex=0 event=0 ip=198.41.192.167
+2026-12-19T05:35:58Z INF Retrying connection in up to 2s connIndex=0 event=0 ip=198.41.192.167
+2026-12-19T05:35:59Z WRN Serve tunnel error error="datagram manager error: timeout: no recent network activity" connIndex=1 event=0 ip=198.41.200.53
+2026-12-19T05:35:59Z INF Retrying connection in up to 2s connIndex=1 event=0 ip=198.41.200.53
+2026-12-19T05:35:59Z WRN Connection terminated error="datagram manager error: timeout: no recent network activity" connIndex=1
+2026-12-19T05:35:59Z WRN Serve tunnel error error="datagram manager error: timeout: no recent network activity" connIndex=2 event=0 ip=198.41.192.77
+2026-12-19T05:35:59Z INF Retrying connection in up to 2s connIndex=2 event=0 ip=198.41.192.77
+2026-12-19T05:36:00Z WRN Connection terminated error="datagram manager error: timeout: no recent network activity" connIndex=2
+2026-12-19T05:36:00Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=0 event=0 ip=198.41.192.37
+2026-12-19T05:36:00Z ERR Serve tunnel error error="datagram manager error: timeout: no recent network activity" connIndex=3 event=0 ip=198.41.200.23
+2026-12-19T05:36:00Z INF Retrying connection in up to 2s connIndex=3 event=0 ip=198.41.200.23
+2026-12-19T05:36:00Z INF Registered tunnel connection connIndex=0 connection=6cd7b9bf-7a30-4d46-b5d8-05d55b9b881f event=0 ip=198.41.192.37 location=lis01 protocol=quic
+2026-12-19T05:36:02Z WRN Connection terminated error="datagram manager error: timeout: no recent network activity" connIndex=3
+2026-12-19T05:36:11Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=3 event=0 ip=198.41.200.73
+2026-12-19T05:36:11Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=1 event=0 ip=198.41.200.113
+2026-12-19T05:36:11Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=2 event=0 ip=198.41.192.167
+2026-12-19T05:36:11Z INF Registered tunnel connection connIndex=2 connection=f16cc998-a5ed-46f8-8c19-88467cef3f9c event=0 ip=198.41.192.167 location=lis01 protocol=quic
+2026-12-19T05:36:11Z INF Registered tunnel connection connIndex=3 connection=d7b4a9e7-9df8-41dc-8106-433b5586774f event=0 ip=198.41.200.73 location=mad05 protocol=quic
+2026-12-19T05:36:12Z INF Registered tunnel connection connIndex=1 connection=e51c64dc-de61-4bde-916c-c2f4fef5131b event=0 ip=198.41.200.113 location=mad05 protocol=quic
+2026-12-19T05:36:36Z WRN Serve tunnel error error="accept stream listener error: failed to accept QUIC stream: Application error 0x0 (remote)" connIndex=2 event=0 ip=198.41.192.167
+2026-12-19T05:36:36Z INF Retrying connection in up to 2s connIndex=2 event=0 ip=198.41.192.167
+2026-12-19T05:36:37Z WRN Connection terminated error="accept stream listener error: failed to accept QUIC stream: Application error 0x0 (remote)" connIndex=2
+2026-12-19T05:36:44Z INF Tunnel connection curve preferences: [X25519MLKEM768 CurveID(65074) CurveP256] connIndex=2 event=0 ip=198.41.192.167
+2026-12-19T05:36:45Z INF Registered tunnel connection connIndex=2 connection=69db9448-be43-43ff-a0c1-cb51ab341ccb event=0 ip=198.41.192.167 location=lis01 protocol=quic
