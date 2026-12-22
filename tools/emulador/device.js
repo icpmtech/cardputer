@@ -217,6 +217,21 @@ function createDevice(broadcast) {
     }
   }
 
+  // RGB332 (1 byte: RRRGGGBB) -> RGB565 em 2 bytes, byte alto primeiro (o formato que o browser le).
+  function expandRgb332(bytes) {
+    const out = Buffer.alloc(bytes.length * 2);
+    for (let i = 0; i < bytes.length; ++i) {
+      const p = bytes[i];
+      const r5 = Math.round((((p >> 5) & 7) * 31) / 7);
+      const g6 = Math.round((((p >> 2) & 7) * 63) / 7);
+      const b5 = Math.round(((p & 3) * 31) / 3);
+      const v = (r5 << 11) | (g6 << 5) | b5;
+      out[i * 2] = (v >> 8) & 0xff;
+      out[i * 2 + 1] = v & 0xff;
+    }
+    return out;
+  }
+
   function handleFrameLine(line) {
     const parts = line.split(' ');
     const tag = parts[0];
@@ -228,27 +243,35 @@ function createDevice(broadcast) {
         state.height = h;
         state.fb = Buffer.alloc(w * h * 2);
       }
-      state.pendingFrame = { seq: parts[1], expected: Number(parts[4]), rows: [] };
+      // Formato dos pixeis: '332' = RGB332 (1 byte, firmware novo); sem campo = RGB565 (2 bytes).
+      const bpp = parts[5] === '332' ? 1 : 2;
+      state.pendingFrame = { seq: parts[1], expected: Number(parts[4]), rows: [], bpp };
     } else if (tag === '@@FR') {
       const frame = state.pendingFrame;
       if (!frame || frame.seq !== parts[1]) return;
       const y = Number(parts[2]);
       const mode = parts[3];
       const data = Buffer.from(parts[4] || '', 'base64');
-      const rowBytes = state.width * 2;
+      const rowBytes = state.width * 2;  // a linha enviada ao browser e sempre RGB565
+      const bpp = frame.bpp || 2;
+      const srcRowBytes = state.width * bpp;
       let row;
       if (mode === 'P') {
-        row = data;
+        if (data.length !== srcRowBytes) { row = null; }
+        else row = bpp === 2 ? data : expandRgb332(data);
       } else {
-        row = Buffer.alloc(rowBytes);
+        // Repeticoes: [quantas][pixel de bpp bytes], e o mesmo pixel repetido.
+        const pixels = Buffer.alloc(srcRowBytes);
         let offset = 0;
-        for (let i = 0; i + 2 < data.length && offset < rowBytes; i += 3) {
-          for (let k = 0; k < data[i] && offset < rowBytes; ++k) {
-            row[offset++] = data[i + 1];
-            row[offset++] = data[i + 2];
+        const step = 1 + bpp;
+        for (let i = 0; i + step - 1 < data.length && offset < srcRowBytes; i += step) {
+          const count = data[i];
+          for (let k = 0; k < count && offset < srcRowBytes; ++k) {
+            data.copy(pixels, offset, i + 1, i + step);
+            offset += bpp;
           }
         }
-        if (offset !== rowBytes) row = null;
+        row = offset === srcRowBytes ? (bpp === 2 ? pixels : expandRgb332(pixels)) : null;
       }
       if (!row || row.length !== rowBytes || y < 0 || y >= state.height) {
         frame.corrupt = true;

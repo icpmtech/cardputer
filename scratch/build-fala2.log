@@ -1,0 +1,459 @@
+Processing cardputer-adv-debug (board: m5stack-stamps3; platform: 
+platformio/espressif32@6.13.0; framework: arduino)
+--------------------------------------------------------------------------------
+Verbose mode can be enabled via `-v, --verbose` option
+warning: in the working copy of 'CardputerOS/MeshUi.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/LIVRO.md', LF will be replaced by CRLF the next time Git touches it
+PROGNAME: firmware-cardputer-adv-debug-2.7.26.eefdf28
+ESP32_FS_IMAGE_NAME: littlefs-cardputer-adv-debug-2.7.26.eefdf28
+CONFIGURATION: https://docs.platformio.org/page/boards/espressif32/m5stack-stamps3.html
+PLATFORM: Espressif 32 (6.13.0) > M5Stack StampS3
+HARDWARE: ESP32S3 240MHz, 320KB RAM, 8MB Flash
+DEBUG: Current (cmsis-dap) External (cmsis-dap, esp-bridge, esp-builtin, esp-prog, iot-bus-jtag, jlink, minimodule, olimex-arm-usb-ocd, olimex-arm-usb-ocd-h, olimex-arm-usb-tiny-h, olimex-jtag-tiny, tumpa)
+PACKAGES: 
+ - framework-arduinoespressif32 @ 3.20017.241212+sha.dcc1105b 
+ - tool-esptoolpy @ 2.41100.260830 (4.11.0) 
+ - tool-mklittlefs @ 1.203.210628 (2.3) 
+ - tool-openocd-esp32 @ 2.1100.20220706 (11.0) 
+ - toolchain-riscv32-esp @ 8.4.0+2021r2-patch5 
+ - toolchain-xtensa-esp32s3 @ 8.4.0+2021r2-patch5
+LDF: Library Dependency Finder -> https://bit.ly/configure-pio-ldf
+LDF Modes: Finder ~ chain, Compatibility ~ soft
+[nanopb] No generation needed.
+Found 108 compatible libraries
+Scanning dependencies...
+Dependency Graph
+|-- ESP8266 and ESP32 OLED driver for SSD1306 displays @ 4.4.1
+|-- OneButton @ 2.6.1
+|-- arduino-fsm @ 2.2.0
+|-- TinyGPSPlus @ 1.0.3
+|-- ArduinoThread @ 0.0.0+20261214105636
+|-- Nanopb @ 0.4.9+1
+|-- ErriezCRC32 @ 1.0.1
+|-- NonBlockingRTTTL @ 1.4.0
+|-- TBPubSubClient @ 2.12.1
+|-- NTPClient @ 3.2.1
+|-- Syslog @ 2.0.0
+|-- Adafruit BusIO @ 1.17.4
+|-- Adafruit Unified Sensor @ 1.1.15
+|-- Adafruit GFX Library @ 1.12.6
+|-- Adafruit NeoPixel @ 1.15.5
+|-- Adafruit SSD1306 @ 2.5.17
+|-- Adafruit BMP280 Library @ 3.0.0
+|-- Adafruit BMP085 Library @ 1.2.4
+|-- Adafruit BME280 Library @ 2.3.0
+|-- Adafruit DPS310 @ 1.1.6
+|-- Adafruit SH110X @ 2.1.14
+|-- Adafruit MCP9808 Library @ 2.0.2
+|-- Adafruit INA260 Library @ 1.5.3
+|-- Adafruit INA219 @ 1.2.3
+|-- Adafruit MPU6050 @ 2.2.9
+|-- Adafruit LIS3DH @ 1.3.0
+|-- Adafruit AHTX0 @ 2.0.6
+|-- Adafruit LSM6DS @ 4.7.4
+|-- Adafruit TSL2591 Library @ 1.4.5
+|-- EmotiBit MLX90632 @ 1.0.8
+|-- Adafruit MLX90614 Library @ 2.1.6
+|-- INA3221 @ 1.0.1
+|-- QMC5883LCompass @ 1.2.3
+|-- DFRobot_RTU @ 1.0.6
+|-- DFRobot_RainfallSensor @ 1.0.0
+|-- INA226 @ 0.6.6
+|-- SparkFun MAX3010x Pulse and Proximity Sensor Library @ 1.1.2
+|-- SparkFun 9DoF IMU Breakout - ICM 20948 - Arduino Library @ 1.3.2
+|-- ICM42670P @ 1.0.8
+|-- Adafruit LTR390 Library @ 1.1.2
+|-- Adafruit PCT2075 @ 1.0.6
+|-- DFRobot_BMM150 @ 1.0.0
+|-- SparkFun MMC5983MA Magnetometer Arduino Library @ 1.1.5
+|-- Adafruit TSL2561 @ 1.1.3
+|-- BH1750_WE @ 1.1.10
+|-- Adafruit SHTC3 Library @ 1.0.2
+|-- Adafruit BMP3XX Library @ 2.1.6
+|-- Adafruit MAX1704X @ 1.0.3
+|-- Adafruit LPS2X @ 2.0.6
+|-- Adafruit SHT31 Library @ 2.2.2
+|-- Adafruit VEML7700 Library @ 2.1.6
+|-- Adafruit SHT4x Library @ 1.0.5
+|-- SparkFun Qwiic Scale NAU7802 Arduino Library @ 1.0.6
+|-- ClosedCube OPT3001 @ 1.1.2
+|-- DFRobot_LarkWeatherStation @ 1.0.0
+|-- Sensirion Core @ 0.7.3
+|-- Sensirion I2C SCD4x @ 1.1.0
+|-- Sensirion I2C SFA3x @ 1.0.0
+|-- Sensirion I2C SCD30 @ 1.1.1
+|-- bsec2 @ 1.10.2610
+|-- BME68x Sensor library @ 1.3.40408
+|-- RadioLib @ 7.6.0
+|-- esp32_https_server @ 1.0.0
+|-- NimBLE-Arduino @ 1.4.3
+|-- libpax @ 1.1.1
+|-- XPowersLib @ 0.3.3
+|-- Crypto @ 0.4.0
+|-- ESP32 Codec2 @ 1.0.1
+|-- ESP8266 and ESP32 TFT driver for st7789 displays @ 0.0.3
+|-- audio-driver @ 0.2.1
+|-- ESP8266Audio @ 2.0.0
+|-- ESP8266SAM @ 1.1.0
+|-- M5Cardputer @ 1.1.1
+|-- HTTPClient @ 2.0.0
+|-- Preferences @ 2.0.0
+|-- SD @ 2.0.0
+|-- WiFi @ 2.0.0
+|-- WiFiClientSecure @ 2.0.0
+|-- SPI @ 2.0.0
+|-- WebServer @ 2.0.0
+|-- Wire @ 2.0.0
+|-- M5GFX @ 0.3.1
+|-- ESPmDNS @ 2.0.0
+|-- LittleFS @ 2.0.0
+|-- ESP32 Async UDP @ 2.0.0
+Building in release mode
+warning: in the working copy of 'CardputerOS/MeshUi.cpp', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/LIVRO.md', LF will be replaced by CRLF the next time Git touches it
+Using meshtastic platformio-custom.py, firmware version 2.7.26.eefdf28 on cardputer-adv-debug
+Using flags:
+-DAPP_VERSION=2.7.26.eefdf28
+-DAPP_VERSION_SHORT=2.7.26
+-DAPP_ENV=cardputer-adv-debug
+-DAPP_REPO=icpmtech/cardputer
+-DBUILD_EPOCH=1797638400
+-DUSERPREFS_RINGTONE_RTTTL=\"24:d=32,o=5,b=565:f6,p,f6,4p,p,f6,p,f6,2p,p,b6,p,b6,p,b6,p,b6,p,b,p,b,p,b,p,b,p,b,p,b,p,b,p,b,1p.,2p.,p\"
+-DUSERPREFS_TZ_STRING=\"tzplaceholder                                         \"
+Compiling .pio\build\cardputer-adv-debug\CardputerOS\MeshUi.cpp.o
+Compiling .pio\build\cardputer-adv-debug\CardputerOS\WifiCsi.cpp.o
+Compiling .pio\build\cardputer-adv-debug\CardputerOS\WifiDiagnostics.cpp.o
+Compiling .pio\build\cardputer-adv-debug\CardputerOS\WifiVault.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\BluetoothCommon.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\CardputerOSAdapter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\DebugConfiguration.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\DisplayFormatters.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\FSCommon.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\Fusion\FusionAhrs.c.o
+Compiling .pio\build\cardputer-adv-debug\src\Fusion\FusionCompass.c.o
+Compiling .pio\build\cardputer-adv-debug\src\Fusion\FusionOffset.c.o
+Compiling .pio\build\cardputer-adv-debug\src\GpioLogic.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\MeshtasticAppAdapter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\MeshtasticMainAdapter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\MessageStore.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\Observer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\Power.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\PowerFSM.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\PowerMon.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\RedirectablePrint.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\SPILock.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\SafeFile.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\SerialConsole.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\airtime.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\buzz\BuzzerFeedbackThread.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\buzz\buzz.cpp.o
+In file included from src\MeshtasticMainAdapter.cpp:1:
+src\main.cpp: In function 'void meshtasticSetup()':
+src\main.cpp:368:26: warning: unused variable 'screen_geometry' [-Wunused-variable]
+     OLEDDISPLAY_GEOMETRY screen_geometry = GEOMETRY_128_64;
+                          ^~~~~~~~~~~~~~~
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\BinarySemaphoreFreeRTOS.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\BinarySemaphorePosix.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\InterruptableDelay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\Lock.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\LockGuard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\NotifiedWorkerThread.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\concurrency\OSThread.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\detect\ScanI2C.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\detect\ScanI2CConsumer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\detect\ScanI2CTwoWire.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\detect\reClockI2C.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\gps\GPS.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\gps\GPSUpdateScheduling.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\gps\GeoCoord.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\gps\NMEAWPL.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\gps\RTC.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\EInkDisplay2.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\EInkDynamicDisplay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\EInkParallelDisplay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\EmoteRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\Panel_sdl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\Screen.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\ScreenGlobals.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\SharedUIDisplay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\TFTDisplay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\TimeFormatters.cpp.o
+src\detect\ScanI2CTwoWire.cpp: In member function 'virtual void ScanI2CTwoWire::scanPort(ScanI2C::I2CPort, uint8_t*, uint8_t)':
+src\detect\ScanI2CTwoWire.cpp:398:21: warning: this statement may fall through [-Wimplicit-fallthrough=]
+                     if (type == DPS310) {
+                     ^~
+src\detect\ScanI2CTwoWire.cpp:401:17: note: here
+                 default:
+                 ^~~~~~~
+Compiling .pio\build\cardputer-adv-debug\src\graphics\VirtualKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\ClockRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\CompassRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\DebugRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\MenuHandler.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\MessageRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\NodeListRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\NotificationRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\draw\UIRenderer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\emotes.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\EinkDisplayFonts.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\OLEDDisplayFontsCS.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\OLEDDisplayFontsGR.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\OLEDDisplayFontsPL.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\OLEDDisplayFontsRU.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\fonts\OLEDDisplayFontsUA.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\graphics\tftSetup.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\BBQ10Keyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\ButtonThread.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\CardputerKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\ExpressLRSFiveWay.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\HackadayCommunicatorKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\HapticFeedback.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\InputBroker.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\LinuxInput.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\LinuxInputImpl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\MPR121Keyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\RotaryEncoderImpl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\RotaryEncoderInterruptBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\RotaryEncoderInterruptImpl1.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\SeesawRotary.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\SerialKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\SerialKeyboardImpl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TCA8418Keyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TCA8418KeyboardBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TDeckProKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TLoraPagerKeyboard.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TouchScreenBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TouchScreenImpl1.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TrackballInterruptBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\TrackballInterruptImpl1.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\UpDownInterruptBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\UpDownInterruptImpl1.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\cardKbI2cImpl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\i2cButton.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\kbI2cBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\kbMatrixBase.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\input\kbMatrixImpl.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\memGet.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\meshUtils.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\Channels.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\CryptoEngine.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\Default.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\FloodingRouter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\HardwareRNG.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\InterfacesTemplates.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LLCC68Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LR1110Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LR1120Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LR1121Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LR11x0Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LR20x0Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\LoRaFEMInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\MeshModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\MeshPacketQueue.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\MeshService.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\NextHopRouter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\NodeDB.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\PacketCache.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\PacketHistory.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\PhoneAPI.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\PositionPrecision.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\ProtobufModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\RF95Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\RadioInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\RadioLibInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\RadioLibRF95.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\ReliableRouter.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\Router.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\STM32WLE5JCInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\SX1262Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\SX1268Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\SX126xInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\SX1280Interface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\SX128xInterface.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\StreamAPI.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\Throttle.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\TransmitHistory.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\TypeConversions.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\aes-ccm.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\api\PacketAPI.cpp.o
+src\mesh\Router.cpp: In member function 'virtual ErrorCode Router::send(meshtastic_MeshPacket*)':
+src\mesh\Router.cpp:366:22: warning: unused variable 'chIndex' [-Wunused-variable]
+         ChannelIndex chIndex = p->channel; // keep as a local because we are about to change it
+                      ^~~~~~~
+Compiling .pio\build\cardputer-adv-debug\src\mesh\api\ServerAPI.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\api\WiFiServerAPI.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\api\ethServerAPI.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\compression\unishox2.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\admin.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\apponly.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\atak.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\cannedmessages.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\channel.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\clientonly.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\config.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\connection_status.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\device_ui.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\deviceonly.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\interdevice.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\localonly.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\mesh.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\module_config.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\mqtt.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\paxcount.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\portnums.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\powermon.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\remote_hardware.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\rtttl.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\serial_hal.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\storeforward.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\telemetry.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\generated\meshtastic\xmodem.pb.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\http\ContentHandler.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\http\ContentHelper.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\http\WebServer.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\mesh-pb-constants.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mesh\wifi\WiFiAPClient.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\AdminModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\AtakPluginModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\CannedMessageModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\DetectionSensorModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\DropzoneModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\ExternalNotificationModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\GenericThreadModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\KeyVerificationModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Modules.cpp.o
+src\mesh\aes-ccm.cpp: In function 'int constant_time_compare(const void*, const void*, size_t)':
+src\mesh\aes-ccm.cpp:24:76: warning: type qualifiers ignored on cast result type [-Wignored-qualifiers]
+     const volatile uint8_t *volatile a = (const volatile uint8_t *volatile)a_;
+                                                                            ^~
+src\mesh\aes-ccm.cpp:25:76: warning: type qualifiers ignored on cast result type [-Wignored-qualifiers]
+     const volatile uint8_t *volatile b = (const volatile uint8_t *volatile)b_;
+                                                                            ^~
+Compiling .pio\build\cardputer-adv-debug\src\modules\NeighborInfoModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\NodeInfoModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\OnScreenKeyboardModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\PositionModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\PowerStressModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\RangeTestModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\RemoteHardwareModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\ReplyBotModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\ReplyModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\RoutingModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\SerialModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\StatusLEDModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\StatusMessageModule.cpp.o
+src\modules\KeyVerificationModule.cpp: In member function 'virtual bool KeyVerificationModule::handleReceivedProtobuf(const meshtastic_MeshPacket&, meshtastic_KeyVerification*)':
+src\modules\KeyVerificationModule.cpp:89:32: warning: unused variable 'optionsArray' [-Wunused-variable]
+             static const char *optionsArray[] = {"Reject", "Accept"};
+                                ^~~~~~~~~~~~
+src\modules\KeyVerificationModule.cpp: At global scope:
+src\modules\KeyVerificationModule.cpp:89:32: warning: 'optionsArray' defined but not used [-Wunused-variable]
+Compiling .pio\build\cardputer-adv-debug\src\modules\StoreForwardModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\SystemCommandsModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\AirQualityTelemetry.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\DeviceTelemetry.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\EnvironmentTelemetry.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\HealthTelemetry.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\HostMetrics.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\PowerTelemetry.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\AHT10.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BH1750Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BME280Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BME680Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BMP085Sensor.cpp.o
+src\modules\StatusLEDModule.cpp: In member function 'void StatusLEDModule::setPowerLED(bool)':
+src\modules\StatusLEDModule.cpp:280:13: warning: unused variable 'ledState' [-Wunused-variable]
+     uint8_t ledState = LEDon ? LED_STATE_ON : LED_STATE_OFF;
+             ^~~~~~~~
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BMP280Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\BMP3XXSensor.cpp.o
+src\modules\SystemCommandsModule.cpp: In member function 'int SystemCommandsModule::handleInputEvent(const InputEvent*)':
+src\modules\SystemCommandsModule.cpp:99:25: warning: unused variable 'msg' [-Wunused-variable]
+             const char *msg =
+                         ^~~
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\CGRadSensSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\DFRobotGravitySensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\DFRobotLarkSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\DPS310Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\INA219Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\INA226Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\INA260Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\INA3221Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\IndicatorSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\LPS22HBSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\LTR390UVSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\MAX17048Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\MAX30102Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\MCP9808Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\MLX90614Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\MLX90632Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\NAU7802Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\OPT3001Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\PCT2075Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\PMSA003ISensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\RAK12035Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\RAK9154Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\RCWL9620Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SCD30Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SCD4XSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SEN5XSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SFA30Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SHT31Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SHT4XSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\SHTC3Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\T1000xSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\TSL2561Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\TSL2591Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\TelemetrySensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\VEML7700Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\Sensor\nullSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\Telemetry\UnitConversions.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\TextMessageModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\TraceRouteModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\WaypointModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\esp32\AudioModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\modules\esp32\PaxcounterModule.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\BMA423Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\BMI270Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\BMM150Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\BMX160Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\ICM20948Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\ICM42607PSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\LIS3DHSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\LSM6DS3Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\MMC5983MASensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\MPU6050Sensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\MotionSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\QMA6100PSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\motion\STK8XXXSensor.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mqtt\MQTT.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\mqtt\ServiceEnvelope.cpp.o
+src\motion\ICM42607PSensor.cpp: In member function 'virtual int32_t ICM42607PSensor::runOnce()':
+src\motion\ICM42607PSensor.cpp:74:13: warning: variable 'x' set but not used [-Wunused-but-set-variable]
+     int16_t x = 0;
+             ^
+src\motion\ICM42607PSensor.cpp:75:13: warning: variable 'y' set but not used [-Wunused-but-set-variable]
+     int16_t y = 0;
+             ^
+src\motion\ICM42607PSensor.cpp:76:13: warning: variable 'z' set but not used [-Wunused-but-set-variable]
+     int16_t z = 0;
+             ^
+Compiling .pio\build\cardputer-adv-debug\src\network-stubs.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\nimble\NimbleBluetooth.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\platform\esp32\ESP32CryptoEngine.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\platform\esp32\MeshtasticOTA.cpp.o
+Compiling .pio\build\cardputer-adv-debug\src\platform\esp32\SimpleAllocator.cpp.o
+*** [.pio\build\cardputer-adv-debug\src\platform\esp32\SimpleAllocator.cpp.o] Error 143
+*** [.pio\build\cardputer-adv-debug\src\platform\esp32\MeshtasticOTA.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\platform\esp32\ESP32CryptoEngine.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\nimble\NimbleBluetooth.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\network-stubs.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\mqtt\ServiceEnvelope.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\mqtt\MQTT.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\STK8XXXSensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\QMA6100PSensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\MotionSensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\MPU6050Sensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\MMC5983MASensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\LSM6DS3Sensor.cpp.o] Error 1
+*** [.pio\build\cardputer-adv-debug\src\motion\LIS3DHSensor.cpp.o] Error 1

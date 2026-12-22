@@ -24,6 +24,8 @@ class Preferences {
     return true;
   }
   void end() {}
+  uint8_t getUChar(const char*, uint8_t defaultValue = 0) { return defaultValue; }
+  size_t putUChar(const char*, uint8_t) { return 1; }
   bool getBool(const char* key, bool defaultValue = false) {
     auto it = testPreferences().find(prefix_ + key);
     return it == testPreferences().end() ? defaultValue : it->second;

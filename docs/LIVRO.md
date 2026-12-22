@@ -10,9 +10,9 @@
 
 [Instalador USB do Cardputer OS](https://livro.sabemos.app/flash/) — consulte a disponibilidade da imagem; a gravacao substitui o firmware existente.
 
-**2.ª edição.** Inclui os capítulos 19 a 24: Wi-Fi CSI, espelho de depuração, som e redes, galeria, Sub-GHz e catálogo de apps. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
+**2.ª edição.** Inclui os capítulos 19 a 28: Wi-Fi CSI, espelho de depuração, som e redes, galeria, Sub-GHz, catálogo de apps, micro-kernel e memória, voz, sintetizador de fala e um resumo do estado atual. As capturas das apps foram tiradas no emulador com o firmware do aparelho.
 
-Este livro é um percurso prático pelo **M5Stack Cardputer ADV**, desde os primeiros conceitos de hardware e C++ até à exploração do Cardputer OS e das suas aplicações. Ao longo de 26 capítulos, vai escrever pequenos programas, conhecer o firmware real e aprender a testar as suas ideias.
+Este livro é um percurso prático pelo **M5Stack Cardputer ADV**, desde os primeiros conceitos de hardware e C++ até à exploração do Cardputer OS e das suas aplicações. Ao longo de 28 capítulos, vai escrever pequenos programas, conhecer o firmware real e aprender a testar as suas ideias.
 
 ### Para quem é
 
@@ -30,7 +30,7 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 
 ![Percurso do livro: conhecer o hardware, programar e criar aplicacoes](imagens/percurso-livro.svg)
 
-## Indice dos 26 capitulos
+## Indice dos 28 capitulos
 
 | Numero | Capitulo | Resultado da aprendizagem |
 | --- | --- | --- |
@@ -60,10 +60,12 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 | 24 | [Apps: catalogo online e instalador](capitulos/24-apps-catalogo/README.md) | Catalogo M5Burner em fluxo, imagens .bin, ota_1, modo instalador e o bootloader de recuperacao |
 | 25 | [Micro-kernel e gestao de memoria](capitulos/25-microkernel-memoria/README.md) | Porque falta RAM, o que a fase 1 do micro-kernel faz e ler @@PROC e @@MEM |
 | 26 | [Voz pelo Cardputer e pelo PC](capitulos/26-voz/README.md) | Chamada Wi-Fi, toque e janela CHAMADA DO PC, acesso pela web com token |
+| 27 | [Sintetizador de fala e sons do Meshtastic](capitulos/27-sintetizador-fala/README.md) | Gerar som em blocos de 1,5 KB, ler mensagens do Meshtastic e ajustar o volume com Fn |
+| 28 | [Resumo em texto simples](capitulos/28-resumo-simples/README.md) | Estado de GPS, mapas, sintetizador, volume, chamada com o PC e LoRa, e como confirmar no aparelho |
 
 ## Numeracao
 
-- **Capitulos** numerados de 01 a 24, pela ordem de estudo.
+- **Capitulos** numerados de 01 a 28, pela ordem de estudo.
 - **Figuras** numeradas por capitulo: "Figura 19.4" e a quarta figura do capitulo 19. As figuras dos capitulos 1 a 13 mantem a numeracao original.
 - **Paginas:** no **Modo livro** o rodape mostra o capitulo e a pagina (por exemplo "Cap. 19 | Pagina 3 de 12"). No EPUB, a numeracao de paginas e a do leitor.
 
@@ -71,7 +73,7 @@ Nem todas as experiências exigem periféricos adicionais. As que usam CAPs de r
 
 No leitor web, escolha **Modo livro** para virar paginas com os botoes ou as setas esquerda e direita. Em **Leitura Aa** pode mudar o tema, o tipo e o tamanho de letra; as preferencias ficam guardadas neste navegador. Use **Leitura continua** para voltar ao formato normal. Blocos de codigo e tabelas extensas podem ser percorridos dentro da pagina; os links do capitulo abrem os capitulos seguintes.
 
-Se está a começar, siga os capítulos 1 a 12 pela ordem. Para explorar uma funcionalidade específica, consulte os capítulos 13 a 24 e regresse aos fundamentos sempre que precisar. O emulador ajuda a conhecer os ecrãs, mas não substitui os testes no dispositivo.
+Se está a começar, siga os capítulos 1 a 12 pela ordem. Para explorar uma funcionalidade específica, consulte os capítulos 13 a 28 e regresse aos fundamentos sempre que precisar. O emulador ajuda a conhecer os ecrãs, mas não substitui os testes no dispositivo.
 
 1. Leia o objetivo e observe a imagem.
 2. Siga o diagrama antes de ler o codigo.
@@ -100,6 +102,8 @@ Os capitulos 5 e 7 apresentam sketches independentes. O capitulo 8 explica alter
 O [firmware atual](../CardputerOS/CardputerOS.cpp) reune um menu de apps, biblioteca e explorador de TXT, definicoes, sensores, Sabemos e Meshtastic. Outras funcionalidades incluem GPS, Mercado, Wi-Fi CSI, depuracao e catalogo de apps, conforme a variante e o hardware disponivel. Audio Lab e uma experiencia de gravacao no microSD; o envio Wi-Fi ainda nao foi testado no aparelho. Meshtastic usa BLE para configuracao e LoRa para a malha; iniciar Sabemos desliga BLE ate reiniciar.
 
 O Cardputer OS e um ambiente de apps integradas, nao um kernel independente. O catalogo e o instalador de imagens de firmware sao experimentais: consulte o [capitulo 24](capitulos/24-apps-catalogo/README.md) e confirme as limitacoes antes de gravar.
+
+Desde a fase 1 do micro-kernel, o Nivel, a Bateria, o Ultrassom, o Som, o GPS (caminho sem Meshtastic), o Localizador e a Calculadora RF correm em tarefas proprias, com o barramento I2C protegido por um mutex (capitulo 25). O estado de cada funcionalidade, e o que ainda falta confirmar no aparelho, esta no capitulo 28.
 
 Notas, brilho persistente, marcadores persistentes e Unicode completo continuam a ser ideias futuras; as opcoes de som ja sao guardadas. A app Contador e a integracao de Ajuda sao exercicios, nao funcionalidades adicionadas automaticamente ao firmware principal.
 

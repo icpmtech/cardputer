@@ -61,7 +61,8 @@ Stats stats() {
 // desliga, volta a reservar-se. Sem esta reserva, o Meshtastic e as apps partem o
 // heap e o maior bloco cai abaixo dos ~28 KB que o Wi-Fi precisa.
 namespace {
-constexpr size_t RESERVE_BYTES = 36u * 1024u;
+// 32 KB: no aparelho o maior bloco livre no arranque e 36852 B; 36 KB falhava por 12 bytes.
+constexpr size_t RESERVE_BYTES = 32u * 1024u;
 void* reserved = nullptr;
 }  // namespace
 

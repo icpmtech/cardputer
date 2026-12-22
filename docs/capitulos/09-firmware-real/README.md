@@ -87,7 +87,7 @@ Os offsets nao representam o numero de caracteres visiveis: quebras de linha e s
 
 O leitor usa 39 colunas por 11 linhas. Cada abertura permite ate 2048 paginas. A posicao perde-se ao sair porque os offsets sao reinicializados na abertura seguinte.
 
-`drawPage()` faz leitura sincrona: so depois de terminar volta ao ciclo de entrada. Ler uma pagina de cada vez limita o trabalho, mas nao transforma o firmware em multitarefa entre apps.
+`drawPage()` faz leitura sincrona: so depois de terminar volta ao ciclo de entrada. Ler uma pagina de cada vez limita o trabalho, mas nao transforma o firmware em multitarefa entre apps. Desde a fase 1 do micro-kernel, algumas apps leem sensores em tarefas proprias; o capitulo 25 explica como e porque.
 
 A lista tambem e obtida numa operacao sincrona. Esta arquitetura e adequada para aprender, mas deve ser medida antes de prometer tempos de resposta.
 

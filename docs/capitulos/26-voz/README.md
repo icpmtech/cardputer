@@ -13,6 +13,17 @@ A app **Voz** tem contactos e um ecra de chamada. O transporte Wi-Fi e o unico
 que funciona nesta versao: o transporte LoRa ainda nao transmite voz (ver o
 ponto 8).
 
+```mermaid
+flowchart LR
+    Mic[Microfone do Cardputer] -->|blocos| Wifi[Wi-Fi local]
+    Wifi --> Srv[Servidor de voz<br/>porta 4181]
+    Srv --> Pag[Pagina do PC<br/>voz.html]
+    Pag -->|token| Srv
+    Srv -->|blocos| Alt[Altifalante do Cardputer]
+```
+
+*Figura 26.0: o audio segue pela rede local; o acesso pela web exige o token.*
+
 ## 1. As tres partes
 
 | Parte | Onde esta | Funcao |

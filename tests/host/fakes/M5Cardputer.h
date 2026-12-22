@@ -73,6 +73,9 @@ struct TestDisplay {
     op.x = cx; op.y = cy; op.radius = radius; op.color = static_cast<uint32_t>(color);
     ops.push_back(op);
   }
+  void setClipRect(int, int, int, int) {}
+  void clearClipRect() {}
+  void fillCircle(int, int, int, int) {}
   void drawLine(int x0, int y0, int x1, int y1, int color) {
     ++linesDrawn;
     DrawOp op;
@@ -214,7 +217,10 @@ struct TestSpeaker {
   bool begin() { return beginResult; }
   bool isEnabled() const { return enabled; }
   void end() { pending = 0; }
-  void stop(uint8_t) {}
+  void stop(uint8_t = 0) {}
+  struct SpeakerConfig { int dma_buf_len = 0; int dma_buf_count = 0; };
+  SpeakerConfig config() const { return {}; }
+  void config(const SpeakerConfig&) {}
   void setVolume(uint8_t value) { volume = value; }
   size_t isPlaying(uint8_t) const { return pending; }
   bool playRaw(const int16_t*, size_t, uint32_t, bool, uint32_t, int) {

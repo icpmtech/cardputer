@@ -1,0 +1,19 @@
+Emulador Cardputer OS em http://localhost:4181/
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: arranque: heap 195 KB, maior 107 KB, minimo 146 KB
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: abrir Sabemos: heap 195 KB, maior 107 KB, minimo 146 KB
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] sabemos: ao fechar: orcamento usado=0 pico=0 blocos=0
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] grove: GPIO1: escrita alta->0 baixa->0 | pull-up=0 pull-down=0
+[I] grove: GPIO2: escrita alta->0 baixa->0 | pull-up=0 pull-down=0
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: reserva para Wi-Fi: ok (36 KB)
+[I] mem: abrir Sabemos: heap 195 KB, maior 107 KB, minimo 146 KB
+[I] mem: reserva para Wi-Fi: ok (36 KB)

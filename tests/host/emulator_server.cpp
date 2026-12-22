@@ -128,6 +128,10 @@ const char* screenName(CardputerOS::Screen screen) {
     case Screen::SoundMeter: return "SoundMeter";
     case Screen::Battery: return "Battery";
     case Screen::Ultrasonic: return "Ultrasonic";
+    case Screen::Processes: return "Processes";
+    case Screen::Voice: return "Voice";
+    case Screen::HamLocator: return "HamLocator";
+    case Screen::HamCalc: return "HamCalc";
   }
   return "Unknown";
 }

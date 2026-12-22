@@ -1,0 +1,21 @@
+[I] mem: reserva para Wi-Fi: ok (32 KB)
+[I] mem: arranque: heap 69 KB, maior 35 KB, minimo 39 KB
+DBG ultraEntry start
+[I] grove: GPIO1: escrita alta->0 baixa->0 | pull-up=0 pull-down=0
+[I] grove: GPIO2: escrita alta->0 baixa->0 | pull-up=0 pull-down=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG ultra measured valid=0
+DBG levelEntry start

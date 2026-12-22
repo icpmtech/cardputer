@@ -2,6 +2,8 @@
 #include "Ui.h"
 #include "Sound.h"
 #include "MeshSounds.h"
+#include "Speech.h"
+#include "DebugLog.h"
 #include "WifiVault.h"
 #include "MemoryManager.h"
 #include "Language.h"
@@ -63,6 +65,18 @@ void drawItem(int item, int y, const char* label, const char* value) {
   display.printf("< %s >", value);
 }
 
+// 0 = nada, 1 = sons de interface, 2 = sons e leitura das mensagens recebidas.
+int meshSoundState() {
+  if (!MeshSounds::enabled()) return 0;
+  return Speech::enabled() ? 2 : 1;
+}
+
+void setMeshSoundState(int estado) {
+  MeshSounds::setEnabled(estado != 0);
+  Speech::setEnabled(estado == 2);
+  CPOS_LOGI("ajustes", "audio mesh: escrito %d, lido %d", estado, meshSoundState());
+}
+
 void changeSelected(bool increase) {
   if (selectedItem == Brightness) {
     if (increase && brightnessPercent < 100) brightnessPercent += 25;
@@ -74,7 +88,11 @@ void changeSelected(bool increase) {
   } else if (selectedItem == QuoteSound) {
     Sound::setQuotesEnabled(!Sound::quotesEnabled());
   } else if (selectedItem == MeshSound) {
-    MeshSounds::setEnabled(!MeshSounds::enabled());
+    // Tres estados numa so linha: NAO -> SONS -> VOZ -> NAO (setas ou ENTER).
+    // SONS: sons WAV/tom ao receber e enviar. VOZ: le a mensagem recebida em voz alta.
+    const int estado = meshSoundState();
+    const int seguinte = increase ? (estado + 1) % 3 : (estado + 2) % 3;
+    setMeshSoundState(seguinte);
 #ifdef CPOS_MESH_SETTING
   } else if (selectedItem == Mesh) {
     confirmMesh = true;
@@ -135,8 +153,11 @@ void drawSettings() {
   std::snprintf(freeText, sizeof(freeText), "%u KB%s",
                 static_cast<unsigned>(memory.freeHeap / 1024), memory.wifiOn ? " +Wi-Fi" : "");
   drawItem(FreeMemory, 58, Language::text("Memoria livre", "Free memory", "Memoria libre", "Memoire libre"), freeText);
-  drawItem(MeshSound, 70, Language::text("Sons Meshtastic", "Meshtastic sounds", "Sonidos Meshtastic", "Sons Meshtastic"),
-           MeshSounds::enabled() ? yes : no);
+  const int estadoMesh = meshSoundState();
+  const char* valorMesh = estadoMesh == 0 ? no
+      : estadoMesh == 1 ? Language::text("SONS", "SOUNDS", "SONIDOS", "SONS")
+                        : Language::text("VOZ", "VOICE", "VOZ", "VOIX");
+  drawItem(MeshSound, 70, Language::text("Audio Meshtastic", "Meshtastic audio", "Audio Meshtastic", "Audio Meshtastic"), valorMesh);
 #ifdef CPOS_MESH_SETTING
   drawItem(Mesh, 82, "Meshtastic",
            !AppStore::meshEnabled() ? no : AppStore::installerMode() ? "TEMP" : yes);

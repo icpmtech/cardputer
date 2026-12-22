@@ -1,0 +1,7 @@
+Falha ao compilar o emulador.
+At D:\cardputer\tests\host\Build-Emulator.ps1:60 char:28
++ if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar o emulador.' }
++                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (Falha ao compilar o emulador.:String) [], RuntimeException
+    + FullyQualifiedErrorId : Falha ao compilar o emulador.
+ 

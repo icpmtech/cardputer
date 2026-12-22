@@ -22,7 +22,7 @@ OUTPUT = DOCS / "aprender-cardputer.epub"
 TITLE = "Cardputer ADV: do Zero ao Seu Próprio Sistema"
 AUTHOR = "Dr. Pedro Martins"
 CHAPTERS = sorted((DOCS / "capitulos").glob("*/README.md"))
-EXPECTED_CHAPTERS = 24
+EXPECTED_CHAPTERS = 28
 # Capa e contracapa: geradas por scripts/Generate-Capas.py.
 COVER_SVG = DOCS / "imagens" / "capa.svg"
 BACK_COVER_SVG = DOCS / "imagens" / "contracapa.svg"
