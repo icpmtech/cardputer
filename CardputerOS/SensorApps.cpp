@@ -1,5 +1,6 @@
 #include "SensorApps.h"
 #include "DebugLog.h"
+#include "AppTask.h"
 #include "SensorMath.h"
 #include "Sound.h"
 #include "Ui.h"
@@ -108,14 +109,62 @@ void drawLevel() {
   d.setTextColor(UI_TEXT, UI_BACKGROUND);
 }
 
-void updateLevel(uint32_t now) {
-  float ax, ay, az;
-  imuOk = readAccel(&ax, &ay, &az);
-  if (imuOk) {
-    lastTilt = tiltFromAccel(ax, ay, az);
-    lastG = magnitude(ax, ay, az);
-    if (lastG > peakG) peakG = lastG;
+// Tarefa propria do nivel: so ela le o IMU (I2C, sempre dentro do mutex do barramento).
+// Publica inclinacao, aceleracao e pico; a UI copia e desenha. Mensagem 1 = pico := aceleracao atual.
+struct LevelSnapshot {
+  Tilt tilt;
+  float g;
+  float peak;
+  bool ok;
+};
+constexpr uint8_t LEVEL_CMD_RESET_PEAK = 1;
+AppTask::Task levelTask;
+AppTask::SharedValue<LevelSnapshot> levelShared;
+
+void levelEntry(AppTask::Task& self, void*) {
+  Tilt tilt = {0, 0};
+  float g = 0;
+  float peak = 0;
+  AppTask::Message message;
+  while (!self.stopRequested()) {
+    while (self.toApp.pop(message, 0)) {
+      if (message.kind == LEVEL_CMD_RESET_PEAK) peak = g;
+    }
+    float ax = 0, ay = 0, az = 0;
+    bool ok = false;
+    {
+      AppTask::BusGuard bus;
+      ok = readAccel(&ax, &ay, &az);
+    }
+    if (ok) {
+      tilt = tiltFromAccel(ax, ay, az);
+      g = magnitude(ax, ay, az);
+      if (g > peak) peak = g;
+    }
+    levelShared.set(LevelSnapshot{tilt, g, peak, ok});
+    AppTask::sleepMs(20);
   }
+  self.markDone();
+}
+
+void startLevelTask() {
+  levelShared.set(LevelSnapshot{{0, 0}, 0, 0, false});
+  if (!levelTask.start("nivel-imu", 4096, 1, &levelEntry, nullptr)) {
+    CPOS_LOGE("nivel", "tarefa do IMU nao arrancou");
+  }
+}
+
+void stopLevelTask() {
+  if (!levelTask.stop(300)) CPOS_LOGW("nivel", "tarefa do IMU ainda nao terminou (300 ms)");
+}
+
+void updateLevel(uint32_t now) {
+  // A UI copia o ultimo estado publicado pela tarefa (nao toca no IMU).
+  const LevelSnapshot snap = levelShared.get();
+  lastTilt = snap.tilt;
+  lastG = snap.g;
+  peakG = snap.peak;
+  imuOk = snap.ok;
   if (now - lastDraw >= 100) {
     lastDraw = now;
     drawLevel();
@@ -239,24 +288,81 @@ void drawSound() {
   }
 }
 
-void updateSound(uint32_t now) {
-  while (const int16_t* block = nextMicBlock()) {
-    const float level = dbfs(block, MIC_BLOCK);
-    // Ataque rapido, descida lenta (como um VU).
-    shown = level > shown ? level : shown - 0.6f;
-    if (shown < level) shown = level;
-    if (level > peakDb) peakDb = level;
-    if (level > slotMax) slotMax = level;
+// Tarefa propria do microfone: so ela le o microfone (I2S) e calcula os niveis.
+// Publica uma copia do estado; a UI so le essa copia e desenha. Mensagem 1 = pico := nivel atual.
+struct SoundSnapshot {
+  float shown;
+  float peakDb;
+  int8_t history[HISTORY];
+  int historyHead;
+};
+constexpr uint8_t SOUND_CMD_RESET_PEAK = 1;
+AppTask::Task soundTask;
+AppTask::SharedValue<SoundSnapshot> soundShared;
+
+void soundEntry(AppTask::Task& self, void*) {
+  // Estado local da tarefa (so esta tarefa o escreve).
+  float level_shown = DBFS_FLOOR;
+  float level_peak = DBFS_FLOOR;
+  float slot_max = DBFS_FLOOR;
+  uint32_t slot_start = millis();
+  int8_t hist[HISTORY];
+  for (int i = 0; i < HISTORY; ++i) hist[i] = static_cast<int8_t>(DBFS_FLOOR);
+  int head = 0;
+  AppTask::Message message;
+  while (!self.stopRequested()) {
+    while (self.toApp.pop(message, 0)) {
+      if (message.kind == SOUND_CMD_RESET_PEAK) level_peak = level_shown;
+    }
+    // No maximo 4 blocos por volta: assim a tarefa volta sempre a ver o pedido de paragem.
+    for (int drained = 0; drained < 4; ++drained) {
+      const int16_t* block = nextMicBlock();
+      if (!block) break;
+      const float level = dbfs(block, MIC_BLOCK);
+      // Ataque rapido, descida lenta (como um VU).
+      level_shown = level > level_shown ? level : level_shown - 0.6f;
+      if (level_shown < level) level_shown = level;
+      if (level > level_peak) level_peak = level;
+      if (level > slot_max) slot_max = level;
 #if !CPOS_SENSOR_HW
-    break;
+      break;
 #endif
+    }
+    const uint32_t now = millis();
+    if (now - slot_start >= 250) {
+      slot_start = now;
+      hist[head] = static_cast<int8_t>(slot_max < -127 ? -127 : slot_max);
+      head = (head + 1) % HISTORY;
+      slot_max = DBFS_FLOOR;
+    }
+    SoundSnapshot snap{level_shown, level_peak, {}, head};
+    std::memcpy(snap.history, hist, sizeof(hist));
+    soundShared.set(snap);
+    AppTask::sleepMs(10);
   }
-  if (now - slotStart >= 250) {
-    slotStart = now;
-    history[historyHead] = static_cast<int8_t>(slotMax < -127 ? -127 : slotMax);
-    historyHead = (historyHead + 1) % HISTORY;
-    slotMax = DBFS_FLOOR;
+  self.markDone();
+}
+
+void startSoundTask() {
+  SoundSnapshot initial{DBFS_FLOOR, DBFS_FLOOR, {}, 0};
+  for (int i = 0; i < HISTORY; ++i) initial.history[i] = static_cast<int8_t>(DBFS_FLOOR);
+  soundShared.set(initial);
+  if (!soundTask.start("snd-mic", 4096, 1, &soundEntry, nullptr)) {
+    CPOS_LOGE("som", "tarefa do microfone nao arrancou");
   }
+}
+
+void stopSoundTask() {
+  if (!soundTask.stop(300)) CPOS_LOGW("som", "tarefa do microfone ainda nao terminou (300 ms)");
+}
+
+void updateSound(uint32_t now) {
+  // A UI copia o estado publicado pela tarefa (nao toca no microfone).
+  const SoundSnapshot snap = soundShared.get();
+  shown = snap.shown;
+  peakDb = snap.peakDb;
+  historyHead = snap.historyHead;
+  std::memcpy(history, snap.history, sizeof(history));
   if (now - lastDraw >= 120) {
     lastDraw = now;
     drawSound();
@@ -274,19 +380,72 @@ struct BatterySample {
 BatterySample batteryHistory[BATTERY_SAMPLES];
 int batteryCount = 0;
 int batteryHead = 0;  // proxima posicao a escrever
-uint32_t lastBatterySample = 0;
-bool batterySampled = false;
 int nowMv = 0;
 int nowLevel = -1;
 
-void sampleBattery(uint32_t now) {
-  nowMv = M5.Power.getBatteryVoltage();
-  nowLevel = M5.Power.getBatteryLevel();
-  if (nowMv <= 0 || nowLevel < 0 || nowLevel > 100) return;
-  batteryHistory[batteryHead] = {now, static_cast<uint16_t>(nowMv), static_cast<int8_t>(nowLevel)};
-  batteryHead = (batteryHead + 1) % BATTERY_SAMPLES;
-  if (batteryCount < BATTERY_SAMPLES) ++batteryCount;
+// Tarefa propria da bateria: le a tensao e o nivel (I2C, dentro do mutex do barramento),
+// guarda o historico (1 amostra a cada 30 s) e publica uma copia. Arranca na primeira
+// abertura da app Bateria e fica a correr (o historico continua entre visitas).
+struct BatterySnapshot {
+  int mv;
+  int level;
+  int count;
+  int head;
+  BatterySample history[BATTERY_SAMPLES];
+};
+AppTask::Task batteryTask;
+AppTask::SharedValue<BatterySnapshot> batteryShared;
+
+void batteryEntry(AppTask::Task& self, void*) {
+  BatterySnapshot snap{};
+  uint32_t lastSample = 0;
+  bool sampledOnce = false;
+  while (!self.stopRequested()) {
+    int mv = 0;
+    int level = -1;
+    {
+      AppTask::BusGuard bus;
+      mv = M5.Power.getBatteryVoltage();
+      level = M5.Power.getBatteryLevel();
+    }
+    snap.mv = mv;
+    snap.level = level;
+    const uint32_t now = millis();
+    if (!sampledOnce || now - lastSample >= BATTERY_PERIOD_MS) {
+      sampledOnce = true;
+      lastSample = now;
+      if (mv > 0 && level >= 0 && level <= 100) {
+        snap.history[snap.head] = {now, static_cast<uint16_t>(mv), static_cast<int8_t>(level)};
+        snap.head = (snap.head + 1) % BATTERY_SAMPLES;
+        if (snap.count < BATTERY_SAMPLES) ++snap.count;
+      }
+    }
+    batteryShared.set(snap);
+    // Leitura ao vivo a cada segundo (a UI so mostra valores de 1 em 1 s).
+    for (int waited = 0; waited < 1000 && !self.stopRequested(); waited += 50) {
+      AppTask::sleepMs(50);
+    }
+  }
+  self.markDone();
 }
+
+void startBatteryTask() {
+  if (batteryTask.running()) return;
+  if (!batteryTask.start("bateria", 3072, 1, &batteryEntry, nullptr)) {
+    CPOS_LOGE("bateria", "tarefa da bateria nao arrancou");
+  }
+}
+
+void syncBattery() {
+  // Copia o estado publicado pela tarefa para as variaveis que a UI desenha.
+  const BatterySnapshot snap = batteryShared.get();
+  nowMv = snap.mv;
+  nowLevel = snap.level;
+  batteryCount = snap.count;
+  batteryHead = snap.head;
+  std::memcpy(batteryHistory, snap.history, sizeof(batteryHistory));
+}
+
 const BatterySample& batteryAt(int i) {  // 0 = mais antiga
   const int first = (batteryHead - batteryCount + BATTERY_SAMPLES) % BATTERY_SAMPLES;
   return batteryHistory[(first + i) % BATTERY_SAMPLES];
@@ -355,10 +514,9 @@ void drawBattery() {
 }
 
 void updateBattery(uint32_t now) {
+  syncBattery();
   if (now - lastDraw >= 1000) {
     lastDraw = now;
-    nowMv = M5.Power.getBatteryVoltage();
-    nowLevel = M5.Power.getBatteryLevel();
     drawBattery();
   }
 }
@@ -368,7 +526,6 @@ void updateBattery(uint32_t now) {
 // eco. Na porta Grove do Cardputer ADV o amarelo e o G2 e o vermelho da 5 V.
 constexpr int ULTRA_PIN = 2;
 constexpr uint32_t ULTRA_PERIOD_MS = 100;
-uint32_t lastPing = 0;
 uint32_t lastEdges = 0;  // transicoes do sinal no ultimo disparo (diagnostico)
 uint32_t lastCm = 0;
 bool lastValid = false;
@@ -508,22 +665,73 @@ void drawUltrasonic() {
   d.setTextColor(UI_TEXT, UI_BACKGROUND);
 }
 
-void updateUltrasonic(uint32_t now) {
-  if (now - lastPing >= ULTRA_PERIOD_MS) {
-    lastPing = now;
+// Tarefa propria do ultrassom: dispara e mede o eco no G2 (so ela mexe no pino), a cada 100 ms.
+// Publica o resultado e as contagens; a UI copia e trata do bip. Mensagem 1 = limpar contagens.
+struct UltraSnapshot {
+  bool valid;
+  uint32_t cm;
+  uint32_t minCm;
+  uint32_t maxCm;
+  uint32_t reads;
+  uint32_t goodReads;
+  uint32_t edges;
+};
+constexpr uint8_t ULTRA_CMD_CLEAR = 1;
+AppTask::Task ultraTask;
+AppTask::SharedValue<UltraSnapshot> ultraShared;
+
+void ultraEntry(AppTask::Task& self, void*) {
+  groveSelfTest();
+  UltraSnapshot snap{false, 0, 0, 0, 0, 0, 0};
+  AppTask::Message message;
+  while (!self.stopRequested()) {
+    while (self.toApp.pop(message, 0)) {
+      if (message.kind == ULTRA_CMD_CLEAR) {
+        snap.reads = snap.goodReads = 0;
+      }
+    }
+    const uint32_t started = millis();
     const uint32_t echo = measureEcho();
-    ++reads;
-    lastValid = validEcho(echo);
-    if (lastValid) {
-      lastCm = echoToCm(echo);
-      if (goodReads == 0 || lastCm < minCm) minCm = lastCm;
-      if (goodReads == 0 || lastCm > maxCm) maxCm = lastCm;
-      ++goodReads;
+    ++snap.reads;
+    snap.valid = validEcho(echo);
+    if (snap.valid) {
+      snap.cm = echoToCm(echo);
+      if (snap.goodReads == 0 || snap.cm < snap.minCm) snap.minCm = snap.cm;
+      if (snap.goodReads == 0 || snap.cm > snap.maxCm) snap.maxCm = snap.cm;
+      ++snap.goodReads;
     }
-    if (now - lastDraw >= 200) {
-      lastDraw = now;
-      drawUltrasonic();
-    }
+    snap.edges = lastEdges;
+    ultraShared.set(snap);
+    const uint32_t spent = millis() - started;
+    if (spent < ULTRA_PERIOD_MS) AppTask::sleepMs(ULTRA_PERIOD_MS - spent);
+  }
+  self.markDone();
+}
+
+void startUltraTask() {
+  ultraShared.set(UltraSnapshot{false, 0, 0, 0, 0, 0, 0});
+  if (!ultraTask.start("ultrassom", 4096, 1, &ultraEntry, nullptr)) {
+    CPOS_LOGE("ultra", "tarefa do ultrassom nao arrancou");
+  }
+}
+
+void stopUltraTask() {
+  if (!ultraTask.stop(300)) CPOS_LOGW("ultra", "tarefa do ultrassom ainda nao terminou (300 ms)");
+}
+
+void updateUltrasonic(uint32_t now) {
+  // A UI copia o ultimo resultado publicado pela tarefa (nao toca no pino).
+  const UltraSnapshot snap = ultraShared.get();
+  lastValid = snap.valid;
+  lastCm = snap.cm;
+  minCm = snap.minCm;
+  maxCm = snap.maxCm;
+  reads = snap.reads;
+  goodReads = snap.goodReads;
+  lastEdges = snap.edges;
+  if (now - lastDraw >= 200) {
+    lastDraw = now;
+    drawUltrasonic();
   }
   if (beep && lastValid) {
     const uint32_t interval = beepInterval(lastCm);
@@ -556,6 +764,7 @@ void open(Screen screen) {
     frame("NIVEL (IMU)", "Z zero  P pico  BACKSPACE sair");
     loadZero();
     peakG = 0;
+    startLevelTask();
     updateLevel(millis() + 1000);
   } else if (screen == Screen::SoundMeter) {
     frame("SOM (MICROFONE)", "P limpar pico  BACKSPACE sair");
@@ -564,29 +773,32 @@ void open(Screen screen) {
     shown = peakDb = slotMax = DBFS_FLOOR;
     slotStart = millis();
     startMic();
+    startSoundTask();
     drawSoundStatic();
   } else if (screen == Screen::Battery) {
     frame("BATERIA", "BACKSPACE sair");
-    if (!batterySampled) {
-      batterySampled = true;
-      lastBatterySample = millis();
-      sampleBattery(lastBatterySample);
-    }
+    startBatteryTask();
     lastDraw = millis() - 1000;
     updateBattery(millis());
   } else if (screen == Screen::Ultrasonic) {
     frame("ULTRASSOM GROVE", "B bip U unidade Z limpar BACK sair");
     reads = goodReads = 0;
     lastValid = false;
-    groveSelfTest();
-    lastPing = millis() - ULTRA_PERIOD_MS;
+    startUltraTask();
     drawUltrasonic();
   }
 }
 
 void close() {
-  if (active == Screen::SoundMeter) stopMic();
-  if (active == Screen::Ultrasonic) releaseUltrasonic();
+  if (active == Screen::SoundMeter) {
+    stopSoundTask();  // primeiro a tarefa (le o microfone), depois o microfone
+    stopMic();
+  }
+  if (active == Screen::Level) stopLevelTask();
+  if (active == Screen::Ultrasonic) {
+    stopUltraTask();  // primeiro a tarefa (mexe no pino), depois o pino fica livre
+    releaseUltrasonic();
+  }
   active = Screen::Menu;
 }
 
@@ -610,31 +822,30 @@ void handleKey(char key) {
       zeroX = zeroY = 0;
       saveZero();
     } else if (key == 'p') {
+      levelTask.toApp.push(AppTask::Message{LEVEL_CMD_RESET_PEAK, 0, 0});
       peakG = lastG;
     }
     lastDraw = 0;
     updateLevel(millis() + 1000);
   } else if (active == Screen::SoundMeter) {
-    if (key == 'p') peakDb = shown;
+    if (key == 'p') {
+      soundTask.toApp.push(AppTask::Message{SOUND_CMD_RESET_PEAK, 0, 0});
+      peakDb = shown;
+    }
   } else if (active == Screen::Ultrasonic) {
     if (key == 'b') beep = !beep;
     else if (key == 'u') inches = !inches;
-    else if (key == 'z') goodReads = reads = 0;
+    else if (key == 'z') {
+      ultraTask.toApp.push(AppTask::Message{ULTRA_CMD_CLEAR, 0, 0});
+      goodReads = reads = 0;
+    }
     drawUltrasonic();
   }
 }
 
-void background() {
-  const uint32_t now = millis();
-  if (!batterySampled) {
-    batterySampled = true;
-    lastBatterySample = now;
-    sampleBattery(now);
-  } else if (now - lastBatterySample >= BATTERY_PERIOD_MS) {
-    lastBatterySample = now;
-    sampleBattery(now);
-  }
-}
+// Chamada no ciclo principal. A tarefa da bateria so arranca ao abrir a app Bateria
+// (poupa ~3 KB de pilha ao Wi-Fi; o historico comeca nessa abertura).
+void background() {}
 
 #if !CPOS_SENSOR_HW
 void setTestEcho(uint32_t echoUs) {

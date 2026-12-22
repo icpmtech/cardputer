@@ -1,4 +1,5 @@
 #include "Sensors.h"
+#include "AppTask.h"
 #include "Navigation.h"
 #include "Ui.h"
 #include <M5Cardputer.h>
@@ -62,6 +63,7 @@ void updateSensors(bool force) {
   if (force || static_cast<uint32_t>(now - lastImuRead) >= IMU_INTERVAL_MS) {
     lastImuRead = now;
     imuStatus = ImuStatus::Unavailable;
+    AppTask::BusGuard bus;  // o IMU esta no barramento I2C partilhado
     if (M5.Imu.isEnabled()) {
       constexpr int required = m5::IMU_Class::sensor_mask_accel |
                                m5::IMU_Class::sensor_mask_gyro;
@@ -81,8 +83,11 @@ void updateSensors(bool force) {
   }
   if (force || static_cast<uint32_t>(now - lastBatteryRead) >= BATTERY_INTERVAL_MS) {
     lastBatteryRead = now;
-    batteryMillivolts = M5.Power.getBatteryVoltage();
-    batteryLevel = M5.Power.getBatteryLevel();
+    {
+      AppTask::BusGuard bus;  // a gestao de energia tambem esta no barramento I2C
+      batteryMillivolts = M5.Power.getBatteryVoltage();
+      batteryLevel = M5.Power.getBatteryLevel();
+    }
     batteryValid = batteryMillivolts > 0 && batteryLevel >= 0 && batteryLevel <= 100;
     redraw = true;
   }

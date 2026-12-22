@@ -143,6 +143,17 @@ inline const char* presetName(uint8_t code) {
   return "?";
 }
 
+// Pacotes LoRa recebidos (qualquer porto), 0 = o mais recente (ver packetCount).
+struct Packet {
+  uint32_t from;
+  uint32_t to;
+  uint8_t portnum;   // porto da aplicacao; 0 = pacote cifrado (conteudo nao lido)
+  uint8_t hopsUsed;  // saltos gastos (hop_start - hop_limit)
+  uint8_t channel;
+  int8_t rssi;
+  float snr;
+  uint32_t atMs;     // millis() quando chegou
+};
 #ifdef MESHTASTIC_OS_INTEGRATION
 void begin();
 void update();
@@ -153,6 +164,8 @@ bool getLatestMessage(Message& message);
 size_t messageCount();
 bool getMessage(size_t index, Message& message);
 void markRead();
+size_t packetCount();
+bool getPacket(size_t index, Packet& packet);
 // to = BROADCAST para o canal; outro numero para mensagem direta.
 bool sendText(const char* text, uint8_t channel, uint32_t to, char* error,
               size_t errorCapacity);
@@ -211,6 +224,11 @@ inline bool getStatus(Status& status) {
   return false;
 }
 inline bool getNode(size_t, Node&) { return false; }
+inline size_t packetCount() { return 0; }
+inline bool getPacket(size_t, Packet& packet) {
+  packet = {};
+  return false;
+}
 inline bool getLatestMessage(Message& message) {
   message = {};
   return false;

@@ -37,6 +37,8 @@ constexpr AppEntry APPS[] = {
 #ifdef CARDPUTER_TEMPO_EXPERIMENTAL
   {"Tempo", Screen::Tempo, 't', 0, 0xEFEB},
 #endif
+  {"Localizador", Screen::HamLocator, 'q', 0, 0x07E0},
+  {"Calculadora RF", Screen::HamCalc, 'e', 0, 0x07E0},
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
 #ifdef CARDPUTER_OS_NO_MESH
   {"GPS", Screen::Gps, '9', 0, 0xD2DF},

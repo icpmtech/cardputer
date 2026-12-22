@@ -69,7 +69,7 @@ portMUX_TYPE accountMux = portMUX_INITIALIZER_UNLOCKED;
 #define MK_UNLOCK() ((void)0)
 #endif
 
-const char* const NAMES[COUNT] = {"os", "sabemos", "tempo", "mercado", "mesh", "debug", "net", "voz"};
+const char* const NAMES[COUNT] = {"os", "sabemos", "tempo", "mercado", "mesh", "debug", "net", "voz", "ham_loc", "ham_calc"};
 
 Account& accountOf(Proc process) {
   return accounts[static_cast<size_t>(process)];

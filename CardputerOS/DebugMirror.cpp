@@ -11,6 +11,7 @@
 #include <mbedtls/sha256.h>
 
 #include "Navigation.h"
+#include "Launcher.h"
 #include "MemoryManager.h"
 #include "MicroKernel.h"
 #include "SdBus.h"
@@ -56,6 +57,21 @@ constexpr uint32_t BOOT_MAGIC = 0xC4D90A51;
 // por isso o envelope tem de derivar de Panel_Device e reencaminhar todos
 // os metodos virtuais. O estado em linha de IPanel (largura, altura,
 // rotacao, profundidade) e copiado do painel real apos cada alteracao.
+// A copia do ecra no aparelho e RGB332 (1 byte por pixel): 240x135 = 32 KB, cabe no maior bloco
+// livre (RGB565 seriam 63 KB e nao cabem sem PSRAM). O PC converte para RGB565 (device.js).
+constexpr uint8_t SHADOW_BYTES_PER_PIXEL = 1;
+
+// Diagnostico: quantas escritas foram encaminhadas para a copia (aparece em @@HB como "sw").
+uint32_t shadowWrites = 0;
+
+// Cor RGB565 (formato do painel) -> RGB332 (formato da copia).
+inline uint32_t raw565ToRaw332(uint32_t raw) {
+  const uint32_t r5 = (raw >> 11) & 0x1F;
+  const uint32_t g6 = (raw >> 5) & 0x3F;
+  const uint32_t b5 = raw & 0x1F;
+  return ((r5 >> 2) << 5) | ((g6 >> 3) << 2) | (b5 >> 3);
+}
+
 class MirrorPanel : public lgfx::Panel_Device {
  public:
   MirrorPanel(lgfx::Panel_Device* real, lgfx::IPanel* shadow, uint16_t shadowWidth,
@@ -119,7 +135,7 @@ class MirrorPanel : public lgfx::Panel_Device {
   int32_t getScanLine(void) override { return real_->getScanLine(); }
 
   void writeBlock(uint32_t rawcolor, uint32_t length) override {
-    if (shadowActive()) shadow_->writeBlock(rawcolor, length);
+    if (shadowActive()) shadow_->writeBlock(raw565ToRaw332(rawcolor), length);
     real_->writeBlock(rawcolor, length);
     markDirty();
   }
@@ -128,13 +144,19 @@ class MirrorPanel : public lgfx::Panel_Device {
     real_->setWindow(xs, ys, xe, ye);
   }
   void drawPixelPreclipped(uint_fast16_t x, uint_fast16_t y, uint32_t rawcolor) override {
-    if (shadowActive()) shadow_->drawPixelPreclipped(x, y, rawcolor);
+    if (shadowActive()) {
+      ++shadowWrites;
+      shadow_->drawPixelPreclipped(x, y, raw565ToRaw332(rawcolor));
+    }
     real_->drawPixelPreclipped(x, y, rawcolor);
     markDirty();
   }
   void writeFillRectPreclipped(uint_fast16_t x, uint_fast16_t y, uint_fast16_t w, uint_fast16_t h,
                                uint32_t rawcolor) override {
-    if (shadowActive()) shadow_->writeFillRectPreclipped(x, y, w, h, rawcolor);
+    if (shadowActive()) {
+      ++shadowWrites;
+      shadow_->writeFillRectPreclipped(x, y, w, h, raw565ToRaw332(rawcolor));
+    }
     real_->writeFillRectPreclipped(x, y, w, h, rawcolor);
     markDirty();
   }
@@ -145,6 +167,8 @@ class MirrorPanel : public lgfx::Panel_Device {
                   lgfx::pixelcopy_t* param, bool useDma) override {
     if (shadowActive()) {
       lgfx::pixelcopy_t copy = *param;
+      copy.dst_depth = lgfx::rgb332_1Byte;  // a copia e RGB332: o pixelcopy converte da origem
+      ++shadowWrites;
       shadow_->writeImage(x, y, w, h, &copy, false);
     }
     real_->writeImage(x, y, w, h, param, useDma);
@@ -154,6 +178,7 @@ class MirrorPanel : public lgfx::Panel_Device {
                       lgfx::pixelcopy_t* param) override {
     if (shadowActive()) {
       lgfx::pixelcopy_t copy = *param;
+      copy.dst_depth = lgfx::rgb332_1Byte;
       shadow_->writeImageARGB(x, y, w, h, &copy);
     }
     real_->writeImageARGB(x, y, w, h, param);
@@ -162,6 +187,7 @@ class MirrorPanel : public lgfx::Panel_Device {
   void writePixels(lgfx::pixelcopy_t* param, uint32_t length, bool useDma) override {
     if (shadowActive()) {
       lgfx::pixelcopy_t copy = *param;
+      copy.dst_depth = lgfx::rgb332_1Byte;
       shadow_->writePixels(&copy, length, false);
     }
     real_->writePixels(param, length, useDma);
@@ -263,6 +289,8 @@ const char* screenName(Screen screen) {
     case Screen::WifiCsi: return "WifiCsi";
     case Screen::BleScanner: return "BleScanner";
     case Screen::Gps: return "Gps";
+    case Screen::HamLocator: return "HamLocator";
+    case Screen::HamCalc: return "HamCalc";
     case Screen::Market: return "Market";
     case Screen::SubGhz: return "SubGhz";
     case Screen::Rf: return "Rf";
@@ -338,21 +366,19 @@ uint32_t hashRow(const uint8_t* row, size_t length) {
 // Codifica uma linha de pixeis (bytes RGB565 tal como estao no sprite,
 // byte alto primeiro) como pares [repeticoes 1..255][alto][baixo]. Devolve
 // 0 se o resultado nao couber, para se enviar a linha em bruto.
-size_t encodeRle(const uint8_t* row, size_t pixels, uint8_t* out, size_t capacity) {
+// Com RGB332 (bpp = 1) cada repeticao ocupa [repeticoes][pixel] (2 bytes).
+size_t encodeRle(const uint8_t* row, size_t pixels, uint8_t* out, size_t capacity, size_t bpp) {
   size_t used = 0;
   size_t i = 0;
   while (i < pixels) {
-    const uint8_t hi = row[i * 2];
-    const uint8_t lo = row[i * 2 + 1];
     size_t run = 1;
-    while (i + run < pixels && run < 255 && row[(i + run) * 2] == hi &&
-           row[(i + run) * 2 + 1] == lo) {
+    while (i + run < pixels && run < 255 &&
+           std::memcmp(row + i * bpp, row + (i + run) * bpp, bpp) == 0) {
       ++run;
     }
-    if (used + 3 > capacity) return 0;
+    if (used + 1 + bpp > capacity) return 0;
     out[used++] = static_cast<uint8_t>(run);
-    out[used++] = hi;
-    out[used++] = lo;
+    for (size_t k = 0; k < bpp; ++k) out[used++] = row[i * bpp + k];
     i += run;
   }
   return used;
@@ -362,7 +388,7 @@ void sendFrame(bool full) {
   if (!mirrorPanel || !mirrorPanel->shadowActive()) return;
   const int width = shadowCanvas.width();
   const int height = shadowCanvas.height();
-  const size_t rowBytes = static_cast<size_t>(width) * 2;
+  const size_t rowBytes = static_cast<size_t>(width) * SHADOW_BYTES_PER_PIXEL;
   const uint8_t* pixels = static_cast<const uint8_t*>(shadowCanvas.getBuffer());
   if (!pixels || !rowHashes) return;
 
@@ -379,7 +405,8 @@ void sendFrame(bool full) {
 
   ++frameSeq;
   char line[64];
-  int n = std::snprintf(line, sizeof(line), "@@FB %lu %d %d %d\n",
+  // Ultimo campo: formato dos pixeis. 332 = RGB332 (1 byte); sem campo = RGB565 (2 bytes).
+  int n = std::snprintf(line, sizeof(line), "@@FB %lu %d %d %d 332\n",
                         static_cast<unsigned long>(frameSeq), width, height, changed);
   writeLine(line, static_cast<size_t>(n));
 
@@ -388,7 +415,7 @@ void sendFrame(bool full) {
   for (int y = 0; y < height && y < 240; ++y) {
     if (!rowChanged[y]) continue;
     const uint8_t* row = pixels + y * rowBytes;
-    size_t encodedLength = encodeRle(row, width, encoded, rowBytes);
+    size_t encodedLength = encodeRle(row, width, encoded, rowBytes, SHADOW_BYTES_PER_PIXEL);
     const bool rle = encodedLength > 0 && encodedLength < rowBytes;
     const uint8_t* source = rle ? encoded : row;
     if (!rle) encodedLength = rowBytes;
@@ -415,13 +442,14 @@ void sendHeartbeat(uint32_t now) {
   const int n = std::snprintf(
       line, sizeof(line),
       "@@HB {\"up\":%lu,\"heap\":%lu,\"minHeap\":%lu,\"maxBlock\":%lu,\"screen\":\"%s\","
-      "\"loopMax\":%lu,\"loopAvg\":%lu,\"frames\":%lu,\"bytes\":%lu,\"mirror\":%s}\n",
+      "\"loopMax\":%lu,\"loopAvg\":%lu,\"frames\":%lu,\"bytes\":%lu,\"sw\":%lu,\"mirror\":%s}\n",
       static_cast<unsigned long>(now), static_cast<unsigned long>(ESP.getFreeHeap()),
       static_cast<unsigned long>(ESP.getMinFreeHeap()),
       static_cast<unsigned long>(heap_caps_get_largest_free_block(MALLOC_CAP_8BIT)),
       screenName(currentScreen()), static_cast<unsigned long>(loopMaxMs),
       static_cast<unsigned long>(loopAvg), static_cast<unsigned long>(framesSent),
-      static_cast<unsigned long>(bytesSent), mirrorEnabled ? "true" : "false");
+      static_cast<unsigned long>(bytesSent), static_cast<unsigned long>(shadowWrites),
+      mirrorEnabled ? "true" : "false");
   writeLine(line, static_cast<size_t>(n));
   loopMaxMs = 0;
   loopSumMs = 0;
@@ -510,6 +538,9 @@ void runSdDiagnostics() {
     Serial.println("[I] sd-diag: cartao responde (0xFF com CS ativo)");
   }
   SdBus::begin();
+  // A reserva do Wi-Fi ocupa o maior bloco contiguo: sem a libertar, a montagem
+  // falha com 0x101 (sem memoria) mesmo com o cartao bom (ver SdBus::mount).
+  MemoryManager::releaseReserveForWifi();
   static const uint32_t frequencies[] = {400000, 1000000, 4000000, 10000000, 20000000, 25000000};
   for (uint32_t frequency : frequencies) {
     const bool mounted = SD.begin(BoardPins::SD_CS, SdBus::bus(), frequency);
@@ -527,6 +558,11 @@ void runSdDiagnostics() {
     SD.end();
     delay(20);
   }
+  // O diagnostico deixa o cartao desmontado: repor a reserva e voltar a montar,
+  // para o resto da app (Biblioteca, mapa offline, mensagens) continuar a ler o SD.
+  MemoryManager::reserveForWifi();
+  const bool back = SdBus::mount(true);
+  Serial.printf("[I] sd-diag: montagem normal depois do diagnostico -> %s\n", back ? "ok" : "falhou");
   Serial.println("[I] sd-diag: fim");
 }
 
@@ -543,7 +579,7 @@ bool installMirror() {
   const int height = display.height();
   cpos_mirror_stage = 1;
   shadowCanvas.setPsram(false);
-  shadowCanvas.setColorDepth(16);
+  shadowCanvas.setColorDepth(8);  // RGB332: ver SHADOW_BYTES_PER_PIXEL
   if (!shadowCanvas.createSprite(width, height)) {
     Serial.printf("[E] espelho: sem memoria para a copia do ecra (%dx%d)\n", width, height);
     return false;
@@ -562,6 +598,9 @@ bool installMirror() {
   // Reaplica a rotacao para o LGFXBase recalcular o recorte com o painel novo.
   display.setRotation(display.getRotation());
   forceFullFrame = true;
+  // A copia nasce preta e o ecra so se redesenha quando algo muda: redesenha o menu
+  // (mesmo conteudo no LCD) para o espelho receber a imagem atual.
+  if (currentScreen() == Screen::Menu) CardputerOS::Launcher::drawMenu();
   Serial.printf("[I] espelho: ativo %dx%d, heap livre %lu\n", width, height,
                 static_cast<unsigned long>(ESP.getFreeHeap()));
   return true;

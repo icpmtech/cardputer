@@ -1,5 +1,8 @@
 #include "Navigation.h"
 #include "MeshSounds.h"
+#include "Speech.h"
+#include "HamLocator.h"
+#include "HamCalc.h"
 #include "Launcher.h"
 #include "Ui.h"
 #include "Storage.h"
@@ -8,6 +11,7 @@
 #include "Processes.h"
 #include "Voice.h"
 #include "MicroKernel.h"
+#include "AppTask.h"  // tarefas proprias das apps (ver HamCalc.h, HamLocator.h)
 #include "SensorApps.h"
 #include "KeyboardTest.h"
 #include "Sabemos.h"
@@ -93,6 +97,8 @@ MicroKernel::Proc processForScreen(Screen next) {
     case Screen::Tempo: return MicroKernel::Proc::Tempo;
     case Screen::Market: return MicroKernel::Proc::Market;
     case Screen::Voice: return MicroKernel::Proc::Voz;
+    case Screen::HamLocator: return MicroKernel::Proc::HamLocator;
+    case Screen::HamCalc: return MicroKernel::Proc::HamCalc;
 #ifndef CARDPUTER_OS_NO_MESH
     case Screen::Meshtastic: return MicroKernel::Proc::Mesh;
 #endif
@@ -193,6 +199,10 @@ void handleEnter() {
     } else if (screen == Screen::WifiCsi) {
       WifiCsi::open();
 #endif
+    } else if (screen == Screen::HamLocator) {
+      HamLocator::open();
+    } else if (screen == Screen::HamCalc) {
+      HamCalc::open();
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
     } else if (screen == Screen::Gps) {
       Gps::open();
@@ -325,6 +335,12 @@ void handleBack() {
 #endif
     showMenu();
 #endif
+  } else if (screen == Screen::HamLocator) {
+    HamLocator::close();
+    showMenu();
+  } else if (screen == Screen::HamCalc) {
+    HamCalc::close();
+    showMenu();
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
   } else if (screen == Screen::Gps) {
     Gps::close();
@@ -470,6 +486,10 @@ void processKeys(const Keyboard_Class::KeysState& keys, bool pressed) {
     Pesquisa::processPesquisaKeys(filtered);
   } else if (screen == Screen::Voice && !filtered.del) {
     Voice::processKeys(filtered);
+  } else if (screen == Screen::HamLocator && !filtered.del) {
+    HamLocator::processKeys(filtered);
+  } else if (screen == Screen::HamCalc && !filtered.del) {
+    HamCalc::processKeys(filtered);
 #ifdef CARDPUTER_GPS_EXPERIMENTAL
   } else if (screen == Screen::Gps && !filtered.del) {
     Gps::processKeys(filtered);
@@ -512,6 +532,8 @@ void setup() {
   config.serial_baudrate = 115200;
 #endif
   M5Cardputer.begin(config, true);
+  // Mutex do barramento I2C: criado antes de qualquer tarefa de sensor.
+  CardputerOS::AppTask::i2cBus().begin();
   CPOS_STAGE(2);
   M5Cardputer.Display.setRotation(0);
   M5Cardputer.Display.setBrightness(255);
@@ -519,6 +541,11 @@ void setup() {
   M5Cardputer.Display.setTextFont(1);
   // O SD monta-se antes do espelho (~65 KB residentes): depois, a heap fica
   // fragmentada e a montagem falha com erros de CRC e GO_IDLE_STATE.
+  // O CAP LoRa-1262 partilha SCK/MISO/MOSI com o microSD (GPIO 40/39/14). Antes de o
+  // radio ser configurado, o seu CS (GPIO 5) pode ficar baixo e o SX1262 responder no
+  // MISO, o que corrompe a montagem do cartao. Deseleciona-se o radio primeiro.
+  pinMode(CardputerOS::BoardPins::LORA_CS, OUTPUT);
+  digitalWrite(CardputerOS::BoardPins::LORA_CS, HIGH);
   CardputerOS::SdBus::begin();
   CardputerOS::SdBus::mount(true);
 #ifdef CARDPUTER_DEBUG_MIRROR
@@ -529,7 +556,10 @@ void setup() {
 #endif
   CardputerOS::drawBoot();
   for (int i = 0; i < 150; ++i) {
-    M5Cardputer.update();
+    {
+      CardputerOS::AppTask::BusGuard bus;  // teclado TCA8418 no barramento I2C
+      M5Cardputer.update();
+    }
 #ifdef CARDPUTER_DEBUG_MIRROR
     CardputerOS::DebugMirror::update();
 #endif
@@ -618,7 +648,10 @@ void loop() {
 #ifdef CARDPUTER_DEBUG_MIRROR
   ++cpos_loops;
 #endif
-  M5Cardputer.update();
+  {
+    AppTask::BusGuard bus;  // teclado TCA8418 no barramento I2C (tarefas de sensores podem usar o IMU)
+    M5Cardputer.update();
+  }
   CPOS_STAGE(11);
 #ifndef CARDPUTER_OS_NO_MESH
   MeshtasticApp::update();
@@ -656,6 +689,8 @@ void loop() {
   if (currentScreen() == Screen::Voice) Voice::update();
   // Sons do Meshtastic (WAV no microSD): alimenta o altifalante em qualquer ecra.
   MeshSounds::update();
+  // Leitura de mensagens do Meshtastic (sintetizador de fala): alimenta o altifalante.
+  CardputerOS::Speech::update();
 #ifdef CARDPUTER_SUBGHZ_EXPERIMENTAL
   if (currentScreen() == Screen::SubGhz || currentScreen() == Screen::Rf) SubGhz::update();
 #endif

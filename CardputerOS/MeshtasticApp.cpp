@@ -184,6 +184,41 @@ void remember(const Message& message) {
   if (pendingSave < MAX_MESSAGES) ++pendingSave;
 }
 
+// Registo dos ultimos pacotes LoRa (qualquer porto), para a vista de pacotes. Um modulo
+// do core ve todos os pacotes que a radio recebe (MeshModule::callModules); o construtor
+// regista-o sozinho, por isso so o criamos em begin().
+constexpr size_t PACKET_LOG_CAPACITY = 12;
+Packet packetLog[PACKET_LOG_CAPACITY];
+size_t packetLogCount = 0;
+size_t packetLogHead = 0;  // proxima posicao a escrever
+
+class PacketLogModule : public MeshModule {
+ public:
+  PacketLogModule() : MeshModule("PacketLog") {}
+
+  bool wantPacket(const meshtastic_MeshPacket* packet) override { return packet != nullptr; }
+
+  ProcessMessage handleReceived(const meshtastic_MeshPacket& mp) override {
+    Packet entry = {};
+    entry.from = mp.from;
+    entry.to = mp.to;
+    entry.portnum = mp.which_payload_variant == meshtastic_MeshPacket_decoded_tag
+                        ? static_cast<uint8_t>(mp.decoded.portnum)
+                        : 0;
+    entry.hopsUsed = mp.hop_start >= mp.hop_limit ? static_cast<uint8_t>(mp.hop_start - mp.hop_limit) : 0;
+    entry.channel = static_cast<uint8_t>(mp.channel);
+    entry.rssi = static_cast<int8_t>(mp.rx_rssi);
+    entry.snr = mp.rx_snr;
+    entry.atMs = millis();
+    packetLog[packetLogHead] = entry;
+    packetLogHead = (packetLogHead + 1) % PACKET_LOG_CAPACITY;
+    if (packetLogCount < PACKET_LOG_CAPACITY) ++packetLogCount;
+    return ProcessMessage::CONTINUE;  // os outros modulos continuam a tratar o pacote
+  }
+};
+
+PacketLogModule* packetLogModule = nullptr;
+
 class TextObserver : public Observer<const meshtastic_MeshPacket*> {
  protected:
   int onNotify(const meshtastic_MeshPacket* packet) override {
@@ -259,6 +294,7 @@ void begin() {
   Serial.println("[W] mesh: BLE desligado nesta variante de depuracao (memoria)");
 #endif
   started = true;
+  if (!packetLogModule) packetLogModule = new PacketLogModule();
   if (textMessageModule) {
     textObserver.observe(textMessageModule);
     observerAttached = true;
@@ -357,6 +393,16 @@ bool getNode(size_t index, Node& result) {
 }
 
 size_t messageCount() { return historySize; }
+
+size_t packetCount() { return packetLogCount; }
+
+bool getPacket(size_t index, Packet& packet) {
+  if (index >= packetLogCount) return false;
+  // Indice 0 = o mais recente (a posicao anterior a escrita).
+  const size_t slot = (packetLogHead + PACKET_LOG_CAPACITY - 1 - index) % PACKET_LOG_CAPACITY;
+  packet = packetLog[slot];
+  return true;
+}
 
 bool getMessage(size_t index, Message& message) {
   message = {};

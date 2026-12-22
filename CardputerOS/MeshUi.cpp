@@ -4,10 +4,12 @@
 // menu de acoes ("> Back <"), qualquer tecla comeca uma mensagem e TAB
 // escolhe o destino (canal "#nome" ou no "@nome").
 #include "MeshUi.h"
+#include "AppTask.h"
 #include "AudioLab.h"
 #include "AudioLabWifi.h"
 #include "MeshtasticApp.h"
 #include "MeshSounds.h"
+#include "Speech.h"
 #include "Navigation.h"
 #include "Sabemos.h"
 #include "Sound.h"
@@ -40,10 +42,11 @@ constexpr int BOTTOM = 125;
 constexpr size_t COLUMNS = 40;
 
 enum class Page : uint8_t {
-  Home, Messages, Nodes, Radar, Map, Lora, Channels, Memory, Count
+  Home, Messages, Nodes, Radar, Map, Lora, Packets, Channels, Memory, Count
 };
-const char* const PAGE_NAMES[] = {"Inicio", "Mensagens", "Nos",    "Radar",
-                                  "Mapa",   "LoRa",      "Canais", "Memoria"};
+const char* const PAGE_NAMES[] = {"Inicio", "Mensagens", "Nos",     "Radar",
+                                  "Mapa",   "LoRa",      "Pacotes", "Canais",
+                                  "Memoria"};
 constexpr size_t PAGE_COUNT = static_cast<size_t>(Page::Count);
 
 enum class Mode : uint8_t { Pages, Menu, Input, NodeDetails, WifiView, AudioView };
@@ -273,7 +276,11 @@ void header(const char* title) {
   display.fillRect(0, 0, display.width(), HEADER_HEIGHT, YELLOW);
   display.setTextColor(BLACK, YELLOW);
   char left[8];
-  std::snprintf(left, sizeof(left), "%d%%", static_cast<int>(M5.Power.getBatteryLevel()));
+  const int batteryPercent = [] {
+    AppTask::BusGuard bus;  // I2C partilhado com o teclado e o IMU
+    return static_cast<int>(M5.Power.getBatteryLevel());
+  }();
+  std::snprintf(left, sizeof(left), "%d%%", batteryPercent);
   display.setCursor(2, 2);
   display.print(left);
   const int titleX = (display.width() - static_cast<int>(std::strlen(title)) * 6) / 2;
@@ -578,6 +585,47 @@ void drawLora(const MeshtasticApp::Status& status) {
   std::snprintf(line, sizeof(line), "No: !%08lx", static_cast<unsigned long>(settings.nodeNumber));
   text(2, TOP + 6 * LINE, WHITE, line);
   footer("ENTER definicoes");
+}
+
+// Nome curto do porto da aplicacao (campo "portnum" do pacote).
+const char* portLabel(uint8_t portnum) {
+  switch (portnum) {
+    case 0: return "cifr";
+    case 1: return "txt";
+    case 3: return "pos";
+    case 4: return "info";
+    case 5: return "rota";
+    case 67: return "tel";
+    case 70: return "trace";
+    case 71: return "vizin";
+    case 73: return "mapa";
+    default: return "outro";
+  }
+}
+
+// Vista de pacotes LoRa: os recebidos mais recentes, com origem, destino, porto, saltos e sinal.
+void drawPackets() {
+  text(2, TOP, DIM, "De   Para Porto Sal   dB  SNR  ha");
+  const size_t count = MeshtasticApp::packetCount();
+  if (count == 0) {
+    text(2, TOP + LINE, WHITE, "Ainda sem pacotes LoRa.");
+    footer("chegam pela radio");
+    return;
+  }
+  constexpr size_t ROWS = 9;
+  for (size_t i = 0; i < count && i < ROWS; ++i) {
+    MeshtasticApp::Packet packet = {};
+    if (!MeshtasticApp::getPacket(i, packet)) continue;
+    char line[COLUMNS + 8];
+    const unsigned long ago = static_cast<unsigned long>((millis() - packet.atMs) / 1000);
+    std::snprintf(line, sizeof(line), "%04lx %04lx %-5s %u %4d %+5.1f %lus",
+                  static_cast<unsigned long>(packet.from & 0xFFFF),
+                  static_cast<unsigned long>(packet.to & 0xFFFF), portLabel(packet.portnum),
+                  static_cast<unsigned>(packet.hopsUsed), static_cast<int>(packet.rssi),
+                  static_cast<double>(packet.snr), ago);
+    text(2, TOP + static_cast<int>(i + 1) * LINE, i == 0 ? YELLOW : WHITE, line);
+  }
+  footer("ultimos pacotes recebidos");
 }
 
 void drawChannels() {
@@ -993,7 +1041,11 @@ uint32_t contentSignature() {
   const bool noticeShown = notice[0] && static_cast<int32_t>(millis() - noticeUntil) < 0;
   hash = mix(hash, noticeShown ? 1 + static_cast<uint32_t>(std::strlen(notice)) : 0);
   if (page != Page::Map) hash = mix(hash, millis() / 60000);
-  hash = mix(hash, static_cast<uint32_t>(M5.Power.getBatteryLevel()));
+  const int batteryPercent = [] {
+    AppTask::BusGuard bus;  // I2C partilhado com o teclado e o IMU
+    return static_cast<int>(M5.Power.getBatteryLevel());
+  }();
+  hash = mix(hash, static_cast<uint32_t>(batteryPercent));
   MeshtasticApp::Status status = {};
   const bool up = MeshtasticApp::getStatus(status);
   hash = mix(hash, up);
@@ -1005,6 +1057,12 @@ uint32_t contentSignature() {
                        status.rebootPending << 3 | status.bluetoothEnabled << 4);
   hash = mix(hash, static_cast<uint32_t>(status.channelUtil));
   hash = mix(hash, static_cast<uint32_t>(status.airUtilTx * 10));
+  if (page == Page::Packets) {
+    // Redesenha quando chega um pacote novo (o registo tem tamanho fixo, por isso so a contagem nao chega).
+    MeshtasticApp::Packet newest = {};
+    hash = mix(hash, MeshtasticApp::packetCount());
+    if (MeshtasticApp::getPacket(0, newest)) hash = mix(hash, newest.atMs);
+  }
   if (page == Page::Radar || page == Page::Nodes || page == Page::Map) {
     MeshtasticApp::Position me = {};
     hash = mix(hash, MeshtasticApp::getOwnPosition(me));
@@ -1075,6 +1133,7 @@ void draw() {
     case Page::Radar: drawRadar(); break;
     case Page::Map: drawMap(); break;
     case Page::Lora: drawLora(status); break;
+    case Page::Packets: drawPackets(); break;
     case Page::Memory: drawMemory(); break;
     case Page::Channels: drawChannels(); break;
     default: break;
@@ -1496,7 +1555,8 @@ void submitInput() {
       if (ok) {
         page = Page::Messages;
         cursor[static_cast<size_t>(Page::Messages)] = 0;
-        MeshSounds::play(MeshSounds::Evento::Enviada);
+        if (Speech::enabled()) Speech::say("mensagem enviada");
+        else MeshSounds::play(MeshSounds::Evento::Enviada);
       }
       break;
     case Input::LongName:
@@ -1635,6 +1695,23 @@ void handleDirection(Direction direction) {
 }
 
 void processMeshtasticKeys(const Keyboard_Class::KeysState& keys) {
+  // Fn+O ouve a ultima mensagem (sem Fn, O escreve a letra). A leitura automatica liga-se
+  // nas Definicoes (Audio Meshtastic: VOZ).
+  if (mode == Mode::Pages && keys.fn && !keys.del && !keys.enter) {
+    for (char key : keys.word) {
+      if (key == 'o' || key == 'O') {
+        MeshtasticApp::Message message = {};
+        if (MeshtasticApp::getLatestMessage(message)) {
+          Speech::say(message.text);
+          setNotice("A ler a ultima mensagem.");
+        } else {
+          setNotice("Sem mensagens para ler.");
+        }
+        draw();
+        return;
+      }
+    }
+  }
   if (keys.fn && keys.del) {
     if (mode == Mode::Input &&
         (inputKind == Input::AudioHost || inputKind == Input::AudioToken)) {
@@ -1827,7 +1904,13 @@ void update() {
       char line[sizeof(notice)];
       std::snprintf(line, sizeof(line), "Nova de %s: %.24s", message.senderName, message.text);
       setNotice(line, 5000);
-      MeshSounds::play(MeshSounds::Evento::Recebida);
+      if (Speech::enabled()) {  // "mensagem recebida" e depois o texto, em voz alta
+        char fala[200];
+        std::snprintf(fala, sizeof(fala), "mensagem recebida. %s", message.text);
+        Speech::say(fala);
+      } else {
+        MeshSounds::play(MeshSounds::Evento::Recebida);
+      }
     }
     lastUnread = status.unread;
     if (mode != Mode::Input) draw();

@@ -26,6 +26,8 @@ enum class Proc : uint8_t {
   Debug,
   Net,
   Voz,
+  HamLocator,
+  HamCalc,
   Count
 };
 

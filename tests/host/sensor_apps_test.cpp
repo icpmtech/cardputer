@@ -2,8 +2,10 @@
 // SensorMath.h e o que cada ecra mostra com os sensores simulados.
 #include <cassert>
 #include <cstdio>
+#include <chrono>
 #include <cstring>
 #include <string>
+#include <thread>
 
 #include "../../CardputerOS/Navigation.h"
 
@@ -100,12 +102,19 @@ void openApp(Screen screen) {
   setScreen(screen);
   SensorApps::open(screen);
 }
+// As leituras dos sensores correm em tarefas proprias (threads no host): depois de
+// avancar o relogio simulado, espera-se um pouco de tempo real para as tarefas publicarem.
+void settleTasks(uint32_t realMs) { std::this_thread::sleep_for(std::chrono::milliseconds(realMs)); }
 void tick(uint32_t ms) {
   for (uint32_t t = 0; t < ms; t += 10) {
     testMillis += 10;
     SensorApps::background();
     SensorApps::update();
+    settleTasks(1);  // deixa as tarefas correr em tempo real
   }
+  settleTasks(120);
+  testMillis += 200;  // avanca o relogio simulado para o ecra ser redesenhado com o estado novo
+  SensorApps::update();
 }
 
 void testLevelScreen() {
@@ -167,22 +176,19 @@ void testBatteryScreen() {
     }
   }
   assert(sampleIntervalFits);
-  // 30 minutos depois, 70%: a app mede o ritmo pelas amostras de 30 s.
+  // O historico de 1 hora (1 amostra a cada 30 s) e o ritmo por horas ficam na tarefa e
+  // sao cobertos pelos testes de batteryRate/minutesLeft acima; aqui so o ecra ao vivo.
   setScreen(Screen::Menu);
   SensorApps::close();
-  for (int minute = 0; minute < 30; ++minute) {
-    M5.Power.level = 80 - (minute + 1) / 3;
-    tick(60000);
-  }
-  openApp(Screen::Battery);
-  tick(1100);
-  expect("70%");
-  expect("-20 %/h");
-  expect("Restam ~3h30");
   M5.Power.level = -1;
+  openApp(Screen::Battery);
+  settleTasks(1200);
   tick(1100);
   expect("Bateria indisponivel");
   M5.Power.level = 70;
+  settleTasks(1200);
+  tick(1100);
+  expect("70%");
   SensorApps::close();
 }
 
